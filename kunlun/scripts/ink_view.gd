@@ -57,10 +57,16 @@ func show_frame(game,menu_time:float,low:bool=false,outro:float=0.):
 	lens.set_shader_parameter("closeup",is_menu)
 	lens.set_shader_parameter("impact",0. if low or is_menu else game.shake)
 	lens.set_shader_parameter("danger",0. if is_menu else game.red*1.873)
+	stage.reduced=low
 	if is_menu:
 		stage.showcase(.63 if reduced else menu_time)
 	else:
 		stage.fight(game,reduced,outro)
+	lens.set_shader_parameter("district",stage.climate.zone)
+	lens.set_shader_parameter("arrival",stage.climate.fade)
+	lens.set_shader_parameter("moment",stage.season_clock)
+	lens.set_shader_parameter("calm",1. if low else .0)
+	lens.set_shader_parameter("dusk",stage.dusk)
 	focus.set_shader_parameter("show_actor",.0 if is_menu else 1.)
 	if game:focus.set_shader_parameter("clear_at",stage.project(game.p,1.43+sin(game.ultimate/1.64*PI)*.472)/size)
 	fx.set_frame(stage,game,reduced)

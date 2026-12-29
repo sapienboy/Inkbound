@@ -11,6 +11,7 @@ var previous=Vector2.ZERO
 var no_motion=0
 var at_boss=false
 var prefer=-1
+var plan=0
 
 func _init(map):
 	world=map
@@ -77,7 +78,7 @@ func steer(b)->Vector2:
 
 func equip(b):
 	var k=b.kit
-	if k.gate>=0:b.boon(0)
+	if k.gate>=0:b.boon(plan%3)
 	if k.pending and b.ultimate<=.0:
 		k.draw_insight()
 		b.study(0)

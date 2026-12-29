@@ -52,6 +52,14 @@ void fragment(){
             tone=mix(tone,vec3(.407,.189,.132),.533);
         }
     }
+    if(occ.y>.5 && district>0){
+        float chalk=step(.574,y)*step(abs(col.r-col.b),.21);
+        if(district==1)tone*=mix(vec3(.879,1.019,.86),vec3(.72,.837,.642),chalk*.71);
+        if(district==2)tone*=mix(vec3(1.138,.886,.722),vec3(1.,.823,.664),chalk*.73);
+        if(district==3)tone*=vec3(.81,.928,.876);
+        if(district==4)tone*=vec3(.712,.841,.894)+storm*.15;
+        if(district==5)tone*=vec3(.865,1.034,1.081);
+    }
     float glow=0.;
     if(lantern&&col.r>.688&&col.r>col.g*1.06&&col.g>.446){
         glow=1.;tone=mix(vec3(.989,.569,.19),vec3(1.,.921,.596),max(.0,sun+.435));

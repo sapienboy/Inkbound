@@ -1,4 +1,4 @@
-extends "res://scripts/ember.gd"
+extends "res://scripts/vault_marks.gd"
 ## Physical glyphs are positioned from the simulation. Threat indicators are drawn last.
 func tri(a:Vector2,z:Vector2,y:Vector2,c:Color):
 	draw_primitive(PackedVector2Array([a,z,y]),PackedColorArray([c]),PackedVector2Array())
@@ -367,6 +367,7 @@ func itinerary():
 func ornaments():
 	var busy=b.kit.picked.size()>=8
 	var lead=b.ultimate_id if b.ultimate>0. else b.kit.highlighted
+	vault_layer(lead,busy)
 	for x in b.runes:
 		amount=.916 if x.id==lead or x.big else .649
 		relic_rune(x)

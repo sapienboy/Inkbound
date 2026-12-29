@@ -6,7 +6,7 @@ const BRIDGE=Vector2(-.94,19.5)
 const RAIL=3.36
 const PETAL=Vector2(48.,-12.)
 const SHELTERS=[Vector2(43.,-4.6), Vector2(-28.,50.),Vector2(18.,-41.)]
-const GIFTS=["听雪台","出招速度 +10%","伤害 +12%","每秒回复 1 点气血","绝式蓄气 +20%","受伤减免 10%","招式范围 +12%","移速 +12%"]
+const GIFTS=["听雪台","出招速度 +10%","伤害 +12%","脱险三秒后每秒回血 1 点","绝式蓄气 +20%","受伤减免 10%","招式范围 +12%","移速 +12%"]
 const EMPTY=[]
 class Pillar:
 	var kind:String

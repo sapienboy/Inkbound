@@ -1,5 +1,6 @@
 extends RefCounted
 ## All gameplay simulation runs at 60Hz. No camera, frame-rate or audio RNG feeds into it.
+const Road=preload("res://scripts/campaign.gd")
 const Gear=preload("res://scripts/loadout.gd")
 const Land=preload("res://scripts/valley.gd")
 const FANG=0
@@ -17,6 +18,15 @@ class Creature:
 	const EYES=[.72,1.5,1.192,2.21]
 	var id:int
 	var kind:int
+	var species=0
+	var vigor_until=.0
+	var cast_life=.0
+	var action_time=-10.
+	var touch_after=.0
+	var control_after=.0
+	var echo_hit=[-2.,-2.,-2.]
+	var bolt_count=0
+	var eye_level=.0
 	var pos:Vector2
 	var yaw:float
 	var max_hp:int
@@ -52,7 +62,7 @@ class Creature:
 	var alive:bool:
 		get:return not gone and hp>0
 	var eye:float:
-		get:return EYES[kind]
+		get:return eye_level if eye_level>0. else EYES[kind]
 
 var rng=RandomNumberGenerator.new()
 var world:Land
@@ -108,11 +118,25 @@ var ultimate=.0
 var ultimate_id=Gear.BARE
 var protections=0
 var reborn=false
+var hurt_frame=0
+var wounds_at=-60.
+var ward_ready=.0
+var shield_kills=0
+var exposure=[0,0,0,0,0]
+var hurt_sum=[0,0,0,0,0]
+var blocks=[0,0,0]
+var mushrooms=0
+var foraged=0
+var medicine_left=.0
+var herb_spot=Vector2.ZERO
+var herbs_next=22.
+var shard_cd=.0
+var attack_pause_until=.0
 var in_volley=false
 var furor:int:
-	get:return 1+floori(time/20.)
+	get:return Road.level(time)
 var ferocity:float:
-	get:return time/60.
+	get:return Road.aggression(time)
 var gait=.0
 var pose="idle"
 var pose_age=.0
@@ -125,7 +149,7 @@ var aim_site=-1
 var remaining:float:
 	get:return maxf(0.,kit.boss_at-time)
 var power:float:
-	get:return kit.power(boss!=null)
+	get:return kit.power(boss!=null)+(kit.stat.risk if hp<40. else 0.)
 
 func _init(the_land:Land,run_seed:int):
 	world=the_land
@@ -152,7 +176,9 @@ func fx(name:String,at:Vector2,life:float,a:float=0.,r:float=1.,id:int=Gear.BARE
 
 func pause_hit(strength:float,length:float=0.):
 	shake=maxf(strength,shake)
-	freeze=maxf(length,freeze)
+	if length>0. and time>=attack_pause_until:
+		freeze=maxf(minf(length,.036),freeze)
+		attack_pause_until=time+(.7 if in_volley else .312)
 
 func create(kind:int,at:Vector2)->Creature:
 	var unit=Creature.new()
@@ -160,7 +186,7 @@ func create(kind:int,at:Vector2)->Creature:
 	unit.id=serial
 	unit.kind=kind
 	var q=ferocity
-	unit.hp=[10+roundi(q*27.+q*q*5.74),8+roundi(q*19.+q*q*3.03),165+roundi(400.*q+131.*q*q),5500][kind]
+	unit.hp=[10+roundi(q*27.+q*q*8.65),8+roundi(q*19.+q*q*5.39),165+roundi(467.*q+202.*q*q),5500][kind]
 	unit.max_hp=unit.hp
 	unit.size=[rng.randf_range(.804,1.076),rng.randf_range(.682,.892),1.58,1.296][kind]
 	unit.speed=[rng.randf_range(1.84,2.876),3.493,2.314,1.916][kind]
@@ -176,16 +202,25 @@ func restore_ultimate(gain:float):
 	energy=minf(100.,energy+gain*kit.stat.gain*(.066 if in_volley else 1.))
 
 func hit_player(damage:int,angle:float,cause:int):
-	if shield>0. or dash>0. or ended or kit.gate>=0:return
+	if ended or kit.gate>=0:return
+	exposure[cause]+=1
+	if shield>0. or dash>0.:
+		blocks[0 if dash>0. else 1]+=1
+		return
 	if protections>0:
+		blocks[2]+=1
 		protections-=1
 		shield=.842
 		fx("gift",p,.459,.0,2.415,3)
 		return
-	var scaling=1.+.033*(furor-1)+ferocity*.041
-	var amount=maxi(1,roundi(damage*scaling*(1.-clampf(kit.stat.guard,0.,.78))))
+	var scaling=1.+.029*(furor-1)+ferocity*.039
+	var block_rate=kit.stat.guard+(kit.stat.still if kit.still_time>1. else .0)
+	var amount=maxi(1,roundi(damage*scaling*(1.-clampf(block_rate,0.,.621))))
 	hp=maxf(.0,hp-amount)
 	got_hit[cause]+=1
+	hurt_sum[cause]+=amount
+	wounds_at=time
+	hurt_frame+=1
 	shield=.67
 	red=.41
 	push=Vector2.from_angle(angle)*2.67
@@ -218,7 +253,8 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 			v.plated=false
 			fx("block",v.pos,.322,angle,1.332,3,true,Vector2.ZERO,v.eye)
 		else:guard=.781
-	var damage=maxi(1,roundi(base*power*(1.-guard)))
+	var factor=2. if 14 in kit.boons and v.kind>=ELITE and v.hp<v.max_hp*.30 else 1.
+	var damage=maxi(1,roundi(base*power*(1.-guard)*factor))
 	if v.kind==KING and not boss_enraged and v.hp-damage<=floori(v.max_hp*.5):
 		damage=v.hp-floori(v.max_hp*.5)
 		boss_enraged=true
@@ -264,12 +300,17 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 	max_chain=maxi(max_chain,chain)
 	chain_duration=2.28
 	kills+=1
-	if 2 in kit.boons and kills%60==0:protections=mini(2,protections+1)
-	restore_ultimate(7. if v.kind==ELITE else .102)
+	if 2 in kit.boons and protections<2:
+		shield_kills=mini(360,shield_kills+1)
+		if shield_kills>=360 and time>=ward_ready:
+			protections+=1
+			shield_kills=0
+			ward_ready=time+21.
+	restore_ultimate(6. if v.kind==ELITE else .082)
 	if v.kind!=KING:kit.add_xp([1,2,10][v.kind],remaining)
 	if v.id%3==1 or v.kind>=ELITE:
 		marks.append({"p":v.pos,"a":angle,"age":.0,"k":v.phase,"radius":1.34 if v.kind>=ELITE else .49+v.phase*.256})
-	if loot_index<Gear.DROPS.size() and kills>=Gear.DROPS[loot_index] and not won and kit.capacity()>kit.boxes:
+	if not won and Road.drop_ready(loot_index,kills,time) and kit.capacity()>kit.boxes:
 		chests.append({"p":world.free_point(v.pos,.52),"age":0.,"first":loot_index==0,"moving":false})
 		loot_index+=1
 		fx("find",v.pos,.673,angle,1.,id)
@@ -334,23 +375,23 @@ func warn_attacks(v:Creature,d:float):
 				telegraph(v,p+momentum*.28,2.37,.797,11,SLAM)
 			elif d<11.98 and d>2.1 and world.cast(v.pos,p,.323)>.999:
 				v.attack_count+=1
-				v.cooldown=maxf(1.67,2.83-time*.0043)
+				v.cooldown=maxf(1.67,2.83-ferocity*.312)
 				telegraph(v,p+(p-v.pos).normalized()*1.53,.865,.611,14,RUSH)
 		CROW:
 			if d>4.48 and d<12.36 and (time>=next_bird or v.champion):
 				if world.cast(v.pos,p,.108,1.22)>.99:
-					next_bird=time+(1.487 if boss else maxf(.833,1.494-time*.00391))
+					next_bird=time+(1.487 if boss else maxf(.883,1.494-ferocity*.196))
 					seen_birds+=1
-					v.cooldown=maxf(1.69,3.09-time*.0048)
+					v.cooldown=maxf(1.69,3.09-ferocity*.372)
 					var lead=minf(1.24,.332+d/11.9) if seen_birds%3==1 and time>5 else .0
 					telegraph(v,p+momentum*lead,.25,.43,6,FEATHER)
 				else:v.cooldown=.367
 		FANG:
 			if d>3.39 and d<9.52 and (time>=next_fang or v.champion):
 				if world.cast(v.pos,p,v.radius)>.999:
-					next_fang=time+(1.17 if boss else maxf(.56,1.259-time*.00351))
+					next_fang=time+(1.17 if boss else maxf(.622,1.259-ferocity*.179))
 					seen_fangs+=1
-					v.cooldown=maxf(1.42,3.08-time*.0055)
+					v.cooldown=maxf(1.42,3.08-ferocity*.51)
 					var aim=p+momentum*(.699 if seen_fangs%2==0 else .0)
 					telegraph(v,aim+(aim-v.pos).normalized()*.891,.556,.41,9,BITE)
 				else:v.cooldown=.312
@@ -367,7 +408,7 @@ func resolve_threats(dt:float):
 		if w.kind==FEATHER:
 			for a in w.number:
 				var angle=aim+(a-(w.number-1)*.5)*.195
-				missiles.append({"p":v.pos,"vec":Vector2.from_angle(angle)*(10.986+minf(3.,time*.017)),"z":1.56+world.terrain(v.pos),"angle":angle,"age":0.,"damage":w.damage})
+				missiles.append({"skin":(10+v.aspect if v.kind==KING and v.aspect>=3 else v.species),"p":v.pos,"vec":Vector2.from_angle(angle)*(10.986+minf(3.,ferocity*.893)),"z":1.56+world.terrain(v.pos),"angle":angle,"age":0.,"damage":w.damage})
 			v.lock=.235
 			sounds.append("feather")
 		elif w.kind==RUSH or w.kind==BITE:
@@ -398,6 +439,9 @@ func resolve_threats(dt:float):
 			hit_player(feather.damage,feather.angle,FEATHER)
 			missiles.remove_at(i)
 		else:feather.p=dest
+
+func species_steering(_v:Creature,_distance:float)->float:
+	return 1.
 
 func move_one(v:Creature,dt:float):
 	v.recoil=maxf(.0,v.recoil-dt)
@@ -445,6 +489,8 @@ func move_one(v:Creature,dt:float):
 		if v.kind==CROW and v.champion and d<8.6:
 			v.yaw+=1.721*(1. if v.id%2 else -1.)
 			speed*=.713
+		if v.species>0 or (v.kind==KING and v.aspect>=3):speed*=species_steering(v,d)
+		if v.vigor_until>time:speed*=1.394
 		warn_attacks(v,d)
 		if v.winding>0. or (v.kind==KING and d<1.87):speed=.0
 		if v.kind==KING and d>7.4:speed*=2.73
@@ -466,10 +512,12 @@ func move_one(v:Creature,dt:float):
 			var side=heading.orthogonal()
 			if side.dot(v.pos-start)<0.:side=-side
 			v.pos=world.walk(v.pos,side*speed*dt*.712,v.radius,altitude)
-	var reach=[1.064 if rush else .79,.691,1.16,1.88][v.kind]
-	if v.stun<=0. and v.pos.distance_squared_to(p)<reach*reach and world.cast(v.pos,p,.037,.608)>.99:
+	var reach=[1.064 if rush else .79,.691,1.16,1.817 if rush else 1.357][v.kind]
+	var contact=rush or (time>=v.touch_after and (v.kind!=KING or v.winding<=0. and v.lock<=0. and v.ward<=0.))
+	if contact and v.stun<=0. and v.pos.distance_squared_to(p)<reach*reach and world.cast(v.pos,p,.037,.608)>.99:
+		if not rush:v.touch_after=time+(1.466 if v.kind==KING else .733)
 		var cause=(BITE if v.kind==FANG else RUSH) if rush else CLAW
-		hit_player([9 if rush else 6,7,14,18][v.kind],diff.angle(),cause)
+		hit_player([9 if rush else 6,7,14,17 if rush else 11][v.kind],diff.angle(),cause)
 		if rush and dash<=0.:
 			v.leap=.0
 			v.lift=.0

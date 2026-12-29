@@ -14,6 +14,7 @@ var groups=Batch.new()
 var atlas
 var weather=[]
 var garments=[]
+var beasts=preload("res://scripts/yao_cast.gd").new()
 var sun
 var snow
 var tint
@@ -28,8 +29,13 @@ var root=sqrt(1.-slope*slope)
 var now=0.
 var focus=0.
 var dusk=.15
-var shade=.0
-var autumn=.0
+const Layout=preload("res://scripts/district_layout.gd")
+var layout=Layout.new()
+var grove=preload("res://scripts/grove.gd").new()
+var climate=preload("res://scripts/seasons.gd").new()
+var district=0
+var reduced=false
+var season_clock=.0
 var lamps=[]
 var banner=false
 var burst=Vector2.ZERO
@@ -50,6 +56,7 @@ func pigment(shader:Shader,is_scenery:bool=true)->ShaderMaterial:
 
 func setup(valley):
 	world=valley
+	climate.setup()
 	add_child(lens)
 	lens.projection=Camera3D.PROJECTION_ORTHOGONAL
 	lens.keep_aspect=Camera3D.KEEP_WIDTH
@@ -68,18 +75,20 @@ func setup(valley):
 	day.directional_shadow_max_distance=82.
 	day.shadow_bias=.064
 	day.shadow_normal_bias=1.05
-	day.look_at_from_position(Vector3(-21,32,-24),Vector3.ZERO)
+	day.look_at_from_position(climate.AZIMUTH[0],Vector3.ZERO)
 	var land=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
 	plane.size=Vector2(354,354)
 	land.mesh=plane
 	snow=pigment(SNOW)
-	snow.set_shader_parameter("snow",preload("res://assets/pixels/snow.png"))
+	snow.set_shader_parameter("bed",climate.snow[0])
 	snow.set_shader_parameter("road",preload("res://assets/pixels/ground.png"))
 	snow.set_shader_parameter("ice",preload("res://assets/pixels/water.png"))
+	snow.set_shader_parameter("crystal",preload("res://assets/seasons/glacier.png"))
 	install_pieces()
 	land.material_override=snow
 	snow.set_shader_parameter("bridge_y",world.BRIDGE.y)
+	snow.set_shader_parameter("watershed",layout.sheet(0))
 	land.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(land)
 	var rock=pigment(TILE)
@@ -105,6 +114,7 @@ func setup(valley):
 			var square=QuadMesh.new()
 			square.size=Vector2(data.w,data.h)/20.
 			groups.create(self,k+str(idx),square,mat,15 if k=="silk" else 1 if k=="king" else 157)
+	beasts.install(self)
 	var quad=PlaneMesh.new()
 	quad.size=Vector2(2.,2.)
 	groups.create(self,"shadow",quad,pigment(STAMP,false),537,false)
@@ -175,8 +185,7 @@ func stage():
 		if m[0]=="bridge":
 			for s in [-1.,1.]:
 				for t in [-1.,1.]:lamps.append([p+Vector2(s*3.36,t*6.),2.028])
-		elif m[0]=="pavilion":
-			for s in [-1.,1.]:lamps.append([p+Vector2(s*2.889,0.),3.19])
+
 
 func begin(t:float,anchor:Vector2,is_title:bool=false):
 	banner=is_title
@@ -184,13 +193,27 @@ func begin(t:float,anchor:Vector2,is_title:bool=false):
 	centre=anchor
 	groups.begin()
 	var region=world.closest(anchor,[],true)
-	dusk=.117 if banner else clampf(.157+shade+smoothstep(25.,66.,-anchor.y)*.334+smoothstep(16.,61.,-anchor.x)*.386,.0,.971)
+	var update=climate.adjust(0 if banner else district,t,reduced,banner)
+	var z=climate.zone
+	season_clock=climate.time
+	var slope_light=smoothstep(25.,66.,-anchor.y)*.24+smoothstep(16.,61.,-anchor.x)*.257
+	dusk=.115 if banner else clampf(climate.shade+slope_light*(1.-climate.shade),.0,.94)
+	var sun_hue=Vector3(climate.tint.r,climate.tint.g,climate.tint.b)
+	var sky_hue=Vector3(climate.haze.r,climate.haze.g,climate.haze.b)
+	if update:
+		grove.season(z,sprites)
+		snow.set_shader_parameter("watershed",layout.sheet(z))
+		snow.set_shader_parameter("bed",climate.snow[z])
+		day.look_at_from_position(climate.AZIMUTH[z],Vector3.ZERO)
 	for mat in weather:
 		mat.set_shader_parameter("eye",eye)
 		mat.set_shader_parameter("center",centre)
-		mat.set_shader_parameter("moment",t)
+		mat.set_shader_parameter("moment",season_clock)
 		mat.set_shader_parameter("dusk",dusk)
-		mat.set_shader_parameter("season",maxf(autumn if not banner else .0,smoothstep(5.,52.,anchor.x)))
+		mat.set_shader_parameter("storm",climate.light)
+		mat.set_shader_parameter("district",z)
+		mat.set_shader_parameter("sun_hue",sun_hue)
+		mat.set_shader_parameter("sky_hue",sky_hue)
 		mat.set_shader_parameter("portrait",1. if banner else .0)
 	snow.set_shader_parameter("altar",world.sites[region])
 	snow.set_shader_parameter("flare",burst)
@@ -202,7 +225,12 @@ func begin(t:float,anchor:Vector2,is_title:bool=false):
 		mat.set_shader_parameter("evening",dusk)
 		mat.set_shader_parameter("fire",burst)
 		mat.set_shader_parameter("strength",heat)
-		mat.set_shader_parameter("time_s",t)
+		mat.set_shader_parameter("time_s",season_clock)
+		mat.set_shader_parameter("wind",climate.wind)
+		mat.set_shader_parameter("storm",climate.light)
+		mat.set_shader_parameter("district",z)
+		mat.set_shader_parameter("sun_hue",sun_hue)
+		mat.set_shader_parameter("sky_hue",sky_hue)
 	for mat in garments:
 		mat.set_shader_parameter("dusk",dusk)
 		mat.set_shader_parameter("flare",burst)
@@ -231,6 +259,7 @@ func king(pos:Vector2,a:float,f:float,flash:float=0.,fall:float=.0):
 
 func showcase(t:float):
 	banner=true
+	district=0
 	look(Vector2(-2.028,2.936),15.697,.416)
 	begin(t,Vector2.ZERO,true)
 	sprite("silk",Vector2(.183,.0),.0,"idle",fposmod(.543*t,1.),.0,1.139)
@@ -238,8 +267,8 @@ func showcase(t:float):
 
 func fight(b,low:bool=false,outro:float=0.):
 	banner=false
-	shade=[.0,.591,.321][b.act_index]
-	autumn=.85 if b.act_index==2 else .0
+	district=posmod(b.chapter,6)
+	reduced=low
 	var f=b.time+outro*.49
 	var at=b.p+Vector2(.0,1.517)
 	if not low:
@@ -269,10 +298,14 @@ func fight(b,low:bool=false,outro:float=0.):
 			if m.p.distance_squared_to(b.p)>228.:continue
 			var a=.19*clampf((3.92-m.age)*.53,.0,1.)
 			mark(m.p,Vector2(m.radius*1.47,m.radius*.77),m.a,a)
+	beasts.begin(self,b,low)
 	for v in b.mobs:
 		var q=v.pos-eye
 		if absf(q.x)>wide*.53+2.5 or q.y<-.628*wide-4.7 or q.y>.628*wide+3.1: continue
 		var lord=v.kind==b.KING
+		if v.species>0 or lord and v.aspect>=3:
+			beasts.draw(self,b,v,10+v.aspect if lord else v.species,outro)
+			continue
 		if lord and v.aspect==2:
 			king(v.pos,v.yaw,maxf(.0,v.smash),clampf(v.recoil*7.4,.0,1.),minf(1.,outro))
 			continue
@@ -326,20 +359,18 @@ func fight(b,low:bool=false,outro:float=0.):
 var cuts={}
 var sprites={}
 func install_pieces():
-	cuts=JSON.parse_string(FileAccess.get_file_as_string("res://assets/pixels/pieces.json"))
+	grove.setup()
+	cuts=grove.faces
 	for key in cuts:
-		if key in ["ground","deck","snow","water"]:continue
-		var page=cuts[key]
+		var grass=key in ["reed","flower"]
 		var mesh=QuadMesh.new()
-		mesh.size=Vector2(page[0],page[1])/20.
-		mesh.subdivide_depth=16 if key!="reed" else 2
+		mesh.subdivide_depth=2 if grass else 16
 		var mat=pigment(preload("res://shaders/foliage.gdshader"),false)
-		mat.set_shader_parameter("grid",Vector2(page[0],page[1]))
-		mat.set_shader_parameter("art",load("res://assets/pixels/"+key+".png"))
+		grove.install(key,mat,mesh)
 		mat.set_shader_parameter("hanging",key in ["lamp","pavilion","beam","lintel","post","deity"])
 		mat.set_shader_parameter("tree",key in ["cedar","canopy","plum"])
 		sprites[key]=mat
-		groups.create(self,"paper_"+key,mesh,mat,456 if key=="reed" else 78,key!="reed")
+		groups.create(self,"paper_"+key,mesh,mat,456 if grass else 78,not grass)
 
 func standee(key:String,p:Vector2,s:float,off:float=0.,flip:bool=false):
 	var data=cuts[key]
@@ -349,34 +380,56 @@ func standee(key:String,p:Vector2,s:float,off:float=0.,flip:bool=false):
 	var dif=centre-p
 	var fade=0.
 	var sky=.717+.195*sin(p.x*.57+.29*p.y)
-	if not banner and key in ["cedar","canopy","plum","pavilion","beam","lintel","post","deity"]:
-		if key in ["beam","lintel","post"]:
-			fade=smoothstep(-.61,2.469,dif.y)*(1.-smoothstep(6.9*s,9.*s,absf(dif.x)))*(1.-smoothstep(14.*s,20.*s,dif.y))*(.859 if key=="post" else 1.141)
-		elif key=="pavilion" or (dif.y>.0 and absf(dif.x)<3.3*s):
-			fade=smoothstep(.05,3.2,dif.y)*(1.-smoothstep(1.623*s,4.08*s,absf(dif.x)))*(1.-smoothstep(9.*s,16.*s,dif.y))*.734
+	# Fade from the top toward the foot. A local circular hole could leave
+	# disconnected treetops or floating sword pommels above the player.
+	if not banner and key not in ["reed","flower"] and dif.y>-.38:
+		var width=data[0]*s/40.
+		var span=data[1]*s/20.
+		var lift=(data[2]*s/20.)+off
+		var bottom=dif.y*slope+focus*root
+		var reach=1.-smoothstep(width*.78+.947,width+2.113,absf(dif.x))
+		if key in ["beam","lintel"]:reach=1.-smoothstep(width+.286,width+1.74,absf(dif.x))
+		var limit=clampf((lift-bottom+1.41)/span,.0,1.143)
+		fade=limit*reach*smoothstep(-.38,.623,dif.y)
 	groups.place("paper_"+key,Transform3D(basis,pivot),Color(fade,sky,0.,1.))
+	return fade
 
 func scenery(k:String,p:Vector2,a:float,s:float)->bool:
 	if k=="gate":
+		var lintel="beam" if p.y>25 and p.x> -12 else "lintel"
+		var reveal=standee(lintel,p,s,2.432*s)
 		for sign_value in [-1.,1.]:
 			var post=p+Vector2.from_angle(a)*(sign_value*2.67*s)
 			standee("post",post,s)
 			mark(post,Vector2(.976,.63)*s,.0,.482)
-			if banner or (centre.y-p.y<1.77 or centre.y-p.y>20.*s or absf(centre.x-p.x)>7.62*s):
+			if banner or reveal<.721:
 				lamps.append([p+Vector2(3.55*sign_value*s,0.),(2.4+.89)*s/root])
-		standee("beam" if p.y>25 and p.x> -12 else "lintel",p,s,2.432*s)
 		return true
 	if not sprites.has(k):return false
 	var scale_v=s
-	if k=="reed" and (cos(a*16.)>.013 or absf(p.y-19.5)<4.):return true
+	if k=="reed" and (cos(a*16.)>.013 or (p-world.BRIDGE).abs().x<3.77 and absf(p.y-world.BRIDGE.y)<6.61):return true
 	if k in ["cedar","canopy","plum"]:
 		scale_v=clampf(s*.776,.677,1.316)
+		if climate.zone in [2,3]:scale_v*=.865
+		elif climate.zone>0:scale_v*=.926
 	elif k=="rock":scale_v=s*.857
-	elif k=="reed":scale_v=.678*s
-	standee(k,p,scale_v,.0,cos(a)<0. and k not in ["lamp","stele","pavilion","deity"])
+	elif k=="reed":scale_v=(.678 if climate.zone==0 else .546)*s
+	var key=grove.variant(k,climate.zone,p,a,s)
+	if not banner and k in ["reed","rock"]:
+		var surface=layout.zone_at(climate.zone,p)
+		if k=="reed":
+			if surface in [Layout.ROAD,Layout.ALTAR,Layout.BRIDGE]:return true
+			if surface in [Layout.SHALLOW,Layout.RIVER]:
+				if climate.zone!=3:return true
+				key="flower" if surface==Layout.RIVER or sin(a*5.34)>.16 else "reed"
+			elif key=="flower":key="reed"
+		elif climate.zone==3 and surface not in [Layout.SHALLOW,Layout.RIVER]:key="rock"
+	var fade=standee(key,p,scale_v,.0,cos(a)<0. and k not in ["lamp","stele","pavilion","deity"])
 	if k!="reed":
 		var r=(4.3 if k=="deity" else 1.8 if k=="rock" else 1.226 if k in ["canopy","cedar","plum"] else 2.71 if k=="pavilion" else .815)*s
 		mark(p,Vector2(r,.523*r),-.12,.423)
 	else:mark(p,Vector2(.421,.16)*s,.0,.162)
-	if k=="lamp":lamps.append([p,1.726*s/root])
+	if k=="pavilion" and fade<.45:
+		for side in [-1.,1.]:lamps.append([p+Vector2(side*2.889,0.),3.19])
+	if k=="lamp" and fade<.389:lamps.append([p,1.726*s/root])
 	return true

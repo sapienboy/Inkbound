@@ -4,7 +4,9 @@ uniform vec2 center;
 uniform float moment;
 uniform float portrait;
 uniform float storm;
-uniform float season;
+uniform int district=0;
+uniform vec3 sky_hue=vec3(.79,.86,.86);
+uniform vec3 sun_hue=vec3(1.,.957,.821);
 uniform float dusk;
 varying vec3 P;
 varying vec3 N;
@@ -36,8 +38,8 @@ vec3 air(vec3 pigment,vec2 p,float height,float strength){
         aerial=smoothstep(2.2,21.,length(p-center)+w*3.);
         bank=smoothstep(1.7,15.,p.y+w*2.);
     }
-    vec3 mist=mix(vec3(.42,.535,.591),vec3(.89,.903,.852),.667+w);
-    mist=mix(mist,vec3(.237,.336,.441),dusk*.61);
+    vec3 mist=mix(vec3(.425,.517,.571)*sky_hue,sky_hue*1.069,.667+w);
+    mist=mix(mist,vec3(.246,.327,.451),dusk*.42);
     return mix(pigment,mist,sat((.023+aerial*.49+.37*bank)*strength));
 }
 void light(){

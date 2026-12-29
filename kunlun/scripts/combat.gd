@@ -16,18 +16,59 @@ var shade_big=false
 var reflected=0
 var thread_echoes=0
 var lotus_health=.0
+var bloom_heal_after=.0
 var target_cursor=0
 var next_thread=.0
 var last_ink=.0
 var actions_resolved=0
+const Vault=preload("res://scripts/vault.gd")
+var vault=Vault.new()
+var cast_after=.0
+
+func clear_relics():
+	paths.clear()
+	runes.clear()
+	circles.clear()
+	linked.clear()
+	link_ttl=.0
+	shade=.0
+	shade_big=false
+	bloom_heal_after=.0
+	binding_tick=.0
+	binding_power=.0
+	binding_size=0
+	binding_storm=false
+	echo_weight=.0
+	next_thread=.0
+	last_ink=.0
+	cast_after=.0
+	vault=Vault.new()
 
 func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick:float=1.):
 	if not v or not v.alive or ended or v.ward>0.:return
 	var before=v.hp
+	if ink_source>=0:id=ink_source
+	# Repeated hits on the same body within one volley lose force. Splash on
+	# a second target stays intact, rewarding careful crowd positioning.
+	if id==5 and kit.level[5]==3:
+		if time<v.echo_hit[0]:base*=.39
+		else:v.echo_hit[0]=time+.092
+	elif id==1 and not strong:
+		if time<v.echo_hit[1]:base*=.68
+		else:v.echo_hit[1]=time+.208
+	elif id==6:
+		if time>=v.echo_hit[2]:
+			v.bolt_count=0
+			v.echo_hit[2]=time+.296
+		v.bolt_count+=1
+		if v.bolt_count>3:base*=.59
 	super.strike(v,base,angle,id,strong,kick)
+	if kit.level[Vault.KILN] or kit.level[Vault.BANNER]:vault.from_hit(self,v,before,id)
 	if id==13 or link_ttl<=0. or v not in linked or ended:return
 	var echo=minf(base,float(before))*echo_weight
 	if echo<.4:return
+	var prior_source=ink_source
+	ink_source=-1
 	var draw_once=next_thread<time
 	if draw_once:next_thread=time+.163
 	for q in linked:
@@ -35,6 +76,7 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 			super.strike(q,echo,angle,13,false,.09)
 			thread_echoes+=1
 			if draw_once:fx("link",v.pos,.139,angle,.3,13,false,q.pos,.931)
+	ink_source=prior_source
 
 func intercept(feather,dest:Vector2)->bool:
 	if shade<=0. or dest.distance_squared_to(p)>(28.3 if shade_big else 12.842):return false
@@ -63,17 +105,17 @@ func nearest(at:Vector2,reach:float,except:Array=[]):
 	return best
 
 func throw_path(id:int,at:Vector2,to:Vector2,life:float,dmg:float,width:float,big:bool,bend:float=.0,delay:float=.0):
-	var q={"id":id,"from":at,"end":to,"p":at,"prev":at,"trail":[],"a":(to-at).angle(),"life":life,"age":-delay,"dmg":dmg,"w":width,"big":big,"bend":bend,"hits":[],"ret":false,"cool":.0,"step":0,"target":null,"hops":0,"target_ids":[]}
+	var q={"id":id,"credit":ink_source if ink_source>=0 else id,"from":at,"end":to,"p":at,"prev":at,"trail":[],"a":(to-at).angle(),"life":life,"age":-delay,"dmg":dmg,"w":width,"big":big,"bend":bend,"hits":[],"ret":false,"cool":.0,"step":0,"target":null,"hops":0,"target_ids":[]}
 	paths.append(q)
 	return q
 
 func rune(id:int,what:String,at:Vector2,delay:float,power_n:float,r:float,big:bool,a:float=.0):
-	var x={"id":id,"what":what,"p":at,"end":at,"delay":delay,"age":.0,"dmg":power_n,"r":r,"big":big,"a":a,"repeat":false,"live":false}
+	var x={"id":id,"credit":ink_source if ink_source>=0 else id,"what":what,"p":at,"end":at,"delay":delay,"age":.0,"dmg":power_n,"r":r,"big":big,"a":a,"repeat":false,"live":false}
 	runes.append(x)
 	return x
 
 func wave(at:Vector2,dmg:float,reach:float,big:bool,delay:float,back:bool=false):
-	var q={"p":at,"r":.0,"reach":reach,"big":big,"age":-delay,"life":.682 if big else .427,"dmg":dmg,"back":back,"hits":[]}
+	var q={"credit":ink_source if ink_source>=0 else 17,"p":at,"r":.0,"reach":reach,"big":big,"age":-delay,"life":.682 if big else .427,"dmg":dmg,"back":back,"hits":[]}
 	circles.append(q)
 
 func blast(id:int,at:Vector2,dmg:float,r:float,big:bool,stun:float=.0,kick:float=1.1)->int:
@@ -83,9 +125,13 @@ func blast(id:int,at:Vector2,dmg:float,r:float,big:bool,stun:float=.0,kick:float
 		var reach=r+.63*unit.radius
 		if unit.pos.distance_squared_to(at)>reach*reach:continue
 		if stun>0. and unit.kind<KING:
-			unit.stun=maxf(unit.stun,stun)
-			unit.leap=.0
-			unit.lift=.0
+			if unit.kind==ELITE and time<unit.control_after:
+				unit.chill=maxf(unit.chill,stun)
+			else:
+				unit.stun=maxf(unit.stun,stun)
+				unit.control_after=time+1.5
+				unit.leap=.0
+				unit.lift=.0
 		strike(unit,dmg,(unit.pos-at).angle(),id,big,kick)
 		hits+=1
 	return hits
@@ -96,6 +142,12 @@ func cast_target(id:int,big:bool,targets:Array):
 	return targets[(counts[id]+id*3)%mini(11,targets.size())].pos
 
 func relic_cast(id:int,strong:bool=false):
+	if id>=Vault.HALBERD and id<BARE:
+		actions_resolved+=1
+		vault.cast(self,id,strong)
+		vault.remember(id)
+		return
+	vault.remember(id)
 	var big=strong
 	var tier=kit.level[id]
 	var plus=tier>=2
@@ -198,11 +250,11 @@ func relic_cast(id:int,strong:bool=false):
 			sounds.append("roar")
 		16:
 			if not shade_big or shade<=0.:
-				shade=(3.063 if big else 1.19)+(.651 if plus else 0.)
+				shade=(3.063+(.651 if plus else .0)) if big else (.954+(.522 if plus else .0))
 				shade_big=big
 			if big:
 				for j in 3:rune(id,"darts",p,.117+j*.403,19.*force,12.6,true,a+j*.333)
-			else:rune(id,"darts",p,1.19+(.651 if plus else .0),17.*force,10.72,false,a)
+			else:rune(id,"darts",p,shade,17.*force,10.72,false,a)
 			sounds.append("umbrella")
 		17:
 			for i in ((3 if big else 1)+(1 if plus else 0)):
@@ -315,13 +367,14 @@ func burst_rune(x,dt:float)->bool:
 		"stone":
 			fx("crag",at,.435,x.a,x.r,8,x.big)
 			blast(8,at,x.dmg,x.r,x.big,.911 if kit.level[8]>=2 else .52,1.62)
-			if x.repeat:schedule("pulse",at,.269,x.dmg*.68,x.r*1.159,8,x.big)
+			if x.repeat:schedule("pulse",at,.269,x.dmg*.68,x.r*1.159,x.credit,x.big)
 			pause_hit(.213 if x.big else .147)
 		"lotus":
 			if not x.big and not nearest(at,1.874) and x.age<5.349:return false
 			var n=blast(12,at,x.dmg,x.r,x.big)
 			fx("lotus",at,.437,x.a,x.r,12,x.big)
-			if n or x.big:
+			if x.big or n and time>=bloom_heal_after:
+				if not x.big:bloom_heal_after=time+3.92
 				var before=hp
 				hp=minf(100.,hp+ (2. if kit.level[12]>=3 else 1.))
 				lotus_health+=hp-before
@@ -349,7 +402,7 @@ func resound(q,dt:float)->bool:
 	for v:Creature in active:
 		if not v.alive or v.id in q.hits:continue
 		if absf(v.pos.distance_to(q.p)-q.r)>.714+v.radius:continue
-		strike(v,q.dmg,(v.pos-q.p).angle(),17,q.big,-1.27 if q.back else 1.64)
+		strike(v,q.dmg,(v.pos-q.p).angle(),q.credit,q.big,-1.27 if q.back else 1.64)
 		q.hits.append(v.id)
 	if kit.level[17]>=3 or q.big:
 		for i in range(missiles.size()-1,-1,-1):
@@ -369,6 +422,7 @@ func bind_targets(pool:Array):
 		start=unit.pos
 
 func more_relics(dt:float):
+	vault.track(self)
 	if link_ttl>0.:
 		link_ttl-=dt
 		binding_tick-=dt
@@ -386,26 +440,38 @@ func more_relics(dt:float):
 	if shade>0.:
 		shade-=dt
 		if shade<=0.:shade_big=false
-	if time-last_relic>=.033 and kit.picked:
-		# Round-robin keeps new acquisitions firing even at high attack speed.
+	# Every relic retains its own cooldown. The extra dispatcher is independent
+	# of the first six, defers simultaneous casts by one frame, then catches up.
+	if time>=cast_after and kit.picked and (time-last_relic>.009 or time-cast_after>=.016):
+		var searched=false
+		var has_enemy=false
 		for j in kit.picked.size():
 			var idx=posmod(target_cursor+j,kit.picked.size())
 			var id=kit.picked[idx]
 			if id<6 or reloads[id]>.0:continue
 			if id==13 and link_ttl>0. and binding_storm:continue
 			if id==16 and shade>0. and shade_big:continue
-			if id not in [12,16] and not nearest(p,11.972):
-				reloads[id]=.083
-				continue
+			if id not in [12,16] and not (id==Vault.WHISK and missiles):
+				if not searched:
+					has_enemy=nearest(p,11.972)!=null
+					searched=true
+				if not has_enemy:
+					reloads[id]=.083
+					continue
 			target_cursor=idx+1
 			counts[id]+=1
-			last_relic=time
-			reloads[id]+=CYCLE[id-6]/kit.rate()
+			cast_after=maxf(time-.051,cast_after)+1./22.
+			reloads[id]+=(CYCLE[id-6] if id<Vault.HALBERD else Vault.CYCLE[id-Vault.HALBERD])/kit.rate()
 			relic_cast(id)
 			break
+	if vault.casts:vault.tick(self,dt)
 	for i in range(paths.size()-1,-1,-1):
+		ink_source=paths[i].credit
 		if resolve_path(paths[i],dt):paths.remove_at(i)
+		ink_source=-1
 	for i in range(runes.size()-1,-1,-1):
+		ink_source=runes[i].credit
 		if burst_rune(runes[i],dt):runes.remove_at(i)
+		ink_source=-1
 	for i in range(circles.size()-1,-1,-1):
 		if resound(circles[i],dt):circles.remove_at(i)

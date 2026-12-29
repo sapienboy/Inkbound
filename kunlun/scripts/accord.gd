@@ -1,0 +1,131 @@
+extends RefCounted
+## Every relic belongs to exactly one trio. The leader selects which joint technique is used.
+const SETS=[
+ [0,2,37],[1,8,21],[3,13,24],[4,12,20],[5,19,34],[6,22,28],[7,11,30],
+ [9,18,39],[10,23,36],[14,27,41],[15,29,40],[16,31,38],[17,32,33],[25,26,35]]
+const NAMES=["踏影留锋","雷鼓撼岳","牵星入瓮","焰心渡厄","霜海凝川","穿月连弩","云涌潮生",
+ "斧钺开山","竹隐千羽","星罗烛照","墨客分身","借伞听雨","花间迟日","蚀骨回魂"]
+const TIPS=[
+ "双影分列左右，连斩眼前的敌人","锁定强敌，落雷后再震裂大地","牵住远敌，先聚拢再一举震开",
+ "脚下留火，焰心击中敌人时回血","冻住近处妖物，碎冰再伤一轮","两列月刃从两侧交错穿过妖群",
+ "掀起归潮，把远处小妖卷向前方","破开近敌甲胄，向前劈出巨斧","一群纸鹤从背后掠过，驱散飞羽",
+ "借身边的棋路，在远处交错截杀","分身掠向强敌，留下墨龙回咬","展开护伞，挡下飞羽并反打",
+ "花雨凝滞妖群，琴声破开包围","处决残血小妖，用余力追击强敌"]
+static func of(id:int)->int:
+	for i in SETS.size():
+		if id in SETS[i]:return i
+	return -1
+
+static func active_members(level:Array,id:int)->Array:
+	var idx=of(id)
+	var list=[]
+	if idx<0 or id>=level.size():return list
+	for v in SETS[idx]:
+		if v<level.size() and level[v]>0:list.append(v)
+	return list
+
+static func names(kit,id:int)->String:
+	var idx=of(id)
+	if idx==-1:return ""
+	var list=PackedStringArray()
+	for v in SETS[idx]:
+		if v<kit.level.size():list.append(kit.SHORT[v]+("·" if kit.level[v]>0 else ""))
+	return "  ".join(list)
+
+static func pair(kit,id:int)->int:
+	var group=active_members(kit.level,id)
+	return group[(group.find(id)+1)%group.size()] if group.size()>1 else -1
+
+static func compatible(kit,id:int)->Array:
+	var idx=of(id)
+	if idx<0 or id>=kit.level.size():return []
+	var matches=[]
+	for v in SETS[idx]:
+		if v!=id and v<kit.level.size() and kit.level[v]==0:matches.append(v)
+	return matches
+
+static func cast(b,id:int,tier:int):
+	var pool=b.shortlist(b.p,13.7)
+	if not pool:return false
+	var at=b.p
+	var aim=pool[0].pos
+	var delta=aim-at
+	var a=delta.angle()
+	var dir=Vector2.from_angle(a)
+	var cross=dir.orthogonal()
+	var r=minf(b.kit.stat.area,1.33)
+	var force=(1.+b.kit.rank*.14)*(1.41 if tier>=3 else 1.)
+	var index=of(id)
+	match index:
+		0:
+			for signum in [-1.,1.]:
+				var mid=at+dir*3.4+cross*signum*1.39
+				b.schedule("ghost",mid,.031,51.*force,5.73*r,id,true,a-.37*signum)
+		1:
+			b.schedule("bolt",aim,.137,41.*force,2.43*r,id,true,a,2)
+			var stone=b.rune(8,"stone",aim,.533,65.*force,3.81*r,true,a)
+			stone.repeat=tier==3
+		2:
+			b.impulse(aim,6.3*r,21.*force,3,true,true)
+			b.schedule("pulse",aim,.39,56.*force,4.33*r,id,true)
+		3:
+			b.ignite(at,3.63*r,2.33,1.37)
+			b.fx("lotus",at,.51,a,3.681*r,12,true)
+			if b.blast(id,at,21.*force,4.2*r,true)>0:b.hp=minf(100.,b.hp+tier)
+		4:
+			b.impulse(at,5.21*r,16.*force,5,false)
+			for i in mini(5,pool.size()):
+				var unit=pool[i]
+				if unit.kind!=b.KING:
+					unit.stun=maxf(unit.stun,.466)
+					unit.chill=1.916
+				b.fx("ice",unit.pos,.41,a,1.751,5)
+				b.schedule("pulse",unit.pos,.293+i*.054,18.*force,1.71*r,id,false)
+		5:
+			for j in [-1.,1.]:
+				for i in 4:
+					var center=at+dir*(1.75+i*1.88)
+					var edge=center+cross*j*5.72
+					b.throw_path(6,edge,center-cross*j*5.72,.354,22.*force,.471,true,.0,.055*i)
+		6:
+			b.throw_path(11,at+dir*9.71,at+dir*1.93,1.13,18.*force,2.76*r,true,1.16)
+			b.schedule("pulse",at,.871,36.*force,4.42*r,id,true)
+		7:
+			for unit in pool:
+				if unit.delta<52. and unit.plated:unit.plated=false
+			b.schedule("sunder",at+dir*3.616,.019,89.*force,6.1*r,id,true,a)
+		8:
+			for i in [-2,-1,0,1,2]:
+				var edge=at+cross*i*1.341
+				b.throw_path(10,edge-dir*3.961,edge+dir*10.73,.681,31.*force,.811,true,.41*i,.0)
+			for i in range(b.missiles.size()-1,-1,-1):
+				if b.missiles[i].p.distance_squared_to(at)<42.:
+					b.fx("block",b.missiles[i].p,.196,a,.71,10,true)
+					b.missiles.remove_at(i)
+		9:
+			for side in [dir,cross]:
+				var link=b.rune(14,"board",aim-side*7.4,.173,47.*force,1.17*r,true,side.angle())
+				link.end=aim+side*7.4
+				link.repeat=tier==3
+		10:
+			b.schedule("ghost",aim,.052,32.*force,5.74,id,true,a)
+			b.throw_path(15,aim,at,.698,36.*force,1.27*r,true,1.632,.14)
+		11:
+			b.shade=maxf(2.1,b.shade)
+			b.shade_big=true
+			b.rune(16,"darts",at,.416,28.*force,10.39,true,a)
+		12:
+			for unit in pool:
+				if unit.kind!=b.KING:unit.chill=maxf(unit.chill,2.4)
+			b.wave(at,34.*force,9.614*r,true,.0)
+			if tier==3:b.wave(at,31.*force,9.614*r,true,.25,true)
+		13:
+			var num=0
+			for unit in pool:
+				if num>=5:break
+				if unit.kind<b.ELITE and unit.hp<=unit.max_hp*.54:
+					b.strike(unit,unit.max_hp*1.9,a,id,true)
+					num+=1
+			b.blast(id,aim,(27.+num*12.)*force,2.197*r,true)
+			b.fx("bloom",aim,.252,a,2.261*r,12,true)
+	return true

@@ -17,7 +17,12 @@ const ORANGE=Color("fe8a33")
 const ICE=Color("8bdfed")
 const LILAC=Color("aba0ed")
 const SPARKS=[[LAGOON,JADE,MINT],[Color("372d57"),Color("8067c2"),LILAC],[BERRY,RED,HOT],[Color("753e1c"),Color("c98633"),GOLD],[BERRY,HOT,ORANGE],[Color("1a4869"),Color("2586a5"),ICE],[NIGHT,ORANGE,PALE],
-	[LAGOON,JADE,ICE],[NIGHT,GOLD,PALE],[INK,ORANGE,PALE],[LAGOON,RED,WHITE],[NIGHT,JADE,MINT],[BERRY,HOT,PALE],[BERRY,ORANGE,GOLD],[NIGHT,LAGOON,WHITE],[INK,JADE,MINT],[BERRY,RED,GOLD],[NIGHT,JADE,MINT],[NIGHT,LAGOON,Color("bcebdc")]]
+	[LAGOON,JADE,ICE],[NIGHT,GOLD,PALE],[INK,ORANGE,PALE],[LAGOON,RED,WHITE],[NIGHT,JADE,MINT],[BERRY,HOT,PALE],[BERRY,ORANGE,GOLD],[NIGHT,LAGOON,WHITE],[INK,JADE,MINT],[BERRY,RED,GOLD],[NIGHT,JADE,MINT],
+	[BERRY,ORANGE,PALE],[LAGOON,JADE,ICE],[BERRY,HOT,GOLD],[BERRY,RED,PALE],[NIGHT,GOLD,MINT],[INK,JADE,MINT],
+	[LAGOON,ORANGE,PALE],[NIGHT,RED,WHITE],[INK,JADE,GOLD],[BERRY,ORANGE,WHITE],[NIGHT,LILAC,ICE],[INK,LAGOON,LILAC],
+	[LAGOON,MINT,WHITE],[NIGHT,JADE,GOLD],[BERRY,HOT,PALE],[NIGHT,LILAC,PALE],[LAGOON,HOT,ICE],[BERRY,RED,GOLD],
+	[NIGHT,JADE,MINT],[LAGOON,ICE,WHITE],[NIGHT,ICE,PALE],[INK,GOLD,PALE],[BERRY,LILAC,PALE],[NIGHT,GOLD,MINT],
+	[NIGHT,LAGOON,Color("bcebdc")]]
 const STROKE=[
 	[.024,.144,.15,.07],[.0,.269,.36,.17],[.0,.483,.67,.34],[.0,.742,.89,.68],
 	[.0,.968,1.,.98],[.048,1.036,.973,1.],[.157,1.061,.836,.87],[.26,1.08,.68,.69],
@@ -390,6 +395,7 @@ func blades():
 		if not small:glow(tip,12.,12.,ICE,.383)
 
 func warnings():
+	preload("res://scripts/wild_marks.gd").draw(self)
 	for e in b.warnings:
 		if not e.owner.alive:continue
 		var center=project(e.p)
@@ -404,9 +410,10 @@ func warnings():
 				var dir=Vector2(cos(i*PI/4.),sin(i*PI/4.)*d)
 				splinter(center+dir*r,center+dir*r*.72,2.04,fade(RED,.897))
 		elif e.kind==b.FEATHER:
-			var pos=project(e.start,1.536)
-			glint(pos,9.+u*6.,HOT,.961,0.)
-			ellipse(pos,9.+3.*(1.-u),1.,HOT,1.,0.,TAU,18)
+			var pos=view.beasts.anchors.get(e.owner.id,project(e.start,1.536))
+			var size=.677 if e.owner.species>0 else 1.
+			glint(pos,(9.+u*6.)*size,HOT,.961,0.)
+			ellipse(pos,(9.+3.*(1.-u))*size,1.,HOT,1.,0.,TAU,18)
 			var dir=(e.p-e.start)
 			for i in e.number:
 				var to=project(e.start+dir.rotated((i-(e.number-1)*.5)*.195),.89)
@@ -425,32 +432,16 @@ func warnings():
 	for m in b.missiles:
 		var end=project(m.p,m.z-view.world.terrain(m.p))
 		var dir=Vector2(cos(m.angle),-sin(m.angle)*d)
+		if preload("res://scripts/wild_marks.gd").missile(self,m,end,dir):continue
 		glow(end,14.,14.,HOT,.81)
 		splinter(end-dir*32.,end+dir*6.,5.13,BERRY,.72)
 		splinter(end-dir*28.,end+dir*5.,3.78,HOT,.72)
 		splinter(end-dir*17.,end+dir*4.,1.82,WHITE,.83)
 		ellipse(end,4.8,1.,PALE,1.2,0.,TAU,12)
 
+var winds=preload("res://scripts/four_winds.gd").new()
 func climate():
-	for lamp in view.lamps:
-		var at=project(lamp[0],lamp[1])
-		if not visible_point(at,103.):continue
-		var k=.87 if small else .864+.038*sin(t*6.385+at.y)+.076*cos(t*3.617)
-		var width=pp*1.174
-		glow(at,width*2.81,width*2.579,ORANGE,(.391+.186*view.dusk)*k)
-		glow(at,width*1.26,width*1.38,GOLD,.712*k)
-		glow(at,width*.51,width*.69,WHITE,.961*k)
-		glow(project(lamp[0]),width*2.66,width*1.14,ORANGE,.193*k)
-	if small:return
-	var breeze=13.82*t+sin(t*1.23)*3.362
-	var amount_snow=77 if b else 121
-	for i in amount_snow:
-		var f=randj(6.77*i)
-		var raw=Vector2(711.*randj(i*1.217)-breeze+sin(i+t*.57)*6.3-view.eye.x*pp*f,377.*randj(i*.613)+t*(8.4+f*19.621)+view.eye.y*pp*d*f)
-		var pt=Vector2(fposmod(raw.x,651.)-3.,fposmod(raw.y,372.)-4.)
-		var size=1.+floorf(f*1.243)
-		draw_rect(Rect2(pt,Vector2(size,size)),fade(WHITE,.557+.273*f))
-		if f>.956:glow(pt,3.,3.,WHITE,.428)
+	winds.show(self)
 
 func chest(c):
 	var pos=project(c.p,.688+.151*sin(c.age*5.316))
@@ -465,6 +456,7 @@ func chest(c):
 	draw_rect(Rect2(pos-Vector2(1.5,3.),Vector2(3,5)),WHITE)
 	glint(pos+Vector2(7,-6),8.,PALE,.86,0.)
 
+var field=preload("res://scripts/field_paint.gd").new()
 func ornaments():
 	pass
 
@@ -522,4 +514,6 @@ func _draw():
 	ornaments()
 	amount=1.
 	for pickup in b.chests:chest(pickup)
+	field.trail(self)
+	field.danger(self)
 	warnings()

@@ -1,131 +1,157 @@
-extends "res://scripts/encounter.gd"
-## Time and player movement drive the valley. Menus never advance this clock.
-const JOURNEY=["风入雪关","月照群峰","万妖叩山"]
-const GUARDIANS=["夜啼鸦后","吞月狼王","镇山君"]
-const EVENTS=["守灯","追猎","破阵"]
-const EVENT_HELP=["留在灯火内，共守六秒","斩落金印标记的三只妖","踏破三处阵眼，顺序不限"]
-const CLOCK=[62.,78.,96.]
-var chapter=0
-var origin_time=.0
+extends "res://scripts/duel.gd"
+## Enemy formations, boss timing, rewards and handoff to the next area.
+const JOURNEY=Road.CHAPTERS
+const GUARDIANS=Road.NAMES
+const CLOCK=Road.LENGTHS
 var victories=0
-var optional=0
-var chap_time:float:
-	get:return time-origin_time
-var act_index:int:
-	get:return chapter%3
-var chapter_text:String:
-	get:return JOURNEY[chapter] if chapter<3 else "无尽 · 第 %d 劫"%(chapter-2)
-var boss_name:String:
-	get:return GUARDIANS[act_index]
-var endless:bool:
-	get:return chapter>=3
-var event_seen=false
-var trial=-1
-var trial_timer=.0
-var trial_progress=.0
-var trial_targets=[]
-var hunt=[]
-var completed=[]
 var next_wave=11.
 var wave_id=0
 var elite_kills=0
-var attempted=0
 var clearing=.0
 var fastest=INF
 var boss_began=.0
-
-func prize(request:int=-1,refine:bool=false,caption:String=""):
-	var id=kit.award(request,refine)
-	if id>=0:
-		notify(caption+Gear.NAMES[id]+" · "+Gear.GRADES[kit.level[id]],1.81)
-		fx("gift",p,.529,.0,2.21,id,true)
-	else:
-		restore_ultimate(13.)
-		hp=minf(100.,hp+7.)
-		notify(caption+"气血 +7　·　蓄气 +13")
-	return id
+var segment_times=[]
+var king_times=[]
+var first_seen=[]
+var studied_mobs={}
+var last_intent=-1
+var chapter_steps=0
+var chapter_slain=0
+var chapter_hits=0
+var chapter_rewards=0
+var previous_boon=-1
+var transit=false
+var advance_request=false
+var wave_name:String:
+	get:return Road.BEATS[wave_kind()]
+var boss_name:String:
+	get:return GUARDIANS[act_index]
 
 func elite_drop(_v:Creature):
 	elite_kills+=1
-	if elite_kills%3==0 and kit.picked:prize(-1,true,"炼宝　")
+	if elite_kills%5==0 and kit.picked:prize(-1,true,"炼宝　")
+
+func rest_weapons():
+	pass
+
+func transition():
+	# Called outside all attack and creature loops.
+	mobs.clear()
+	active.clear()
+	warnings.clear()
+	missiles.clear()
+	marks.clear()
+	texts.clear()
+	events.clear()
+	clear_wild()
+	reset_duel()
+	end_trial()
+	rest_weapons()
+	if has_method("clear_relics"):call("clear_relics")
+	for item in chests:kit.found()
+	chests.clear()
 
 func begin_section():
+	transition()
 	origin_time=time
+	blockade.restart(self)
 	event_seen=false
-	trial=-1
-	trial_targets.clear()
-	hunt.clear()
+	chapter_steps=0
+	chapter_slain=kills
+	chapter_hits=got_hit.reduce(func(a,n):return a+n,0)
+	chapter_rewards=kit.taken
 	boss=null
 	boss_enraged=false
-	kit.boss_at=time+(CLOCK[chapter] if chapter<3 else maxf(33.,55.-2.*(chapter-3)))
-	next_elite=time+7.
+	kit.boss_at=time+Road.duration(chapter)
+	next_elite=time+8.
 	next_wave=time+6.
+	next_bird=time+2.08
+	next_fang=time+2.38
+	next_pack=.0
+	last_intent=-1
 	energy=100.
 	hp=minf(100.,hp+30.)
 	shield=2.
-	clearing=.68
+	clearing=.471
 	chain_duration=2.24
+	medicine_left=.0
+	transit=true
+	advance_request=false
 	notify(chapter_text+"　·　气血 +30",2.1)
 
 func boon(which:int)->bool:
-	if which<0 or which>=3 or kit.gate<0 or kit.gate>1:return false
-	var id=kit.gate*3+which
+	if which<0 or which>=3 or kit.gate<0 or kit.gate>4:return false
+	var id=Road.BOON_ORDER[kit.gate]*3+which
 	kit.boons.append(id)
+	previous_boon=id
 	kit.gate=-1
-	if id==2:protections=2
+	if id==2:
+		protections=2
+		ward_ready=time+21.
 	chapter+=1
 	begin_section()
 	return true
 
 func continue_endless()->bool:
-	if not won or dead or chapter!=2:return false
+	if not won or dead or chapter!=5:return false
 	won=false
-	chapter=3
+	chapter=6
 	begin_section()
 	return true
 
 func defeat_guardian(_v:Creature):
 	victories+=1
-	fastest=minf(fastest,time-boss_began)
+	var duration=time-boss_began
+	fastest=minf(fastest,duration)
+	king_times.append(duration)
+	segment_times.append(chap_time)
 	warnings.clear()
 	missiles.clear()
-	if chapter<2:
+	clear_wild()
+	shield=maxf(shield,1.)
+	if chapter<5:
 		kit.gate=chapter
 		prize(-1,false,"破关　")
-	elif chapter==2:
-		won=true
-	else:
-		chapter+=1
-		begin_section()
-		prize(-1,true,"渡劫　")
+	elif chapter==5:won=true
+	else:advance_request=true
 
-func opening(start:Vector2,distance:float,angle:float,clearance:float)->Vector2:
-	for i in 24:
-		var u=angle+i*2.4
-		var dest=start+Vector2.from_angle(u)*(distance if i<12 else distance*.728)
-		if absf(dest.x)>68.:continue
-		if absf(dest.y)>68. or world.block(dest,clearance):continue
-		if world.cast(start,dest,minf(clearance,.384))>.999:return dest
-	return world.free_point((start+start.direction_to(Vector2.ZERO)*distance).clampf(-67.,67.),clearance)
+func travel_on():
+	if not advance_request:return
+	chapter+=1
+	begin_section()
+	prize(-1,true,"渡劫　")
 
 func spawn_lord():
 	boss=create(KING,opening(p,8.51,travel+.911,1.34))
 	boss_began=time
 	boss.aspect=act_index
-	boss.max_hp=roundi([13800.,33800.,53500.][act_index]*(1. if chapter<3 else 1.87+.62*(chapter-3)))
+	boss.max_hp=Road.max_health(chapter)
 	boss.hp=boss.max_hp
-	boss.size=[2.84,2.71,1.296][act_index]
-	boss.radius=[1.13,1.264,1.281][act_index]
-	boss.speed=[2.02,2.33,1.314][act_index]
+	if act_index>=3:custom_lord(boss,act_index)
+	else:
+		boss.size=[2.84,2.71,1.296][act_index]
+		boss.radius=[1.13,1.264,1.281][act_index]
+		boss.speed=[2.02,2.33,1.314][act_index]
 	boss.cooldown=.635
-	boss.ward=.627
+	boss.ward=.218
+	mark_species(boss)
 	fx("summon",boss.pos,1.412,.0,5.,BARE,true)
-	notify(boss_name+"　·　"+["留意交错飞羽","避开连扑","当心山崩"][act_index],2.)
+	notify(boss_name+"　·　"+Road.TELLS[act_index],2.)
 	energy=100.
 	shield=maxf(.83,shield)
 	pause_hit(.397,.032)
 
 func guardian_attack(v:Creature,distance:float):
+	var warn_count=warnings.size()
+	var shape_count=wild_casts.size()
+	var before=v.attack_count
+	lord_skill(v,distance)
+	if v.attack_count!=before:open_breach(warn_count,shape_count)
+
+func lord_skill(v:Creature,distance:float):
+	if v.aspect>=3:
+		custom_lord_attack(v,distance)
+		return
 	if distance>14.37:return
 	var n=v.attack_count
 	v.attack_count+=1
@@ -175,131 +201,129 @@ func guardian_attack(v:Creature,distance:float):
 				if boss_enraged:telegraph(v,p+momentum*.93,2.71,1.36,12,SLAM)
 			v.lock=1.193
 
-func challenge():
-	event_seen=true
-	attempted+=1
-	trial=act_index
-	trial_progress=0.
-	trial_timer=24. if trial!=1 else 21.
-	trial_targets.clear()
-	hunt.clear()
-	match trial:
-		0:trial_targets.append(opening(p,5.51,travel,.891))
-		1:
-			for i in 3:
-				var v=create(CROW if i==2 else ELITE,opening(p,9.12,travel+TAU*i/3.,.712))
-				v.elite_mark=true
-				v.champion=true
-				v.cooldown=.97+i*.349
-				v.hp=roundi(223.+ferocity*582.)
-				v.max_hp=v.hp
-				v.size=1.66 if i!=2 else 1.47
-				hunt.append(v)
-		2:
-			for j in 3:
-				var at=opening(p,6.48+j*.879,travel+TAU*j/3.,.654)
-				for i in 8:
-					if trial_targets.all(func(q):return q.distance_to(at)>4.9):break
-					at=opening(p,7.71,travel+TAU*j/3.+.76*(i+1),.59)
-				trial_targets.append(at)
-	notify(EVENTS[trial]+"　·　"+EVENT_HELP[trial],2.85)
-	sounds.append("gift")
+func wave_kind()->int:
+	return Road.wave(chapter,chap_time/Road.duration(chapter))
 
-func objective()->Vector2:
-	if trial<0:return p
-	if trial==1:
-		for v in hunt:
-			if v.alive:return v.pos
-	if trial_targets.is_empty():return p
-	var at=trial_targets[0]
-	for pt in trial_targets:
-		if pt.distance_squared_to(p)<at.distance_squared_to(p):at=pt
-	return at
+func beast_id(v:Creature)->int:
+	if v.species>0:return v.species
+	if v.kind!=KING:return 28+v.kind
+	return (10 if v.aspect>=3 else 31)+v.aspect
 
-func trial_tick(dt:float):
-	if not event_seen and not boss and chap_time>minf(18.+act_index*3.,(kit.boss_at-origin_time)*.31) and remaining>25.:
-		challenge()
-	if trial<0:return
-	trial_timer-=dt
-	match trial:
-		0:
-			if trial_targets[0].distance_squared_to(p)<20.25:trial_progress+=dt
-		1:
-			trial_progress=0
-			for v in hunt:
-				if v.hp<=0:trial_progress+=1
-		2:
-			for i in range(trial_targets.size()-1,-1,-1):
-				var pt=trial_targets[i]
-				if p.distance_squared_to(pt)<4.:
-					trial_targets.remove_at(i)
-					trial_progress+=1
-					restore_ultimate(15.)
-					fx("gift",pt,.411,.0,3.12,11)
-					break
-	if trial_progress>=(5.999 if trial==0 else 3.):
-		optional+=1
-		completed.append(trial)
-		hp=minf(100.,hp+16.)
-		energy=100.
-		shield=maxf(shield,1.)
-		prize(-1,false,EVENTS[trial]+"成　·　")
-	elif trial_timer<=0. or boss:
-		notify("错过"+EVENTS[trial]+"　·　继续斩妖")
-	else:return
-	for v in hunt:v.elite_mark=false
-	trial_targets.clear()
-	hunt.clear()
-	trial=-1
+func mark_species(v:Creature):
+	var index=beast_id(v)
+	if not studied_mobs.has(index):
+		first_seen.append(index)
+		studied_mobs[index]=0
+
+func record_enemy(v:Creature):
+	mark_species(v)
+	var index=beast_id(v)
+	studied_mobs[index]+=1
+
+func log_visible():
+	if first_seen.size()>=33:return
+	for unit in active:
+		if unit.alive and unit.delta<155. and not studied_mobs.has(beast_id(unit)):mark_species(unit)
+
+func special_foe(index:int,at:Vector2)->Creature:
+	var id=index
+	# Support and area-denial units occupy a bounded number of places in the pack.
+	if id in [4,5,6,7,8,10,11,12,16,17,18,19,20,21,22,23,24,25,26,27]:
+		var cap=2 if id in [7,10,11,12,16,19,23,24,25,26,27] else 4 if id in [4,6,8,17,18,20,21,22] else 5
+		for q in mobs:
+			if q.alive and q.species==id:cap-=1
+			if cap<=0:
+				id=1 if id<9 or id in range(16,24) else 9
+				break
+	return create_species(id,at)
 
 func band():
 	wave_id+=1
-	next_wave=time+maxf(6.32,13.-time*.026)
-	var which=0 if time<30. else (wave_id%(2 if time<67. else 3))
-	var count=mini(8,3+floori(time/48.))
+	var q=ferocity
+	var kind=wave_kind()
+	next_wave=time+maxf(8.32,14.27-q*1.35)
+	var count=mini(9,3+floori(q*1.151))
 	var angle=travel+.19+rng.randf_range(-.483,.483)
 	for i in count:
 		if mobs.size()>=CAP:break
-		var a=angle+TAU*i/count if which==0 else angle+(PI if i%2 else .0)+.253*(i-count*.5)
+		var a=angle+TAU*i/count if kind in [0,3,5] else angle+(PI if i%2 else .0)+.253*(i-count*.5)
 		var loc=p+Vector2.from_angle(a)*(9.27+.32*i)
-		var unit=create(CROW if which==1 or which==2 and i>2 else FANG,loc)
-		unit.champion=true
-		unit.cooldown=.44+i*.167
-		unit.hp=roundi(unit.max_hp*(1.86+.31*ferocity))
-		unit.max_hp=unit.hp
-		unit.armor=.18 if which==2 else .078
-		unit.plated=which==2 or (chapter>0 and i%3==0)
-		if unit.plated:unit.speed*=1.2
-		unit.size*=1.23
-		unit.speed*=1.12
-	if time<90. or wave_id%3==0:notify(["狼阵合围","鸦群交射","赤甲突围"][which],1.042)
+		var v:Creature
+		var local=Road.GROUPS[chapter%6]
+		match kind:
+			0:v=special_foe(local[wave_id%local.size()],loc) if i==0 else create(FANG,loc)
+			1:v=special_foe(3 if i%3==0 else 1,loc)
+			2:v=special_foe(8,loc) if i%3==0 else create(CROW,loc)
+			3:v=create(FANG,loc) if i%3 else special_foe(1,loc)
+			4:v=special_foe(2,loc) if i%2==0 else create(FANG,loc)
+			5:v=special_foe(6 if i%4==0 else 4,loc)
+			6:v=special_foe(7 if i==0 else local[i%local.size()],loc)
+			7:v=special_foe(5 if i%2 else 3,loc)
+			8:v=special_foe(9,loc) if i==0 else special_foe(local[i%local.size()],loc)
+			_:v=special_foe(local[i%local.size()],loc)
+		v.champion=true
+		v.cooldown=.549+i*.173
+		if v.kind<ELITE:
+			v.hp=roundi(v.max_hp*(1.52+.19*q))
+			v.max_hp=v.hp
+			v.armor=.16 if kind==4 else .061
+			if kind==4 or chapter>=2 and i%3==0:v.plated=true
+			if v.plated:v.speed*=1.12
+			v.size*=1.15
+			v.speed*=1.08
+	if last_intent!=kind:
+		last_intent=kind
+		if message_left<=.0:notify(wave_name,1.315)
 
 func form_pack(dt:float):
 	clearing=maxf(0.,clearing-dt)
 	if clearing>0.:return
 	next_pack-=dt
+	var q=ferocity
+	var style=wave_kind()
+	var local=Road.GROUPS[chapter%6]
 	if next_pack<=0.:
-		var q=ferocity
-		var n=10+floori(minf(12.,q*3.39))+(4 if fposmod(time,22.)>14.1 else 0)
-		if boss:n=ceili(n*.793)
-		var a=travel+rng.randf_range(-.97,.97) if motion>.24 and rng.randf()<.56 else rng.randf()*TAU
+		var n=9+floori(minf(12.,q*3.32))+(3 if fposmod(time,22.)>14.1 else 0)
+		if boss:n=ceili(n*.657)
+		var face=travel+rng.randf_range(-.97,.97) if motion>.24 and rng.randf()<.56 else rng.randf()*TAU
+		# Leave enough places for the next ambush or marked hunt.
+		var allowance=CAP-(8 if next_wave<time+.719 else 2)
 		for i in n:
-			if mobs.size()>=CAP:break
-			var angle=a+(3.051 if i%3==1 else 0.)+.138*(i-n*.5)+rng.randf_range(-.216,.216)
-			var dist=(11.64 if mobs.size()<26 else 14.369)+rng.randf()*2.427
-			var v=create(CROW if rng.randf()<(.145 if time<23. else .217) else FANG,p+Vector2.from_angle(angle)*dist)
-			if time>28. and v.id%11==1:
-				v.armor=minf(.56,.182+q*.067)
-				v.plated=v.kind==FANG
-				v.size*=1.196
-				v.hp*=2
-				v.max_hp=v.hp
-		next_pack=maxf(.296,.604-.092*q)*(.746 if mobs.size()<33 else 1.)
+			if mobs.size()>=allowance:break
+			var a=face+(.094*(i-n*.5)+rng.randf_range(-.176,.176))
+			if style in [1,4]:a+=PI if i%2 else .0
+			elif style==5:a+=TAU*i/n
+			elif style==7:a+=cos(time*.711)*1.751
+			else:a+=3.051 if i%3==1 else .0
+			var dist=(11.71 if mobs.size()<26 else 14.139)+rng.randf()*2.487
+			var spot=p+Vector2.from_angle(a)*dist
+			var unit:Creature
+			if time>6. and rng.randf()<minf(.337,.105+.048*q):
+				var id=local[rng.randi_range(0,local.size()-1)]
+				if chapter>0 and i%5==0:id=rng.randi_range(1,8)
+				unit=special_foe(id,spot)
+			else:
+				var bird_rate=.376 if style==2 else .128 if style in [3,4,5] else .184
+				unit=create(CROW if rng.randf()<bird_rate else FANG,spot)
+			if time>35. and unit.id%13==1:
+				unit.armor=minf(.487,.137+q*.067)
+				if unit.kind==FANG:unit.plated=true
+				unit.size*=1.155
+				unit.hp=roundi(unit.hp*1.68)
+				unit.max_hp=unit.hp
+		next_pack=maxf(.294,.577-.078*q)*(.771 if mobs.size()<33 else 1.)/Road.STRENGTH[style]
 	if not boss and time>=next_wave:band()
 	if not boss and time>=next_elite:
-		var v=create(ELITE,p+Vector2.from_angle(rng.randf()*TAU)*10.41)
-		v.champion=time>47. and v.id%3!=0
-		next_elite+=maxf(6.,14.472-time*.043)
+		var here=p+Vector2.from_angle(rng.randf()*TAU)*10.481
+		var v:Creature
+		if time<25. or chapter_steps%4==3:
+			v=create(ELITE,here)
+			v.champion=time>52.
+		else:
+			var picks=Road.CHIEFS[chapter%6]
+			v=special_foe(picks[chapter_steps%picks.size()],here)
+		chapter_steps+=1
+		next_elite+=maxf(10.,19.34-q*1.941)
 		if time<24.:notify("赤角现身　·　留意冲锋")
 	if remaining<=.001 and not boss:spawn_lord()
 	trial_tick(dt)

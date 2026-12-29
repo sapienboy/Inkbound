@@ -11,11 +11,24 @@ uniform float time_s;
 uniform bool hanging;
 uniform bool portrait_mode;
 uniform bool tree;
+uniform bool flutter=false;
+uniform bool turning=false;
+uniform int district=0;
+uniform float wind;
+uniform float storm;
+uniform vec3 sky_hue=vec3(1.);
+uniform vec3 sun_hue=vec3(1.);
 varying vec4 shade;
 varying vec3 w;
 varying vec2 world_anchor;
 void vertex(){
     w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    float phase=dot(MODEL_MATRIX[3].xz,vec2(.719,.246));
+    float high=clamp(1.-UV.y-.11,.0,1.);
+    if(tree||flutter){
+        float gust=sin(time_s*1.43+phase)+.34*sin(time_s*3.92+w.x*.32+phase);
+        w.x+=gust*wind*high*high*(flutter?.276:.149);
+    }
     float adjust=max(0.,.023-w.y);
     w.y+=adjust;
     w.z+=adjust*pitch;
@@ -26,35 +39,54 @@ void vertex(){
 float y(vec3 c){return dot(c,vec3(.25,.64,.11));}
 void fragment(){
     vec2 uv=UV;
-    vec4 painted=texture(art,uv);
+    vec2 sample_uv=uv;
+    vec2 pixel=1./grid;
+    if(turning){
+        float frame=mod(floor(time_s*7.),16.);
+        sample_uv=(uv+vec2(mod(frame,4.),floor(frame*.25)))*.25;
+        pixel*=.25;
+    }
+    vec4 painted=texture(art,sample_uv);
     if(painted.a<.51)discard;
     vec2 loc=vec2(w.x,-w.z);
     vec2 foot=vec2(world_anchor.x,-world_anchor.y);
     vec2 rel=foot-care;
     float contact=length((SCREEN_UV-vec2(.5,.486))*vec2(1.,.61));
-    if(shade.x>.001&&uv.y<shade.x){
-        float soft=(shade.x-uv.y)*77.;
-        if(fract(dot(floor(uv*grid),vec2(.613,.377)))<soft)discard;
-    }
-    if(!portrait_mode&&foot.y<care.y+.08 && contact<.125&&uv.y<.861){
-        float cut=smoothstep(.051,.125,contact);
-        if(cut<fract(52.982*fract(dot(floor(uv*grid),vec2(.06711056,.00583715)))))discard;
+    float dot0=fract(52.982*fract(dot(floor(uv*grid),vec2(.06711056,.00583715))));
+    // The orthographic play camera looks due north. Keep complete physical
+    // silhouettes for the oblique directional light's shadow pass.
+    if(!portrait_mode&&abs(VIEW_MATRIX[0].z)<.01){
+        float cut=1.-smoothstep(.037,.064,contact);
+        float occlusion=step(foot.y,care.y+.28)*cut;
+        // Thin the upper crown in front of the player. Broad stippled
+        // surfaces at half opacity would camouflage approaching enemies.
+        float feather=smoothstep(.0,.093,shade.x-uv.y);
+        float veil=smoothstep(.076,.753,feather+.18*dot0);
+        if(dot0<max(occlusion,veil))discard;
     }
     vec3 color=painted.rgb;
     float red=smoothstep(.144,.407,color.r-color.g);
     float gold=smoothstep(.591,.83,painted.r)*smoothstep(.064,.34,color.r-color.b);
-    vec2 pixel=1./grid;
-    float dx=y(texture(art,uv+vec2(pixel.x,.0)).rgb)-y(texture(art,uv-vec2(pixel.x,.0)).rgb);
-    float dy=y(texture(art,uv+vec2(.0,pixel.y)).rgb)-y(texture(art,uv-vec2(.0,pixel.y)).rgb);
+    float dx=y(texture(art,sample_uv+vec2(pixel.x,.0)).rgb)-y(texture(art,sample_uv-vec2(pixel.x,.0)).rgb);
+    float dy=y(texture(art,sample_uv+vec2(.0,pixel.y)).rgb)-y(texture(art,sample_uv-vec2(.0,pixel.y)).rgb);
     vec3 relief=normalize(vec3(-1.77*dx,1.66*dy,1.));
     float rim=dot(relief,vec3(-.68,.66,.29));
     float edge=1.+rim*.089;
     color*=edge;
     float sunlight=shade.g;
     color*=mix(vec3(.779,.891,.987),vec3(1.064,1.022,.954),sunlight);
-    color*=mix(vec3(1.),vec3(.646,.769,.888),evening);
+    if(district!=0){
+        float pale=step(.629,y(painted.rgb))*step(abs(painted.r-painted.b),.194);
+        if(district==1||district==2||district==3){
+            color=mix(color,color*mix(vec3(.944,.972,.919),vec3(.742,.821,.734),pale),.763);
+        }
+        color*=mix(vec3(1.),sun_hue*1.073,.377);
+    }
+    color*=mix(vec3(1.),vec3(.68,.826,.984),evening);
+    if(tree && district==4)color+=vec3(.041,.068,.084)*(.46+.644*max(.0,rim));
+    color+=storm*vec3(.089,.123,.182)*(.431+.532*max(.0,rim));
     float haze=1.-(1.-.504*smoothstep(8.,19.6,rel.y))*(1.-.48*smoothstep(10.7,24.,length(rel)));
-    color=mix(color,mix(vec3(.701,.803,.824),vec3(.291,.388,.474),evening*.76),haze);
+    color=mix(color,mix(sky_hue,vec3(.291,.388,.474),evening*.54),haze*.955);
     float firelight=strength*(1.-smoothstep(1.,8.52,distance(loc,fire)));
     color+=vec3(.464,.226,.064)*firelight*max(.0,.64+rim);
     float light=0.;

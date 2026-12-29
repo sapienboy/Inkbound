@@ -53,12 +53,12 @@ func main():
 	for j in range(29):b.tick(1./60.)
 	await shot("fire")
 	for i in range(1090):
-		if b.kit.pending:
+		if b.kit.pending and b.ultimate<=0.:
 			g.inspect()
 			await shot("upgrade")
 			g.delay=.0
 			tap("study",0)
-		if b.kit.boxes:
+		if b.kit.boxes and b.ultimate<=0.:
 			g.open_box()
 			break
 		b.tick(1./60.)
@@ -76,10 +76,19 @@ func main():
 	key(KEY_ESCAPE)
 	await shot("pause")
 	tap("close")
-	for id in 18:
+	for id in 42:
 		if not b.kit.level[id]:b.kit.learn_item(id)
 	g.bag()
-	await shot("eighteen")
+	await shot("fullbag")
+	tap("sort")
+	await shot("damage")
+	tap("sort")
+	await shot("set")
+	key(KEY_PAGEDOWN)
+	await shot("setnext")
+	key(KEY_PAGEDOWN)
+	await shot("setlast")
+	assert(g.bag_page>=0)
 	key(KEY_ESCAPE)
 	key(KEY_Q)
 	assert(b.form==1)
@@ -87,8 +96,9 @@ func main():
 	assert(b.form==3)
 	key(KEY_0)
 	assert(b.form==0)
+	old=b.kit.highlighted
 	key(KEY_TAB)
-	assert(b.kit.highlighted!=g.selected)
+	assert(b.kit.highlighted!=old)
 	b.ultimate=.0
 	b.energy=100.
 	var focused=b.kit.highlighted
@@ -104,20 +114,32 @@ func main():
 	assert(b.dash_cd>0.)
 	b.energy=100.
 	key(KEY_SPACE)
-	assert(b.volley.size()==18)
-	for j in 520:
+	assert(b.volley.size()==42)
+	for j in 710:
 		b.tick(1./60.,Vector2.from_angle(j*.018))
 		if j in [33,82,155,239,337,455]:
 			await shot("chorus"+str(j))
 	assert(b.ultimate<=0.)
-	for i in 18:assert(b.bursts[i]>0)
+	for i in 42:assert(b.bursts[i]>0)
 	if b.kit.pending:
 		g.inspect()
 		await shot("upgrade")
 		g.delay=0.
 		tap("study",0)
 	b.kit.pending=0
-	for i in 3:
+	key(KEY_J)
+	await shot("book")
+	key(KEY_RIGHT)
+	await shot("booknext")
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	await shot("morepause")
+	tap("statistics")
+	await shot("stats")
+	tap("summaryback")
+	await shot("morepause")
+	tap("close")
+	for i in 6:
 		b.kit.pending=0
 		b.kit.boss_at=b.time
 		b.clearing=.0
@@ -126,17 +148,18 @@ func main():
 		assert(b.boss)
 		for l in 2:
 			b.boss.ward=.0
-			b.strike(b.boss,100000.,.0)
-		if i<2:
+			b.strike(b.boss,10000000.,.0)
+		if i<5:
 			g.inspect()
 			await shot("boon"+str(i))
 			assert(g.page=="crossroad")
 			key(KEY_ESCAPE)
 			assert(g.page=="crossroad")
 			g.delay=.0
-			tap("boon",i)
+			tap("boon",i%3)
 			assert(b.chapter==i+1)
 	assert(b.won)
+	g.forget()
 	g.modal("ending")
 	await shot("victory")
 	tap("endless")
@@ -157,6 +180,28 @@ func main():
 	g.press(0,q,true)
 	g.release(0,q,false)
 	assert(b.form==3)
+	g.touch=false
+	root.size=Vector2i(1280,720)
+	g.resize()
+	g.begin(7)
+	b=g.battle
+	b.kit.learn_item(12)
+	b.kit.learn_item(4)
+	b.spawn_lord()
+	for l in 2:
+		b.boss.ward=.0
+		b.strike(b.boss,1000000.,.0)
+	assert(b.boon(0))
+	g.keep()
+	g.home()
+	await shot("return")
+	tap("newrun")
+	await shot("restart")
+	tap("close")
+	await shot("return")
+	tap("enter")
+	assert(g.battle.chapter==1 and g.battle.kit.picked==b.kit.picked and g.battle.kit.level==b.kit.level and g.battle.kit.picked.has(12) and g.battle.kit.picked.has(4))
+	await shot("continued")
 	g.sounds.hush()
 	for voice in g.sounds.voices:voice.stream=null
 	for j in 12:await process_frame

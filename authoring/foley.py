@@ -1,8 +1,11 @@
 """Deterministic transient and filtered-noise synthesis, no tracks or samples."""
 from pathlib import Path
 import math, wave, numpy as np
-base=Path(__file__).resolve().parents[1]/"kunlun/assets/sound"
-base.mkdir(exist_ok=True)
+import argparse
+parser=argparse.ArgumentParser()
+parser.add_argument("--out",type=Path)
+base=parser.parse_args().out or Path(__file__).resolve().parents[1]/"kunlun/assets/sound"
+base.mkdir(exist_ok=True,parents=True)
 sr=24000
 rnd=np.random.default_rng(378)
 def mix(name,events,loud=.71):
