@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.res binary
+*.wav binary
+*.ttf binary
+*.blend binary
+*.webp binary
+*.ico binary
+kunlun/assets/Godot-notices.txt -whitespace
+kunlun/assets/type/OFL-*.txt -whitespace

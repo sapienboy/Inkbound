@@ -1,0 +1,80 @@
+extends SceneTree
+const Land=preload("res://scripts/valley.gd")
+const Battle=preload("res://scripts/combat.gd")
+var world=Land.new()
+var seen=0
+func shots(a:Vector2,p:Vector2,dodge:int,health:float):
+	var b=Battle.new(world,312)
+	b.mobs.clear()
+	b.p=p
+	b.next_pack=4.
+	var to=(p-a).normalized()
+	b.missiles.append({"p":a,"vec":to*11.,"z":1.56+world.terrain(a),"angle":to.angle(),"age":0.,"damage":6})
+	for step in 50:
+		if dodge==2 and step==12:b.step(to.orthogonal())
+		b.tick(1./60.,to.orthogonal() if dodge==1 else Vector2.ZERO)
+	assert(b.hp==health)
+	seen+=1
+
+func _initialize():
+	for index in 3:shots(Vector2(-5.,0.),Vector2.ZERO,index,94. if index==0 else 100.)
+	for m in world.gates:
+		var dir=Vector2.from_angle(m[2])
+		var normal=Vector2(-dir.y,dir.x)
+		shots(m[1]-normal*2.3,m[1]+normal*1.77,0,94.)
+		for side in [-1,1]:
+			var at=m[1]+side*dir*2.67*m[3]
+			shots(at-normal*2.3,at+normal*1.77,0,100.)
+			var b=Battle.new(world,312)
+			b.p=at-normal*1.81
+			b.mobs.clear()
+			b.next_pack=5.
+			var enemy=b.create(b.FANG,at+normal*1.81)
+			enemy.lock=3.
+			var hp=enemy.hp
+			b.blade(b.p,enemy,1.3,100.,true,.0,.176)
+			b.step(normal)
+			for i in 33:b.tick(1./60.)
+			assert((b.p-at).dot(normal)<-.917 and enemy.hp==hp and not world.block(b.p))
+			assert(b.swords.is_empty())
+	var b=Battle.new(world,1)
+	b.mobs.clear()
+	b.next_pack=8.
+	b.arc_cd=3.
+	var first=b.create(b.ELITE,Vector2(2.81,0.))
+	var last=b.create(b.ELITE,Vector2(5.77,0.))
+	first.lock=3.
+	last.lock=3.
+	b.blade(Vector2.ZERO,last,1.261,44.,false,.0,.219)
+	for i in 26:b.tick(1./60.)
+	assert(first.max_hp-first.hp==35 and last.max_hp-last.hp==44)
+	print("PASS ",seen," hostile projectiles, 6 solid pillar dashes and sword blocks, piercing 35/44")
+	var visits=0
+	for s in 64:
+		for route in 9:
+			var g=Battle.Gear.new(s)
+			assert(g.picked.is_empty() and g.highlighted==18)
+			var initial=g.found()
+			assert(initial>=0 and initial<18 and initial==g.highlighted)
+			g.found()
+			assert(g.draw_items())
+			var keep=g.reserve.duplicate()
+			assert(g.draw_items() and keep==g.reserve)
+			assert(g.take(route%3)>=0)
+			assert(g.picked.size()==2)
+			for j in 52:
+				g.found()
+				if g.boxes and (j%3!=1 or j>=50):
+					assert(g.draw_items())
+					assert(g.take((j+route)%g.reserve.size())>=0)
+				assert(g.level.max()<=3 and g.highlighted==initial)
+			while g.boxes:
+				assert(g.draw_items())
+				assert(g.take(0)>=0)
+			assert(g.picked.size()==18 and g.level.min()==3 and g.capacity()==0)
+			assert(g.found()==-2)
+			g.cycle(-1)
+			assert(g.order().size()==18 and g.order()[0]==g.picked.back())
+			visits+=1
+	print("PASS ",visits," full draws. 18 active, all tiers, saved decisions, rotation.")
+	quit()

@@ -1,0 +1,40 @@
+; 《一念斩万妖》独立 Godot 工程
+config_version=5
+
+[application]
+config/name="一念斩万妖"
+config/description="昆仑雪夜 · 仙侠生存试炼"
+config/version="0.1"
+config/icon="res://assets/seal.svg"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="KunlunPaper"
+run/main_scene="res://summit.tscn"
+run/max_fps=60
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.067, 0.102, 0.137, 1)
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/size/resizable=true
+window/dpi/allow_hidpi=true
+window/handheld/orientation=4
+
+[physics]
+common/physics_ticks_per_second=60
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.067,0.102,0.137,1)
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
+textures/default_filters/use_nearest_mipmap_filter=false
+
+[input_devices]
+pointing/emulate_mouse_from_touch=false
+pointing/emulate_touch_from_mouse=false

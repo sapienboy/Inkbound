@@ -1,0 +1,24 @@
+# Generated Godot import cache
+.godot/
+*.translation
+*.tmp
+*.blend[0-9]*
+*.log
+__pycache__/
+*.py[cod]
+node_modules/
+review/
+release/
+*.klm
+*.avi
+*.mp4
+*.exe
+*.zip
+*.pck
+*.wasm
+*.secrets
+.env*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

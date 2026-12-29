@@ -1,0 +1,748 @@
+extends "res://scripts/journey.gd"
+## All weapon geometry is evaluated here. Visual effects consume the resulting paths, not the reverse.
+var reloads=[]
+var counts=[]
+var attacks=[0,0,0,0]
+var form=0
+var actual_form=1
+var volley=[]
+var chain_index=0
+var max_dash:float:
+	get:return 1.21 if kit.stat.step>0 else 1.71
+var wave_count=0
+var arc_cd=.064
+var last_swing=0.
+var swing=null
+var shards=[]
+var fire=[]
+var swords=[]
+var queued=[]
+var origin=Vector2.ZERO
+var primary_angle=0.
+var ultimate_tick=0
+var echo_marks=[]
+var next_step=.0
+var downed_by=[]
+var total_damage=[]
+var bursts=[]
+var last_cast_time=-10.
+var ripostes=0
+var evade_from=Vector2.ZERO
+var riposte=false
+var flash_step=.0
+var last_relic=-1.
+var known=0
+
+func _init(land:Land,seed_id:int):
+	super(land,seed_id)
+	for a in [counts,downed_by,total_damage,bursts,reloads]:
+		a.resize(BARE+1)
+		a.fill(0)
+
+func strike_relic_extra(id:int,target:Vector2):
+	var extra=kit.extra()
+	if extra>0:
+		var dir=(target-p).angle()
+		for i in extra:
+			var aim=stop_at(p,target+Vector2.from_angle(dir+float(i)*.243)*1.2)
+			schedule("glow",aim,.157+i*.087,12.+kit.rank*3.,1.496,id,false,dir)
+			fx("glow",p,.157+i*.087,dir,.46,id,false,aim,1.1)
+	if kit.stat.echo>0. and counts[id]%3==0:schedule("pulse",target,.153,22.+kit.rank*3.,2.86,id,false)
+
+func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick:float=1.):
+	if not v or not v.alive or ended:return
+	var was=v.hp
+	super.strike(v,base,angle,id,strong,kick)
+	total_damage[id]+=was-maxi(0,v.hp)
+	if v.hp<=0:downed_by[id]+=1
+
+func act(clip:String,sec:float,angle:float):
+	pose=clip
+	pose_end=sec
+	pose_age=0.
+	facing=angle
+
+func move_player(dt:float,input:Vector2):
+	var before=p
+	push*=exp(-dt*8.31)
+	shield=maxf(.0,shield-dt)
+	flash_step=maxf(.0,flash_step-dt)
+	dash_cd=maxf(.0,dash_cd-dt)
+	red=maxf(.0,red-dt)
+	if input.length_squared()>.006:travel=input.angle()
+	var jump=dash>0.
+	var delta=Vector2.from_angle(dash_angle)*21.246 if jump else input.limit_length()*5.861*kit.stat.speed
+	p=world.walk(p,(delta+push)*dt,.342,0.,true)
+	var length=p.distance_to(before)
+	momentum=momentum.lerp(((p-before)/dt).limit_length(7.5),.163)
+	if jump:
+		dash=maxf(0.,dash-dt)
+		if length<.16:
+			dash=0.
+			fx("block",p,.24,dash_angle,.78,BARE,false,Vector2.ZERO,.38)
+		if dash<=0. and riposte:
+			riposte=false
+			flash_step=.593
+			ripostes+=1
+			energy=minf(100.,energy+18.)
+			dash_cd=minf(.594,dash_cd)
+			var away=(evade_from-p).normalized()
+			if away==Vector2.ZERO:away=-Vector2.from_angle(dash_angle)
+			var edge=stop_at(p,p+away*8.918)
+			sweep_segment(p,edge,2.229*kit.stat.area,64.+kit.rank*7.,BARE,true,2.566)
+			fx("sunder",p,.321,away.angle(),8.918,BARE,true,edge,1.171)
+			act("back",.326,away.angle())
+			pause_hit(.337,.038)
+			notify("踏险反斩　·　蓄气 +18",.817)
+		if dash<=0. and 2 in kit.picked:
+			slash(p,dash_angle,3.91*kit.stat.area,22.,true,2)
+	stride=minf(1.,length/dt/5.5)
+	motion=lerpf(motion,stride,.239)
+	gait=fposmod(gait+length*.379,1.)
+	pose_age+=dt
+	if pose_age>=pose_end:
+		if motion>.1:
+			pose="run"
+			facing=lerp_angle(facing,travel,.41)
+		else:pose="idle"
+	if length>.024 and time>next_step:
+		next_step=time+.178
+		var foot=p+Vector2.from_angle(travel).orthogonal()*(.158 if gait<.5 else -.158)
+		marks.append({"p":foot,"a":travel,"age":.0,"k":0.,"radius":.153})
+	kit.tick(dt,length)
+	hp=minf(100.,hp+kit.stat.heal*dt)
+	restore_ultimate(dt*(3.86+kit.rank*.318))
+	if aim_site<=0 or aim_site in kit.visits:
+		aim_site=world.closest(p,kit.visits)
+	if site>0 and site in kit.visits:site=-1
+	for index in range(1,world.sites.size()):
+		if not kit.visits.has(index) and p.distance_squared_to(world.sites[index])<12.96:
+			var found=kit.reach(index,boss!=null)
+			var msg=Gear.NAMES[found]+" · " if found>=0 else ""
+			notify(world.names[index]+"　·　"+msg+Land.GIFTS[index],2.36)
+			fx("gift",world.sites[index],.742,0.,3.8,0,true)
+			aim_site=world.closest(p,kit.visits)
+			shield=maxf(.51,shield)
+	if site<=0 and int(time*6.)!=int((time-dt)*6.):aim_site=world.closest(p,kit.visits)
+
+func imminent()->bool:
+	for w in warnings:
+		if not w.owner.alive or w.life-w.age>.21:continue
+		if w.kind==SLAM:
+			if w.p.distance_to(p)<=w.r+.181:return true
+		elif w.kind==RUSH or w.kind==BITE:
+			if Geometry2D.get_closest_point_to_segment(p,w.owner.pos,w.p).distance_to(p)<w.r+.341:return true
+	for m in missiles:
+		var end=m.p+m.vec*.211
+		if Geometry2D.get_closest_point_to_segment(p,m.p,end).distance_to(p)<.609 and world.cast(m.p,p,.11,m.z)>=1.:return true
+	for v:Creature in active:
+		if v.alive and v.leap>0. and v.pos.distance_to(p)<3.621 and (p-v.pos).dot(Vector2.from_angle(v.yaw))>0.:return true
+	return false
+
+func step(dir:Vector2)->bool:
+	if dash_cd>0. or ended or kit.gate>=0 or (kit.pending>0 and ultimate<=0.):return false
+	riposte=imminent()
+	evade_from=p
+	dash_angle=dir.angle() if dir.length_squared()>.001 else travel
+	dash=.193
+	shield=maxf(shield,.343)
+	dash_cd=max_dash
+	var target=p+Vector2.from_angle(dash_angle)*4.19
+	var end=p.lerp(target,world.cast(p,target,.342))
+	fx("dash",p,.241,dash_angle,1.,2,false,end,1.)
+	if 2 in kit.picked:slash(p,dash_angle,4.93,23.,true,2)
+	if 4 in kit.picked:ignite(p,1.53,1.873,.881)
+	if kit.stat.step>0.:impulse(p,4.62,18.,BARE)
+	if 0 in kit.boons:
+		for i in 3:
+			schedule("ghost",end,.193+.127*i,31.+kit.rank*3.,5.7*kit.stat.area,BARE,true,dash_angle+i*PI/3.)
+	act("dash",.216,dash_angle)
+	return true
+
+func shortlist(at:Vector2,radius:float,priority:bool=true)->Array:
+	var list=[]
+	var r=radius*radius
+	for q:Creature in active:
+		if q.alive and q.pos.distance_squared_to(at)<r:list.append(q)
+	list.sort_custom(func(a,b):
+		var da=at.distance_squared_to(a.pos)-(42. if priority and a.kind>=ELITE else .0)
+		var db=at.distance_squared_to(b.pos)-(42. if priority and b.kind>=ELITE else .0)
+		return da<db)
+	return list
+
+func schedule(kind:String,at:Vector2,delay:float,damage:float,radius:float,id:int,big:bool,angle:float=0.,repeat:int=0):
+	var item={"name":kind,"p":at,"left":delay,"dmg":damage,"r":radius,"id":id,"big":big,"a":angle,"repeat":repeat}
+	queued.append(item)
+	return item
+
+func slash(at:Vector2,a:float,r:float,dmg:float,big:bool,id:int=BARE,side:int=1):
+	var e=fx("slash",at,.309 if big else .232,a,r,id,big,Vector2.ZERO,1.02)
+	e.side=side
+	var hits=0
+	for q:Creature in active:
+		if not q.alive:continue
+		var d2=at.distance_squared_to(q.pos)
+		if d2>(r+q.radius)*(r+q.radius):continue
+		var dir=(q.pos-at).angle()
+		if absf(angle_difference(a,dir))>(1.723 if big else 1.354) and d2>2.56:continue
+		if world.cast(at,q.pos,.052,world.terrain(at)+(1.37 if q.kind==CROW else .92))<1.:continue
+		strike(q,dmg,dir,id,big,1.53 if big else .85)
+		hits+=1
+	if big and hits>=2 and ultimate<=0.:pause_hit(.242,.024)
+
+func set_form(id:int=-1):
+	if ended or kit.gate>=0:return
+	form=(form+1)%5 if id<0 else clampi(id,0,4)
+	arc_cd=minf(arc_cd,.193)
+	notify(Gear.FORM_TITLES[form],.712)
+
+func sweep_segment(at:Vector2,end:Vector2,width:float,dmg:float,id:int,big:bool,kick:float=1.,hits:Array=[]):
+	var span=end-at
+	var a=span.angle()
+	var midpoint=(end+at)*.5
+	var half=span.abs()*.5
+	var inv=1./maxf(.0000001,span.length_squared())
+	for unit:Creature in active:
+		if not unit.alive:continue
+		var delta=(unit.pos-midpoint).abs()
+		var r=unit.radius+width
+		if delta.x>half.x+r or delta.y>half.y+r or unit.id in hits:continue
+		var near=at+span*clampf((unit.pos-at).dot(span)*inv,.0,1.)
+		if unit.pos.distance_squared_to(near)>r*r:continue
+		if world.cast(near,unit.pos,.056,world.terrain(near)+1.)<.999:continue
+		hits.append(unit.id)
+		strike(unit,dmg,a,id,big,kick)
+	return hits.size()
+
+func stop_at(at:Vector2,dest:Vector2,z:float=.992)->Vector2:
+	return at.lerp(dest,world.cast(at,dest,.067,world.terrain(at)+z))
+
+func technique():
+	var a=swing.a
+	var heavy=swing.big
+	var kind=swing.mode
+	var hits=0
+	var rank=kit.rank
+	var area=kit.stat.area
+	var force=1.07+.131*rank
+	var dir=Vector2.from_angle(a)
+	var foe=swing.foe
+	if not foe.alive:
+		var pool=shortlist(p,12.)
+		if pool:
+			foe=pool[0]
+			a=(foe.pos-p).angle()
+			dir=Vector2.from_angle(a)
+	facing=a
+	attacks[kind-1]+=1
+	match kind:
+		1:
+			var fire_cut=heavy and 4 in kit.picked
+			var size=area*(swing.r+.15*rank+(.83 if heavy else 0.))
+			slash(p,a,size,(29. if heavy else 17.)*force,heavy,4 if fire_cut else BARE,swing.side)
+			if fire_cut:
+				for n in 4:ignite(p+Vector2.from_angle(a-1.+n*.666)*size*.735,1.86,1.663,.819)
+		2:
+			for i in (3 if heavy else 1):
+				var angle=a+(i-1)*.241 if heavy else a
+				var at=p+dir.orthogonal()*(i-1)*.195 if heavy else p
+				var end=stop_at(at,at+Vector2.from_angle(angle)*((11.62 if heavy else 8.98)*area))
+				fx("pierce",at,.263 if heavy else .192,angle,.91 if heavy else .61,6,heavy,end,1.04)
+				hits+=sweep_segment(at,end,(.74 if heavy else .511)*area,(26. if heavy else 20.)*force,BARE,heavy,1.51)
+			if hits>1:pause_hit(.23 if heavy else .119,.023 if heavy else 0.)
+		3:
+			var at=stop_at(p,p+dir*1.219)
+			var r=(5.34 if heavy else 4.04)*area
+			fx("palm",at,.354,a,r,3,heavy,Vector2.ZERO,1.17)
+			for unit:Creature in active:
+				if not unit.alive or at.distance_to(unit.pos)>r+unit.radius:continue
+				if world.cast(p,unit.pos,.052,world.terrain(p)+1.)<.999:continue
+				if unit.kind!=KING:
+					unit.stun=.463 if heavy else .143
+					unit.leap=0.
+					unit.lift=0.
+				strike(unit,(37. if heavy else 17.)*force,(unit.pos-at).angle(),BARE,heavy,5.1 if heavy else 2.31)
+				hits+=1
+			if hits:pause_hit(.334 if heavy else .18,.036 if heavy else 0.)
+		4:
+			var targets=shortlist(p,13.731)
+			for i in mini(targets.size(),4 if heavy else 2):
+				var q=targets[i]
+				var entry=schedule("talisman",q.pos,.248+.062*i,(32. if heavy else 18.)*force,(2.58 if heavy else 1.671)*area,BARE,heavy,a)
+				entry.target=q
+				entry.from=p
+				entry.visual=fx("tag",p,entry.left,a,1.,17,heavy,q.pos,1.251)
+	if heavy and kit.stat.edge>0.:
+		for i in range(4):schedule("ghost",p+dir.rotated(i*PI*.5)*3.1,.046,28.*force,3.516,BARE,false,a+PI*.5*i)
+	if heavy and 4 in kit.boons:
+		var targets=shortlist(p,12.719)
+		for i in 3:
+			var aim=targets[i%targets.size()].pos if targets else p+dir*4.
+			schedule("bolt",aim,.099+.123*i,38.,2.216,1,true,a,2)
+	swing=null
+
+func melee(dt:float):
+	arc_cd-=dt
+	if swing:
+		swing.left-=dt
+		if swing.left<=0.:technique()
+	if arc_cd>0. or swing or dash>0. or (ultimate>1.46 and chain_index==0):return
+	var closest=null
+	var dist=pow(([12.63,5.61,8.77,4.12,12.63][form]+kit.rank*.132)*kit.stat.area,2.)
+	dist=minf(dist,180.)
+	var close=0
+	var crash=false
+	var line=0
+	for q:Creature in active:
+		if not q.alive:continue
+		if q.delta<19.817:
+			close+=1
+			if q.leap>0. or q.kind==ELITE or q.plated:crash=true
+		if q.delta>dist or world.cast(p,q.pos,.05,world.terrain(p)+.99)<1.:continue
+		closest=q
+		dist=q.delta
+	if not closest:return
+	var a=(closest.pos-p).angle()
+	if form==0 and dist<79. and close<6:
+		for unit:Creature in active:
+			if unit.alive and unit.delta<81. and absf(angle_difference(a,(unit.pos-p).angle()))<.218:line+=1
+	var kind=form
+	if kind==0:
+		if crash or close>=4 or (dist<8.31 and close>=2) or (dist<14. and wave_count%5==2):kind=3
+		elif dist>77.:kind=4
+		elif line>=4 or dist>25. or (closest.kind>=ELITE and wave_count%3==1):kind=2
+		else:kind=1
+	actual_form=kind
+	wave_count=1 if time-last_swing>1.527 else wave_count+1
+	last_swing=time
+	var beat=(wave_count-1)%3
+	var heavy=beat==2
+	var clips=["draw","back","break"] if kind==1 else ["","draw","spear","palm","seal"]
+	var clip=clips[beat] if kind==1 else clips[kind]
+	var speed=kit.rate()
+	var wind=[.0,.318,.276,.361,.35][kind]+(.117 if heavy else 0.)
+	var duration=wind/sqrt(speed)
+	arc_cd=([.0,.364,.371,.516,.478][kind]+(.128 if heavy else 0.))/speed
+	swing={"a":a,"mode":kind,"big":heavy,"r":5.52,"side":-1 if beat==1 else 1,"foe":closest,"left":duration*(.456 if heavy else .379)}
+	act(clip,duration,a)
+
+func blade(at:Vector2,target:Creature,z:float,dmg:float,big:bool,arc:float=.0,life:float=.299,back:bool=false):
+	var tangent=target.pos-at
+	var to_z=target.eye+world.terrain(target.pos)
+	var entry={"p":at,"q":target.pos,"v":target,"prev":at,"start_z":z,"end_z":to_z,"pos":at,"z":z,"a":tangent.angle(),"life":life,"age":0.,"dmg":dmg,"big":big,"arc":arc,"struck":[],"back":back}
+	swords.append(entry)
+	if not sounds.has("blade"):sounds.append("blade")
+
+func advance_blades(dt:float):
+	for i in range(swords.size()-1,-1,-1):
+		var b=swords[i]
+		var q:Creature=b.v
+		b.age+=dt
+		var u=minf(1.,b.age/b.life)
+		var bow=sin(u*PI)
+		if q and q.alive:
+			b.q=q.pos
+			b.end_z=q.eye+world.terrain(q.pos)
+		elif q==null:
+			b.q=p
+			b.end_z=1.27+world.terrain(p)
+		b.a=(b.q-b.p).angle()
+		var tx=b.p.lerp(b.q,u)+Vector2.from_angle(b.a).orthogonal()*(bow*b.arc)
+		var z=lerpf(b.start_z,b.end_z,u)+bow*.258
+		var stop=world.cast(b.pos,tx,.068,(b.z+z)*.5)
+		b.prev=b.pos
+		b.pos=b.pos.lerp(tx,stop)
+		b.z=lerpf(b.z,z,stop)
+		for v:Creature in active:
+			if not v.alive:continue
+			var span=v.radius+(.266 if b.big else .18)
+			if v.pos.distance_squared_to(b.pos)>(span+1.8)*(span+1.8) or v.id in b.struck:continue
+			var point=Geometry2D.get_closest_point_to_segment(v.pos,b.prev,b.pos)
+			if point.distance_squared_to(v.pos)>span*span:continue
+			if v!=q and b.z>v.eye+.91+world.terrain(v.pos):continue
+			if world.cast(b.prev,v.pos,.067,b.z)<1.:continue
+			b.struck.append(v.id)
+			strike(v,b.dmg*(1. if v==q else .792),b.a,0,b.big,.961)
+		if stop<1. or u>=.999:
+			swords.remove_at(i)
+			if stop<1.:
+				fx("block",b.pos,.229,b.a,.59,BARE,false,Vector2.ZERO,b.z-world.terrain(b.pos))
+				continue
+			if b.big:
+				for v:Creature in active:
+					if v.alive and not v.id in b.struck and b.pos.distance_squared_to(v.pos)<2.94 and world.cast(b.pos,v.pos,.073,b.z)>.999:
+						strike(v,b.dmg*.549,b.a,0,false,.72)
+			if b.back:
+				swords.append({"p":b.pos,"q":p,"v":null,"prev":b.pos,"pos":b.pos,"start_z":b.z,"end_z":1.27,"z":b.z,"a":b.a+PI,"life":.327,"age":.0,"dmg":b.dmg*.863,"big":false,"arc":-b.arc*.75,"struck":[],"back":false})
+
+func impulse(at:Vector2,r:float,dmg:float,id:int,big:bool=false,inward:bool=false):
+	var e=fx("ring",at,.473 if not big else .698,0.,r,id,big)
+	e.inward=inward
+	if id==3:
+		for i in range(missiles.size()-1,-1,-1):
+			var b=missiles[i]
+			if b.p.distance_squared_to(at)<r*r:
+				fx("block",b.p,.241,b.angle,.693,id,false,Vector2.ZERO,1.11)
+				missiles.remove_at(i)
+	for v:Creature in active:
+		if not v.alive or at.distance_squared_to(v.pos)>r*r:continue
+		var direction=(v.pos-at).normalized()
+		if inward and v.kind!=KING:
+			v.velocity= -direction*(minf(52.,v.pos.distance_to(at)*4.069) if big else 14.3)
+			v.chill=maxf(.568,v.chill)
+			if v.kind==FANG:
+				v.leap=.0
+				v.lift=.0
+		if id==5:v.chill=maxf(v.chill,2.11)
+		if dmg>0.:strike(v,dmg,direction.angle(),id,big,.0 if inward else (2.14 if big else 1.1))
+
+func ignite(at:Vector2,r:float,duration:float,weight:float):
+	fire.append({"p":at,"r":r,"age":0.,"life":duration,"dmg":weight,"a":time+at.x+at.y,"burst":kit.level[4]>=3})
+	if fire.size()>34:fire.pop_front()
+	if not sounds.has("ember"):sounds.append("ember")
+
+func orbit(dt:float):
+	shards.clear()
+	var level=kit.level[5]
+	var big=ultimate>0. and ultimate_id==5
+	if kit.picked.has(5) or big:
+		var n=3+2*(level-1)+mini(kit.rank,3)+(9 if big else 0)
+		var r=(7.18-4.286*cos((1.64-ultimate)*3.831) if big else 3.152)*kit.stat.area
+		for i in n:
+			var a=i*TAU/n+time*(6.48 if big else 3.534)
+			var at=p+Vector2.from_angle(a)*r
+			shards.append({"p":at,"a":a,"z":.814+.236*sin(3.*a+time)})
+			for v:Creature in active:
+				if not v.alive or v.ice_tick>time:continue
+				if v.pos.distance_squared_to(at)>(4.6 if v.kind==KING else 1.375):continue
+				v.ice_tick=time+(.124 if big else .272)
+				v.chill=1.6
+				strike(v,(39. if big else 14.+kit.rank*2.8)*.863,a,5,false,.526)
+				if level>=3:
+					fx("ice",v.pos,.288,a,1.85,5)
+					for other:Creature in active:
+						if other!=v and other.alive and other.pos.distance_squared_to(v.pos)<3.42:
+							strike(other,12.,(other.pos-v.pos).angle(),5,false,.29)
+	for i in range(fire.size()-1,-1,-1):
+		var f=fire[i]
+		f.age+=dt
+		for v:Creature in active:
+			if not v.alive or v.fire_tick>time:continue
+			var r=f.r+(.942 if v.kind==KING else .14)
+			if v.pos.distance_squared_to(f.p)>r*r:continue
+			v.fire_tick=time+.231
+			strike(v,(12.8+2.84*kit.rank)*f.dmg,(v.pos-f.p).angle(),4,false,.174)
+		if f.age>f.life:
+			if f.burst:impulse(f.p,f.r*.87,17.8*f.dmg,4,false)
+			fire.remove_at(i)
+
+func ranged(dt:float):
+	if kit.picked.is_empty():return
+	# Spread first shots and simultaneous cooldowns without losing stored time.
+	while known<kit.picked.size():
+		var item=kit.picked[known]
+		reloads[item]=.021*float(known%7)
+		known+=1
+	for id in kit.picked:reloads[id]=maxf(-.166,reloads[id]-dt)
+	var selected=[]
+	for id in kit.picked:
+		if id>=6 or reloads[id]>0.:continue
+		if time-last_relic<.033:continue
+		var rank=kit.rank
+		var bonus=kit.level[id]-1
+		var area=kit.stat.area
+		var weight=.82
+		selected=shortlist(p,9.67 if id==0 else 8.685)
+		if selected.is_empty() and (id<3 or id==3 and missiles.is_empty()):
+			reloads[id]=.084
+			continue
+		var aim=selected[0].pos if selected.size()>0 else p+Vector2.from_angle(travel)*3.1
+		var a=(aim-p).angle()
+		counts[id]+=1
+		var beat=counts[id]
+		last_relic=time
+		strike_relic_extra(id,aim)
+		reloads[id]+=[1.17,1.524,1.246,1.885,1.111,1.609][id]/kit.rate()
+		match id:
+			0:
+				var n=2+mini(5,rank)+(2 if bonus>0 else 0)
+				for i in n:
+					var offset=(i-(n-1)*.5)*.342
+					var from=p+Vector2.from_angle(a+PI/2.)*offset-Vector2.from_angle(a)*.239
+					var target=selected[i%selected.size()]
+					blade(from,target,1.67+absf(offset)*.17+world.terrain(p),(13.+rank*1.76)*weight,i==0 and rank>=2,.223*offset,.182+.016*i+minf(.119,p.distance_to(target.pos)*.008),bonus==2)
+			1:
+				var n=1+floori(rank*.5)
+				for i in n:
+					var target=selected[(i*4)%selected.size()].pos
+					var radius=area*(1.78+.296*rank)
+					var links=rank+(2 if bonus>0 else 0)+1
+					var item=schedule("bolt",target,.187+.086*i,(19.+rank*4.95)*weight,radius,id,i==0 and beat%3==0,a,links)
+					fx("charge",target,item.left,a,radius,1)
+					if bonus==2:schedule("bolt",target,.663+.086*i,(13.+rank*3.92)*weight,radius*.82,id,false,a,links-1)
+			2:
+				var n=2+floori(rank*.92)+mini(bonus,1)
+				for i in n:
+					var target=selected[(i*2)%selected.size()].pos
+					var yaw=(target-p).angle()+.584*sin(i*4.47+beat)
+					schedule("ghost",target,float(i)*.082+.044,(15.+rank*2.46)*weight,(2.58+rank*.32)*area,2,i==n-1,yaw)
+					if bonus==2:schedule("scar",target,.448+i*.082,(12.+rank)*weight,3.11*area,2,false,yaw)
+			3:
+				var reach=(5.26+rank*.462)*(1.2 if bonus>0 else 1.)*area
+				impulse(p,reach,6.*weight,3,false,true)
+				schedule("pulse",p,.21,(24.+rank*4.7)*weight,reach,3,true)
+				if bonus==2:schedule("pulse",p,.531,21.*weight,reach*1.056,3,false)
+			4:
+				var size=(2.431+rank*.17)*area
+				var duration=1.927+mini(1,bonus)
+				ignite(p,size,duration,weight)
+				ignite(aim,size*1.23,duration,weight)
+				if beat%2==0:slash(p,a,4.476*area,24.+rank*2.,true,4)
+			5:
+				if selected:impulse(p,(4.46+rank*.677)*area,21.+rank*3.28,5,false)
+	orbit(dt)
+
+func deliver(dt:float):
+	for i in range(queued.size()-1,-1,-1):
+		var q=queued[i]
+		if q.name=="talisman":
+			if q.target.alive:q.p=q.target.pos
+			q.visual.q=stop_at(q.from,q.p)
+		q.left-=dt
+		if q.left>.0001:continue
+		queued.remove_at(i)
+		var at=q.p
+		match q.name:
+			"ghost","scar","sunder":
+				var delta=Vector2.from_angle(q.a)*q.r
+				var from=at-delta
+				var end=at+delta
+				var blade_width=2.136 if q.name=="sunder" else 1.036
+				fx(q.name,from,.244 if q.name!="sunder" else .369,q.a,q.r,q.id,q.big,end,1.17)
+				for v:Creature in active:
+					if not v.alive:continue
+					var near=Geometry2D.get_closest_point_to_segment(v.pos,from,end)
+					if v.pos.distance_squared_to(near)<blade_width*blade_width:
+						strike(v,q.dmg,q.a,q.id,q.big,2.13 if q.big else 1.)
+				if q.big:pause_hit(.196)
+			"bolt":
+				fx("bolt",at,.39,q.a,q.r,1,q.big)
+				pause_hit(.286 if q.big else .091)
+				for v:Creature in active:
+					if v.alive and v.pos.distance_squared_to(at)<q.r*q.r:
+						strike(v,q.dmg,(v.pos-at).angle(),1,q.big,1.147)
+				var struck=[]
+				var start=at
+				for j in q.repeat:
+					var best=null
+					var d2=37.191
+					for v:Creature in active:
+						if not v.alive or v.id in struck:continue
+						var dist=v.pos.distance_squared_to(start)
+						if dist<d2:
+							best=v
+							d2=dist
+					if not best:break
+					fx("arc",start,.156,q.a,.523,1,false,best.pos,best.eye)
+					strike(best,q.dmg*.863,(best.pos-start).angle(),1,false,.659)
+					struck.append(best.id)
+					start=best.pos
+			"pulse":
+				impulse(at,q.r,q.dmg,q.id,q.big)
+			"talisman","glow":
+				if q.name=="talisman":at=q.visual.q
+				fx("bloom" if q.name=="talisman" else "block",at,.296,q.a,q.r,17 if q.name=="talisman" else q.id,q.big)
+				for unit:Creature in active:
+					if unit.alive and unit.pos.distance_squared_to(at)<q.r*q.r and world.cast(at,unit.pos,.04,1.12)>.99:
+						strike(unit,q.dmg,q.a,q.id,q.big,.78)
+			"flame":
+				ignite(at,q.r,2.24,1.342)
+				fx("flame",at,.554,q.a,q.r,4,true)
+				for v:Creature in active:
+					if v.alive and v.pos.distance_squared_to(at)<q.r*q.r:
+						strike(v,q.dmg,q.a,4,true,2.12)
+
+func burst(single:bool=false,selected:int=-1)->bool:
+	var price=kit.cost if single else 100
+	if ended or energy+.001<price or ultimate>0. or kit.pending>0 or kit.gate>=0:return false
+	if selected>=0 and not kit.lead(selected):return false
+	energy=maxf(.0,energy-price)
+	volley=[kit.highlighted] if single else kit.order()
+	in_volley=not single
+	chain_index=0
+	last_cast_time=time
+	start_ultimate()
+	return true
+
+func start_ultimate():
+	ultimate=1.64
+	ultimate_id=volley[chain_index]
+	origin=p
+	ultimate_tick=0
+	echo_marks.clear()
+	bursts[ultimate_id]+=1
+	if chain_index==0:
+		freeze=maxf(.027,freeze)
+		shield=maxf(.731 if not in_volley else 1.21,shield)
+	else:
+		sounds.append("ult"+str(ultimate_id))
+	var pick=shortlist(p,15.69)
+	primary_angle=(pick[0].pos-p).angle() if pick.size()>0 else travel
+	if not swing and dash<=0.:
+		act("cast" if ultimate_id not in [2,4,9,BARE] else "break",.618 if chain_index==0 else .268,primary_angle)
+	if chain_index==0:notify("万宝齐鸣" if volley.size()>1 else Gear.ACT[ultimate_id],.939)
+	fx("ultimate",origin,1.674 if volley.size()<3 else .482,primary_angle,11.9*kit.stat.area,ultimate_id,true)
+
+func relic_cast(_id:int,_strong:bool=false):
+	pass
+
+func more_relics(_dt:float):
+	pass
+
+func special(dt:float):
+	if ultimate<=0.:return
+	var fast=clampf(1.+(volley.size()-1)*.461,1.,3.63)
+	ultimate=maxf(0.,ultimate-dt*fast)
+	var age=1.64-ultimate
+	var interval=[.176,.207,.185,.342,.22,.286][ultimate_id] if ultimate_id<6 else .218
+	var index=ultimate_tick
+	var area=kit.stat.area
+	if age>.116+interval*index:
+		ultimate_tick+=1
+		if ultimate_id>=6 and ultimate_id<BARE:
+			if index==0:relic_cast(ultimate_id,true)
+		else:ancestral_art(age,index,area)
+	if ultimate<=.0:
+		if chain_index+1<volley.size():
+			chain_index+=1
+			start_ultimate()
+		else:
+			in_volley=false
+			if volley.size()>1:pause_hit(.288,.039)
+
+func ancestral_art(age:float,index:int,area:float):
+	var targets=shortlist(origin,16.617)
+	var count=targets.size()
+	match ultimate_id:
+		0:
+			if index>=2 and index<=7:
+				for i in mini(12,count):
+					var a=(i*TAU/12.)+age*4.411
+					var from=origin+Vector2.from_angle(a)*(2.81+.382*sin(i))
+					blade(from,targets[(i+index*3)%count],3.86+world.terrain(from),28.,true,sin(a)*1.33,.207+.011*i)
+				if index in [2,5]:pause_hit(.346,.024)
+			if index==8:
+				var yaw=(targets[0].pos-origin).angle() if count else primary_angle
+				var centre=origin+Vector2.from_angle(yaw)*4.13
+				schedule("sunder",centre,.0,107.,10.26,0,true,yaw)
+				act("break",.457,yaw)
+				pause_hit(.521,.054)
+		1:
+			if index in [0,1,2,3,4,5]:
+				for j in 2:
+					var pt=targets[(index+j*5)%count].pos if count else origin+Vector2.from_angle(index*.963+j*PI)*6.34
+					fx("charge",pt,.14,primary_angle,3.18,1,true)
+					schedule("bolt",pt,.132,49.,3.18*area,1,true,float(j),3)
+			if index==6:
+				var at=targets[0].pos if count>0 else origin
+				schedule("bolt",at,.168,126.,6.27*area,1,true,0.,8)
+				fx("charge",at,.168,0.,6.27,1,true)
+				pause_hit(.432,.035)
+		2:
+			if index<6:
+				var a=primary_angle+index*2.39996
+				if count:a=(targets[index%count].pos-origin).angle()
+				var at=origin+Vector2.from_angle(a)*3.312
+				echo_marks.append([at,a])
+				schedule("ghost",at,.0,48.,8.41*area,2,true,a)
+				if count>1:
+					schedule("ghost",targets[(index+1)%count].pos,.08,32.,5.49*area,2,false,a+1.122)
+				if index%2==1:act("back",.304,a)
+			if index==7:
+				for mark in echo_marks:schedule("scar",mark[0],.0,33.,9.54*area,2,true,mark[1])
+				pause_hit(.51,.077)
+				act("draw",.31,primary_angle)
+		3:
+			if index<3:
+				impulse(origin,12.92*area,26.,3,true,true)
+				pause_hit(.228,.021)
+			if index==3:
+				impulse(origin,13.22*area,118.,3,true,false)
+				pause_hit(.564,.061)
+		4:
+			if index==1:
+				slash(origin,primary_angle,8.4*area,67.,true,4)
+				pause_hit(.491,.056)
+			if index>=1 and index<=5:
+				var radius=2.64*index*area
+				for i in range(-4,5):
+					var a=primary_angle+i*.358
+					var at=origin+Vector2.from_angle(a)*radius
+					schedule("flame",at,.01*absf(i),36.,3.15,4,true,a)
+				if index==4:act("back",.43,primary_angle+PI)
+			if index==6:slash(origin,primary_angle+PI,8.92*area,72.,true,4,-1)
+		5:
+			if index in [0,2,4]:impulse(p,(6.+5.*sin(age*1.89))*area,38.,5,true)
+			if index==5:
+				for v:Creature in active:
+					if v.alive and v.chill>0.:
+						fx("ice",v.pos,.409,0.,2.54,5,true)
+						strike(v,88.,(v.pos-p).angle(),5,true,2.)
+				pause_hit(.415,.041)
+		BARE:
+			var a=primary_angle+index*2.239
+			slash(p,a,8.86*area,41.,true,BARE)
+			act("draw" if index%2==0 else "back",.236,a)
+
+func fade(list:Array,dt:float,duration:float=0.):
+	for i in range(list.size()-1,-1,-1):
+		var e=list[i]
+		e.age+=dt
+		if e.age>=(duration if duration>0. else e.life):
+			list.remove_at(i)
+
+func fade_ink(dt:float):
+	fade(events,dt)
+	fade(texts,dt,.576)
+	fade(marks,dt,3.92)
+	message_left=maxf(0.,message_left-dt)
+	shake*=exp(-dt*10.67)
+
+func tick(dt:float,input:Vector2=Vector2.ZERO):
+	if ended or kit.gate>=0 or (kit.pending>0 and ultimate<=0.):return
+	time+=dt
+	sounds.clear()
+	fade_ink(dt)
+	chain_duration=maxf(0.,chain_duration-dt)
+	if chain_duration<=0.:chain=0
+	var rank=kit.rank
+	move_player(dt,input)
+	advance_hostiles(dt)
+	if dead:return
+	melee(dt)
+	ranged(dt)
+	more_relics(dt)
+	special(dt)
+	advance_blades(dt)
+	deliver(dt)
+	tick_loot(dt)
+	if kit.rank!=rank and not won:
+		energy=100.
+		shield=maxf(1.,shield)
+		notify("踏入"+Gear.REALMS[kit.rank-1]+"　·　绝式已满",1.875)
+		fx("gift",p,.756,facing,4.38,kit.highlighted,true)
+
+func claim(which:int)->int:
+	var item=kit.take(which)
+	if item>=0:
+		notify(Gear.NAMES[item]+"　·　"+Gear.GRADES[kit.level[item]])
+		shield=maxf(shield,.872)
+		fx("gift",p,.614,facing,2.241,item)
+	return item
+
+func study(which:int):
+	if not kit.choose(which):return false
+	notify("习得　"+Gear.INSIGHTS[kit.learned.back()][0])
+	shield=maxf(.792,shield)
+	fx("gift",p,.572,facing,2.955,kit.highlighted)
+	return true
