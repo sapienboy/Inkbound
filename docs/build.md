@@ -26,7 +26,7 @@ python tools/release_main.py
 
 脚本复制一份临时工程，重新导入、运行规则和资源检查，再导出两端。Windows 版在模板副本中嵌入图标和版本资源。模板目录可用 `--templates` 指定。输出在 `release/v0.1.1/dist/`，构建和测试日志在 `review/`。
 
-Web ZIP 采用单线程模板。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.1.1/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `.wasm.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
+Web ZIP 采用单线程模板。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.1.1/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `index.wasm.<内容摘要>.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
 
 ## 复测
 

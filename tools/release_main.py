@@ -62,10 +62,11 @@ def check_playable():
         offline = edition(DIST / (PREFIX + '-Offline.html'))
         embedded = json.loads(re.search(r'const kunlunBundle=(\{[^;]+\});',offline)[1])
         for ext in ['pck','wasm']:
-            names = [n for n in archive.namelist() if n.endswith('.'+ext) or n.endswith('.'+ext+'.gz')]
+            pattern = r'index\.wasm\.[0-9a-f]{14}\.gz' if ext=='wasm' else r'index\.[0-9a-f]{14}\.pck'
+            names = [n for n in archive.namelist() if re.fullmatch(pattern, n)]
             require(len(names)==1, "网页缺少资源")
             data = archive.read(names[0])
-            require(hashlib.sha256(data).hexdigest()[:14] in names[0], "资源摘要不匹配")
+            require(hashlib.sha256(data).hexdigest()[:14] == names[0].split(".")[-2], "资源摘要不匹配")
             if names[0].endswith(".gz"):data = gzip.decompress(data)
             require(data == gzip.decompress(base64.b64decode(embedded['index.'+ext])), '离线资源与 Web 不符')
             if ext=='pck':check_game(data)

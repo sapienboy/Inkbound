@@ -25,8 +25,10 @@ for raw,b in data.items():
 # Keep the exported executable identical in all editions. Ship the Web runtime
 # deflated so the complete Toy bundle stays below its expanded-file budget.
 wasm=gzip.compress(data['index.wasm'],compresslevel=8,mtime=0)
-name['index.wasm']='index.'+digest(wasm)+'.wasm'
-bundle[name['index.wasm']+'.gz']=wasm
+# The network asset is the gzip stream. Hash that stream immediately
+# before its extension, like every other cacheable file in the Web pack.
+put('index.wasm.gz',wasm)
+name['index.wasm']='index.wasm'
 js=data['index.js'].decode()
 def replace_module(js,part,expression):
     old="return "+chr(96)+"${loadPath}"+part+chr(96)+";"
@@ -38,7 +40,7 @@ assert js.count('return fetch(file).then(')==1
 js=js.replace('return fetch(file).then(','return prefetchInkbound(file).then(')
 js="""async function prefetchInkbound(file){
  if(!String(file).endsWith('.wasm')) return fetch(file);
- const response=await fetch(file+'.gz');
+ const response=await fetch("""+json.dumps('./'+name['index.wasm.gz'])+""");
  if(!response.ok) return response;
  const bytes=new Uint8Array(await response.arrayBuffer());
  let body=bytes;
@@ -81,7 +83,7 @@ temp.replace(toy)
 with ZipFile(toy) as z:
     assert not z.testzip()
     assert z.read(name['index.pck'])==data['index.pck']
-    assert gzip.decompress(z.read(name['index.wasm']+'.gz'))==data['index.wasm']
+    assert gzip.decompress(z.read(name['index.wasm.gz']))==data['index.wasm']
 print('Toy',toy.stat().st_size,'expanded',sum(map(len,bundle.values())),'entry',len(bundle['index.html']))
 # No requests or server are required for local playback. Use the same loader path
 # as Godot's generated script, giving it streaming Responses for the two local files.
