@@ -13,6 +13,7 @@ var panel=UI.new()
 var frame=Control.new()
 var page=""
 var prev_map=""
+var prev_bag=""
 var selected=-1
 var quiet=false
 var no_music=false
@@ -20,6 +21,8 @@ var low=false
 var touch=false
 var rotated=false
 var best=0
+var best_chain=0
+var new_peak=false
 var best_endless=0
 var best_kings=0
 var germ=312
@@ -46,6 +49,8 @@ const MOVEMENT=[KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]
 var keys={}
 var web_keys
 var suspended_keys=false
+var shift_pending=false
+var shift_spent=false
 var taps={}
 var held=-1
 var anchor=Vector2.ZERO
@@ -69,6 +74,7 @@ func _ready():
 		no_music=setting.get_value("audio","no_music",quiet)
 		low=setting.get_value("display","low",false)
 		best=setting.get_value("records","kills",0)
+		best_chain=setting.get_value("records","chain",0)
 		best_endless=setting.get_value("records","endless",0)
 		best_kings=setting.get_value("records","kings",0)
 		var entries=setting.get_value("records","bestiary",{})
@@ -91,6 +97,7 @@ func _ready():
 	resize()
 	refresh()
 	ready_for_play=true
+	if not automated and OS.get_name()=="Windows":get_tree().auto_accept_quit=false
 
 func save():
 	if automated:return
@@ -98,6 +105,7 @@ func save():
 	setting.set_value("audio","no_music",no_music)
 	setting.set_value("display","low",low)
 	setting.set_value("records","kills",best)
+	setting.set_value("records","chain",best_chain)
 	setting.set_value("records","endless",best_endless)
 	setting.set_value("records","kings",best_kings)
 	setting.set_value("records","bestiary",library)
@@ -124,6 +132,8 @@ func local_point(pos:Vector2)->Vector2:
 	return frame.get_global_transform_with_canvas().affine_inverse()*pos
 
 func reset():
+	shift_pending=false
+	shift_spent=false
 	keys.clear()
 	taps.clear()
 	held=-1
@@ -174,6 +184,7 @@ func resume():
 	first_choice=milestone.get("first",true)
 	seen_at_start=milestone.get("old_catalog",library).duplicate()
 	enter_play()
+	panel.streak.recall(generation,battle)
 	return true
 
 func begin(seed_id:int=-1):
@@ -189,6 +200,8 @@ func begin(seed_id:int=-1):
 
 func enter_play():
 	generation+=1
+	prev_bag=""
+	new_peak=false
 	selected=-1
 	bag_page=0
 	view_sort=0
@@ -227,11 +240,13 @@ func arrange():
 
 func bag():
 	if not battle or page not in ["","treasure","inventory","pause","codex","statistics","bestiary","ending"]:return
-	selected=battle.kit.highlighted if battle.kit.picked else 0
+	if page not in ["inventory","codex"]:prev_bag=page if page in ["pause","treasure"] else ""
+	if page!="codex" or selected<0:selected=battle.kit.highlighted if battle.kit.picked else 0
 	arrange()
 	modal("inventory")
 
 func page_turn(amount:int):
+	if amount==0:return
 	if page=="inventory":
 		bag_page=posmod(bag_page+amount,ceili(Gear.BARE/float(PAGESIZE)))
 		selected=tab_order[bag_page*PAGESIZE]
@@ -323,7 +338,8 @@ func action(id:String,value:int=-1):
 			save()
 		"settings","guide","credits","codex":modal(id)
 		"close","later":
-			if page not in ["crossroad","upgrade","ending"]:modal()
+			if page=="inventory":modal(prev_bag)
+			elif page not in ["crossroad","upgrade","ending"]:modal()
 		"pause":
 			if battle and not battle.ended:modal("pause")
 		"quitrun":modal("retire")
@@ -343,7 +359,7 @@ func action(id:String,value:int=-1):
 		"see":bag()
 		"bag":
 			if not battle:return
-			if page=="inventory":modal()
+			if page=="inventory":modal(prev_bag)
 			elif page=="" and battle.kit.boxes>0:open_box()
 			else:bag()
 		"box":open_box()
@@ -377,6 +393,7 @@ func action(id:String,value:int=-1):
 		"burst","single":
 			if battle and page in ["","inventory"]:
 				var single=id=="single"
+				if single and page=="inventory" and selected not in battle.kit.picked:return
 				var answer=not single and page=="" and battle.pursue()
 				var cast=not answer and battle.burst(single,selected if page=="inventory" and single else -1)
 				var used=single and page=="" and battle.terrain_cut.offer(battle)
@@ -394,15 +411,27 @@ func action(id:String,value:int=-1):
 	need_refresh=true
 	panel.queue_redraw()
 
+# Resolve a modifier chord before the next combat step. A standalone shift
+# is flushed at key-up or at the next physics tick, whichever comes first.
+func commit_shift():
+	if not shift_pending:return
+	shift_pending=false
+	if not suspended_keys and battle and page=="" and not battle.ended:
+		shift_spent=true
+		action("dash")
+
 func keyboard(e:InputEventKey):
 	var code=e.keycode
 	if e.physical_keycode in MOVEMENT or code==KEY_NONE or code==KEY_UNKNOWN:code=e.physical_keycode
 	if (code==KEY_NONE or code==KEY_UNKNOWN) and e.key_label:code=e.key_label
 	if (code==KEY_NONE or code==KEY_UNKNOWN) and e.unicode>0 and e.unicode<128:code=String.chr(e.unicode).to_upper().unicode_at(0)
 	if not e.pressed:
+		if code==KEY_SHIFT:
+			commit_shift()
+			shift_spent=false
 		keys.erase(code)
 		return
-	if e.ctrl_pressed or e.alt_pressed or e.meta_pressed:return
+	if suspended_keys or e.ctrl_pressed or e.alt_pressed or e.meta_pressed:return
 	if not suspended_keys and code in MOVEMENT and battle and not battle.ended and page=="":keys[code]=true
 	if e.echo:return
 	if code==KEY_V:
@@ -454,13 +483,23 @@ func keyboard(e:InputEventKey):
 			if not ids.is_empty():selected=ids[posmod(index+jump,ids.size())]
 			bag_page=floori(ids.find(selected)/float(PAGESIZE))
 			panel.queue_redraw()
+		# Casting can close the inventory. Consume this input on the page
+		# where it began so the same event cannot spend a pursuit or echo.
+		return
 	if page!="":return
-	if code==KEY_SHIFT:action("dash")
+	if code==KEY_SHIFT:
+		if not shift_spent:shift_pending=true
+		return
+	if code==KEY_TAB and (shift_pending or e.shift_pressed):
+		shift_pending=false
+		if not shift_spent:action("next",-1)
+		return
+	if code==KEY_R:action("next",-1)
 	if code==KEY_SPACE:action("burst")
 	if code==KEY_Q:action("form")
 	if code in [KEY_1,KEY_2,KEY_3,KEY_4]:action("form",code-KEY_1+1)
 	if code==KEY_0:action("form",0)
-	if code==KEY_TAB:action("next",-1 if e.shift_pressed else 1)
+	if code==KEY_TAB:action("next",1)
 	if code==KEY_E:action("single")
 
 func press(index:int,pos:Vector2,finger:bool):
@@ -485,7 +524,7 @@ func release(index:int,pos:Vector2,canceled:bool):
 	taps.erase(index)
 	if not tap or canceled:return
 	var target=panel.hit(local_point(pos))
-	if target and tap[1]==target[1] and tap[2]==target[2]:
+	if target and tap[1]==target[1] and tap[2]==target[2] and tap[0].is_equal_approx(target[0]):
 		action(tap[1],tap[2])
 
 func _input(e:InputEvent):
@@ -510,11 +549,24 @@ func _input(e:InputEvent):
 		if held==-2:cursor=panel.hot
 		panel.queue_redraw()
 
+func close_desktop():
+	if not ready_for_play:return
+	ready_for_play=false
+	set_process(false)
+	set_physics_process(false)
+	sounds.retire()
+	var tree=get_tree()
+	await tree.create_timer(.15,true,false,true).timeout
+	tree.quit()
+
 func _exit_tree():
 	if sounds:sounds.hush()
 
 func _notification(what:int):
 	if not ready_for_play or automated:return
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and OS.get_name()=="Windows":
+		close_desktop()
+		return
 	if what==NOTIFICATION_APPLICATION_FOCUS_IN:
 		suspended_keys=false
 		sounds.score.switch_focus(false)
@@ -535,6 +587,7 @@ func inspect():
 
 func _physics_process(delta:float):
 	if not ready_for_play or automated:return
+	commit_shift()
 	delay=maxf(.0,delay-delta)
 	if not battle or page!="":return
 	if battle.ended:
@@ -542,6 +595,8 @@ func _physics_process(delta:float):
 		battle.fade_ink(delta)
 		if outro>(.14 if low else 1.113 if battle.won else .511):
 			best=maxi(best,battle.kills)
+			new_peak=battle.max_chain>best_chain
+			best_chain=maxi(best_chain,battle.max_chain)
 			best_kings=maxi(best_kings,battle.victories)
 			best_endless=maxi(best_endless,maxi(0,battle.victories-6))
 			take_notes()

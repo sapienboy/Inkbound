@@ -127,10 +127,11 @@ func bag():
 	stamp(472.,638.,"同组两件，领招每七秒合击　·　三件约四秒一次",23,GRAY,704.)
 	for i in 5:
 		option(Rect2(120+i*142.,668.,132.,61.),"form",Gear.FORM_TITLES[i],b.form==i,i,true,23)
-	option(Rect2(905.,691.,261.,69.),"lead","设为领招" if k.highlighted!=id else "已领招",false,-1,tier>0 and k.highlighted!=id,27)
+	option(Rect2(905.,691.,261.,69.),"lead","尚未收取" if tier==0 else "设为领招" if k.highlighted!=id else "已领招",false,-1,tier>0 and k.highlighted!=id,27)
 	var can=tier>0 and b.energy+.001>=k.cost and b.ultimate<=.0 and not k.pending
 	option(Rect2(1184.,691.,269.,69.),"single","单放 · %d 气"%k.cost,can,-1,can,27)
-	var buttons=[["close","继续",true],["statistics","战绩"],["codex","操作说明"]]
+	var back="返回暂停" if g.prev_bag=="pause" else "返回开匣" if g.prev_bag=="treasure" else "继续"
+	var buttons=[["close",back,true],["statistics","战绩"],["codex","操作说明"]]
 	if k.boxes:buttons.append(["box","开匣 ×%d"%k.boxes])
 	if b.energy>=99.99 and b.ultimate<=.0 and not k.pending:buttons.append(["burst","万宝齐鸣"])
 	row(buttons,764.,207.,68.)

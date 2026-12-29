@@ -8,6 +8,10 @@ func vault_layer(lead:int,busy:bool):
 	crowded=busy
 	actor_chest=project(b.p,1.43+sin(b.ultimate/1.64*PI)*.472)
 	var count_other=0
+	var seen_casts=0
+	var twins=0
+	var seen_hits=0
+	var pairs=0
 	var trails=0
 	var max_spells=(5 if small else 8) if busy else 22
 	var max_marks=(6 if small else 10) if busy else 42
@@ -19,16 +23,27 @@ func vault_layer(lead:int,busy:bool):
 			leading=e.id==lead
 			amount=1. if leading else .43 if busy else .68
 			rising(e,lead)
-	for q:Relic.Cast in b.vault.casts:
+	# A formation of fish and a row of thrown petals should leave room for
+	# the next weapon. All collectible blossoms and protective walls remain.
+	for j in range(b.vault.casts.size()-1,-1,-1):
+		var q:Relic.Cast=b.vault.casts[j]
 		if q.age<.0 or q.life<=.0:continue
 		var focus=q.id==lead
 		var pickup=q.id==Relic.BASKET and q.phase>0
-		if busy and not focus and not pickup and count_other>=max_spells:continue
+		var defend=q.id==Relic.SHIELD
+		var space=busy and not focus and not pickup and not defend
+		if space and count_other>=max_spells:continue
 		if not visible_point(project(q.pos),212.):continue
-		if not focus and not pickup:count_other+=1
+		if space:
+			var bit=1<<(q.id-Relic.HALBERD)
+			if seen_casts&bit:
+				if small or twins&bit:continue
+				twins|=bit
+			seen_casts|=bit
+			count_other+=1
 		leading=focus
 		spare=small or busy and not focus
-		amount=.958 if focus or pickup else .767 if not busy else .361 if q.big else .294
+		amount=.958 if focus or pickup else .767 if not busy else .443 if q.big or defend else .376
 		if busy and not focus and not pickup:
 			amount*=lerpf(.413,1.,clear_actor(project(q.pos,.944),7.))
 		if small:amount*=.865
@@ -48,13 +63,19 @@ func vault_layer(lead:int,busy:bool):
 		var focus=e.id==lead
 		if not focus and trails>=max_marks:continue
 		if not visible_point(project(e.p),241.) and not visible_point(project(e.q),241.):continue
-		if not focus:trails+=1
 		leading=focus
 		spare=small or busy and not focus
 		amount=1. if focus else .82 if not busy else .348 if e.big else .271
 		if busy and not focus:
 			amount*=1.-smoothstep(.244,.882,e.age/e.life)
 			if amount<.048:continue
+			if e.id!=Relic.BRUSH:
+				var bit=1<<(e.id-Relic.HALBERD)
+				if seen_hits&bit:
+					if small or pairs&bit:continue
+					pairs|=bit
+				seen_hits|=bit
+		if not focus:trails+=1
 		if small:amount*=.86
 		after_craft(e,clampf(e.age/e.life,.0,1.))
 	amount=1.

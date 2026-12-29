@@ -24,7 +24,7 @@ def invoke(command, log, marker=None, timeout=240):
     text = log_file.read_text('utf8', errors='replace')
     if result.returncode or 'ERROR:' in text or 'SCRIPT ERROR' in text or (marker and marker not in text):
         print(text[-2200:], file=sys.stderr)
-        raise SystemExit(f'{log} failed, see {log_file}')
+        raise SystemExit(f'{log} failed (exit {result.returncode}), see {log_file}')
     print('OK', log, marker or '', flush=True)
 
 def build():
@@ -49,7 +49,10 @@ def build():
         base = [args.godot, '--headless', '--path', project]
         invoke(base + ['--import'], 'import')
         for name, mark in [('land','LAND OK'), ('edges','PASS 576 full draws'), ('combat','PASS 18 normal'), ('flow','PASS timeline'), ('cels','edge contact 0'), ('seal','Seal '),
-                           ('keyboard','PASS desktop'), ('vault','PASS relic vault'),('vault_audio','issues []'),
+                           ('court','PASS 43 illustrations'), ('map_labels','PASS chart positions'), ('streak','PASS calligraphy'), ('soundscape','PASS soundscape'),
+                           ('swordplay_atlas','PASS 3172 silk'), ('yao_atlas','PASS 33 illustrations'),
+                           ('duel_relics','issues=[]'),
+                           ('command_scope','PASS page input'), ('keyboard','PASS desktop'), ('vault','PASS relic vault'),('vault_audio','issues []'),
                            ('rivers','PASS 94'),('waystone','PASS checkpoint restore'),('menagerie','PASS 60'),
                            ('yao_pacts','PASS 38'), ('district_terrain','District terrain checks passed'),
                            ('footprints','Footfalls OK'),('vault_tactics','Tactical errors []')]:
@@ -77,7 +80,7 @@ def build():
         shutil.copyfile(RELEASE / source, dest)
         files.append(dest)
     win = dist / (PREFIX + '-Windows-x64.zip')
-    about = f"一念斩万妖 · Inkbound {VERSION}\r\n解压后运行 Inkbound.exe。WASD 移动，Shift 瞬步，Q 换招，E 单放，空格齐鸣，I 查看万宝录，Esc 暂停。\r\n每次破境选择神通后自动保存关间进度。离开后从该关起点续战。单放或瞬步断招后可按空格追剑。\r\n"
+    about = f"一念斩万妖 · Inkbound {VERSION}\r\n解压后运行 Inkbound.exe。WASD 或方向键移动，Shift 瞬步，Q 换招，Tab 或 R 切领招，E 单放，空格齐鸣，I 万宝录，M 地图，Esc 暂停。\r\n每次破境选择神通后自动保存关间进度。离开后从该关起点续战。单放或瞬步断招后可按空格追剑。\r\n"
     with ZipFile(win, 'w', ZIP_DEFLATED, compresslevel=8) as z:
         z.write(RELEASE/'一念斩万妖.exe', 'Inkbound.exe')
         z.writestr('入山须知.txt', about.encode('utf-8-sig'))

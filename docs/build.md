@@ -1,53 +1,68 @@
 # 从工程到试玩版
 
-## 直接运行
+## 打开工程
 
-使用 Godot 4.5.1 标准版导入 `kunlun/project.godot`，资源导入完成后按 F5。工程使用兼容渲染器和 60 Hz 物理步进，菜单、指引与触控统一以 1600 × 900 排版。手机竖握时整体旋转画面并反算输入坐标。
+用 Godot 4.5.1 标准版导入 `kunlun/project.godot`，等首次资源导入完成后按 F5。游戏使用兼容渲染器、60 Hz 物理步进和最高 60 帧显示。界面在 1600 × 900 的横向画布上布局，狭长的触屏和网页容器会旋转整幅画面并反算点击位置。模型、动作、地图、声音及字体子集都已入库。普通构建不依赖 Blender、在线接口或音源库。
 
-`kunlun/scripts/game.gd` 负责输入和菜单。`encounter.gd` 处理妖群的移动、受伤和攻击，`journey.gd` 处理试炼与关卡。`loadout.gd` 保存本局法宝、领悟和破境选择。`blade.gd` 和 `combat.gd` 结算攻击，画面读取已算好的轨迹。碰撞查询与地形高度在 `valley.gd` 中共用。
+| 模块 | 位置 |
+| --- | --- |
+| 键鼠、触摸、菜单、暂停、关间存档 | `game.gd`、`interface.gd`、`folio.gd`、`streak.gd`、`waystone.gd` |
+| 关卡时钟、妖潮、场地挑战、岔路 | `campaign.gd`、`journey.gd`、`field_trials.gd`、`blockade.gd`、`pilgrimage.gd` |
+| 妖兽、物理遮挡、命中与断招 | `encounter.gd`、`bestiary.gd`、`yao_pacts.gd`、`valley.gd`、`duel.gd` |
+| 兵招、法宝、合招、借势 | `blade.gd`、`combat.gd`、`loadout.gd`、`vault.gd`、`accord.gd`、`current.gd` |
+| 镜头、角色朝向与特效 | `ink_view.gd`、`stage.gd`、`silk_actor.gd`、`yao_cast.gd`、`ember.gd`、`relic_fx.gd` |
+| 声音 | `foley.gd`、`score.gd` |
 
-## 本地构建
+上述脚本在 `kunlun/scripts/`。桌面设置、妖谱与最高纪录写入 `user://kunlun.cfg`。每次破境选完神通，`waystone.gd` 在新关起点写入 `user://inkbound_gate_011.sav`。这份进度保留种子、随机数状态、法宝、心法和关口数值。另开新局或结案会清除该局进度。需要做档案对照时，先复制用户目录。
 
-需要 Python 3.10 或更新版本、Godot 4.5.1 和对应版本的 Windows x86_64 与 Web 导出模板。Windows 推荐使用控制台版 Godot。将可执行文件放进 PATH，或用 `--godot` 指定完整路径。以下命令从仓库根目录执行。
+## 导出
+
+使用 Python 3.10 以上版本、Godot 4.5.1 及同版 Web 与 Windows x86_64 导出模板。正式包在 Windows 上制作，优先使用控制台版 Godot。以下命令从仓库根目录执行。可以把 `godot` 换成引擎完整路径。
 
 ```powershell
 python tools/build.py --godot godot
 python tools/release_main.py
 ```
 
-构建脚本在 `review/` 下复制一份干净的工程，重新导入并运行自动测试。Windows 构建会在临时模板副本中写入本作的图标和版本资源。若模板不在 Godot 默认位置，传入 `--templates` 指向存放 `windows_release_x86_64.exe` 的目录。原引擎和原模板保持不变。其他系统使用默认 Windows 模板，正式版在 Windows 上导出。
+脚本复制一份临时工程，重新导入、运行规则和资源检查，再导出两端。Windows 版在模板副本中嵌入图标和版本资源。模板目录可用 `--templates` 指定。输出在 `release/v0.1.1/dist/`，构建和测试日志在 `review/`。
 
-可玩文件在 `release/dist/`，原始导出在 `release/web/`，构建与测试日志在 `review/`。Web 使用无多线程扩展的 Godot 模板，资源从网页所在子目录加载。单文件版嵌入同一份 WASM 与 PCK，需要浏览器支持 DecompressionStream。发布检查会比较两端 Godot 内部版本和离线资源字节，并校验首页链接。
+Web ZIP 采用单线程模板。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.1.1/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `.wasm.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
 
-## 测试
-
-| 检查 | 运行方法 |
-| --- | --- |
-| 碰撞、飞羽、开匣、三阶法宝、绝式、反斩、三关及无尽 | `python tools/build.py --godot godot --test-only` |
-| 再跑六个种子的整局路线 | 在上一行末尾加 `--all-runs` |
-| 同种子站定、走位和主动反斩对照 | `godot --headless --path kunlun --script res://tests/roaming.gd -- 4` |
-| 桌面和横竖触屏菜单 | `godot --path kunlun --script res://tests/interface.gd` |
-| 后期两种分辨率的帧间隔 | `godot --path kunlun --script res://tests/pace.gd -- dense` |
-| 十八件法宝的单放绝式取样 | `godot --path kunlun --script res://tests/motion.gd` |
-
-直接运行 Godot 命令前请先完成首次导入并创建 `review/`。截图、录制和帧间隔测试需要图形设备。`combat.gd`、`edges.gd`、`flow.gd` 和 `interface.gd` 中的测试场景会指定靶子、法宝、能量或出场时间，便于隔离验证。完整路线用实际碰撞、行走和拾取规则。模拟时间没有计入真人阅读和选择用时。
-
-可选的浏览器回归检查需要 Node.js、Chrome 与 `playwright-core`。在根目录安装测试依赖后运行以下命令。
+## 复测
 
 ```powershell
-npm install --no-save --no-package-lock playwright-core
+python tools/build.py --godot godot --test-only
+python tools/build.py --godot godot --test-only --all-runs
+godot --path kunlun --script res://tests/interface.gd
+godot --path kunlun --script res://tests/album.gd
+godot --path kunlun --script res://tests/realtime.gd -- 9 2200 1920
+godot --path kunlun --script res://tests/barrage.gd --disable-vsync -- 1920 nosave
+```
+
+- `--all-runs` 逐个跑 4、9、1、2、5、23 六个种子。它检查整局通关、七处地标和角色位置。无窗口的加速模拟不能用于估算真人用时。
+- `interface.gd` 走实际交互入口，部分战斗用固定布置加快覆盖。`album.gd` 用固定选项和连斩数检查桌面、手机横屏和竖握旋转。核对控制台的报错和断言，再打开输出图检查字距、点击热区与构图。
+- `realtime.gd` 用正常游戏时钟操作完整流程。参数依次是种子、战斗秒数上限和画面宽度。脚本为读菜单预留时间，禁止覆盖玩家进度。`barrage.gd` 直接布置满阶法宝和密集妖群，记录每帧耗时。
+- 对照战斗策略可运行 `godot --headless --path kunlun --script res://tests/duel_compare.gd -- 4 field`，把末尾换成 `auto` 或 `hold`。三种脚本分别比较主动借势、满气齐鸣和为妖王留气。
+
+导出后可复测打包版本。浏览器检查需要本地 Node.js、playwright-core、Chrome 兼容浏览器以及 Python Pillow。确保 Node 能在本地找到 playwright-core。Windows 检查通过独立测试窗口发出八个按键。
+
+```powershell
+python authoring/check_windows.py
 python authoring/checkweb.py
-$env:OFFLINE='1'
+python authoring/checkweb.py --keys
+$env:OFFLINE = '1'
 node authoring/play.cjs
+node authoring/keys.cjs
 Remove-Item Env:OFFLINE
 ```
 
-Web 检查将已打包文件解压到临时子目录并启动仅本机可访问的服务。浏览器模拟触摸和转向，结果不能代替手机硬件或平台在线验收。
+## 录制和校验
 
-## 录制与发布核对
+先在 `review/` 导出脚本通关取得的五个关口，再从相同数据拍摄。片中的画面取自游戏，镜头之间跳过了部分路程。录像使用游戏内的一首连续配乐和实时音效。常规游戏按战斗节奏换曲。
 
 ```powershell
-godot --path kunlun --resolution 1280x720 --fixed-fps 60 --write-movie ../review/cinema.avi --script res://tests/film.gd
+godot --headless --path kunlun --script res://tests/press_route.gd
+godot --path kunlun --fixed-fps 60 --resolution 1280x720 --script res://tests/film.gd --write-movie "$PWD/review/Inkbound.avi"
 ```
 
-录制脚本在正常种子之间切换并跳过部分行走时间，使用真实战斗、掉落和升级。输出视频可用 FFmpeg 转成 H.264 和 AAC。剪辑后将演示放到 `release/dist/Inkbound-v0.1-Gameplay.mp4`。在干净的 main 分支运行 `python tools/release_main.py --source`，会从当前提交创建源码 ZIP 和五份交付文件的 SHA-256 清单。推送后可用 `python tools/release_main.py --verify` 对照远端 main 与标签。脚本不上传文件，也不发布版本。
+将视频转为 H.264 和 AAC，保存为 `release/v0.1.1/dist/Inkbound-v0.1.1-Gameplay.mp4`。导出检查通过后，在干净的 main 上运行 `python tools/release_main.py --source` 生成完整源码包和校验文件。远端 main 与版本标签更新后，用 `python tools/release_main.py --verify` 再核对。上述脚本不会自行推送或发布。

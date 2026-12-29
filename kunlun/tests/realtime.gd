@@ -44,6 +44,7 @@ func run():
 	if args:seed_id=int(args[0])
 	if args.size()>=2:debug_end=float(args[1])
 	var width=int(args[2]) if args.size()>=3 else 1600
+	if seed_id!=4:out=ProjectSettings.globalize_path("res://../review/pilgrimage-%d/"%seed_id)
 	root.size=Vector2i(width,roundi(width*.5625))
 	DirAccess.make_dir_recursive_absolute(out)
 	g=SandboxGame.new()
@@ -91,11 +92,15 @@ func report(b,finish=false):
 		print("END realtime seed ",seed_id," won ",b.won," dead ",b.dead," seconds ",dt," sim ",b.time," menu ",pauses," choices ",clicks," pursues ",b.pursuits," uses ",b.terrain_hits," held ",b.break_by," seen ",b.first_seen," minions ",b.kills," powers ",b.bursts," bosses ",b.king_times, " trials ",b.completed," side ",b.itineraries," scenes ",captured.keys().size())
 		physics_frame.disconnect(step)
 		RenderingServer.frame_post_draw.disconnect(drawn)
-		g.sounds.hush()
-		g.sounds.score.stop_all()
-		for voice in g.sounds.voices:voice.stream=null
-		g.queue_free()
-		quit(0 if b.won or b.time>=debug_end else 1)
+		wind_down(0 if b.won or b.time>=debug_end else 1)
+
+func wind_down(status:int):
+	g.automated=true
+	g.sounds.retire()
+	await create_timer(.15,true,false,true).timeout
+	g.queue_free()
+	await process_frame
+	quit(status)
 
 func step():
 	var b=g.battle

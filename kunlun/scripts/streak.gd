@@ -36,6 +36,21 @@ func restart(run:int,now:float):
 	glyph=""
 	prev_pain=-1
 
+func recall(run:int,b):
+	# The first still after a checkpoint is a record of earlier kills.
+	restart(run,b.time)
+	prev_pain=b.hurt_frame
+	last=b.chain
+	mark=last
+	glyph=str(last)
+	for j in glyph.length():change_at.append(-4.)
+
+func crossed(number:int,previous:int)->int:
+	if floori(number/10000.)>floori(previous/10000.):return 4
+	if floori(number/1000.)>floori(previous/1000.):return 3
+	if floori(number/100.)>floori(previous/100.):return 2
+	return int(floori(number/10.)>floori(previous/10.))
+
 func advance(run:int,b,quiet:bool):
 	var now=b.time
 	var number=b.chain
@@ -45,7 +60,7 @@ func advance(run:int,b,quiet:bool):
 	last_time=now
 	if number>last or pending>0 and now>=next_pulse:
 		pending+=number-last
-		var rank=3 if floori(number*.001)>floori(mark*.001) else 2 if floori(number*.01)>floori(mark*.01) else 1 if floori(number*.1)>floori(mark*.1) else 0
+		var rank=crossed(number,mark)
 		var text=str(number)
 		var n=text.length()
 		while change_at.size()<n:change_at.append(-4.)
@@ -53,7 +68,7 @@ func advance(run:int,b,quiet:bool):
 		var priority=rank>=2 and (rank>emphatic or now-last_milestone>.35)
 		var punch=now>=next_pulse or priority
 		if punch:
-			var beat=rank if rank>=2 else 1 if floori(number*.1)>floori(mark*.1) else 0
+			var beat=rank
 			if beat>0 and now-last_milestone<.35 and beat<=emphatic:beat=0
 			if beat>0:
 				accent=now
@@ -109,7 +124,7 @@ func sword_echo(ui,heel:Vector2,edge:Vector2,age:float,fade:float):
 		spear(ui,heel+Vector2(3.,1.),tip+v*12.,9.7*after,Color(c,.7*fade*after))
 		spear(ui,heel+Vector2(11.,4.),tip+v*19.,3.4*after,Color(ui.SHELL,.965*fade*after))
 	if stroke<.2:return
-	var thick=6.+after*4.+(1.54 if rank==3 else .0)
+	var thick=6.+after*4.+(1.54 if rank>=3 else .0)
 	spear(ui,root-v*18.,tip+v*7.,thick+3.8,dark,.29)
 	spear(ui,root-v*11.,tip+v*1.,thick,fill,.24)
 	spear(ui,root-v*3.,tip,thick*.79,c,.33)
@@ -129,7 +144,7 @@ func sword_echo(ui,heel:Vector2,edge:Vector2,age:float,fade:float):
 	var size=15.*after+3.8
 	spear(ui,hot-w*size,hot+w*size,2.1,light,.5)
 	spear(ui,hot-v*size*1.23,hot+v*size*1.23,2.2,light,.5)
-	if rank==3:
+	if rank>=3:
 		for side in [-1.,1.]:
 			var a=root+v*51.
 			var z=a+w*32.*side+v*34.
@@ -141,12 +156,19 @@ func show(ui,at:Vector2):
 	var still=ui.g.low
 	advance(ui.g.generation,b,still)
 	if b.chain<3 or b.ended:return
-	var word=str(b.chain)
+	letter(ui,at,b.chain,b.time,b.chain_duration,still)
+
+func record(ui,at:Vector2,number:int):
+	var n=str(number).length()
+	letter(ui,at-Vector2((n*script_size(n)*.548+55.)*.5,-6.),number,.0,2.28,true)
+
+func letter(ui,at:Vector2,number:int,now:float,left:float,still:bool):
+	var word=str(number)
 	var count=word.length()
-	var alpha=clampf(b.chain_duration*3.21,.0,1.)
-	var age=b.time-accent
+	var alpha=clampf(left*3.21,.0,1.)
+	var age=now-accent
 	var glow=.0 if still else 1.-smoothstep(.052,.424,age)
-	var hit=.0 if still else 1.-smoothstep(.032,.182,b.time-pulse)
+	var hit=.0 if still else 1.-smoothstep(.032,.182,now-pulse)
 	var scarlet=Color("e04225")
 	var dark=Color("101b22")
 	var gold=Color("ffcd55")
@@ -155,7 +177,7 @@ func show(ui,at:Vector2):
 	var pt=script_size(count)
 	var cell=pt*.548
 	var width=count*cell
-	var spot=at+Vector2(2.,-jump*3.1)
+	var spot=at+Vector2(2.,.0 if still else -jump*3.1)
 	var base=spot+Vector2(-18.,19.)
 	var head=base+Vector2(width+64.,-19.)
 	var end=head+Vector2(16.,-43.)
@@ -188,7 +210,7 @@ func show(ui,at:Vector2):
 			spear(ui,p,p+v*(7.+glow*14.),2.02,Color(pale if i%2 else tint,gain))
 	# Taller leading digits, a heavy ink keyline and a registration shadow.
 	for j in count:
-		var changed=.0 if still else lift(b.time-change_at[count-j-1])*strength
+		var changed=.0 if still else lift(now-change_at[count-j-1])*strength
 		var pos=spot+Vector2(j*cell+cell*.5,-changed*10.5-2.85*j)
 		var t=Transform2D.IDENTITY
 		t.x=Vector2(1.+.069*changed+.04*glow,-.099)
@@ -197,9 +219,10 @@ func show(ui,at:Vector2):
 		ui.draw_set_transform_matrix(t)
 		var ch=word.substr(j,1)
 		var amt=.0 if count<2 else float(j)/(count-1)
-		var light=Color("fff8dd") if b.chain<30 else pale.lerp(gold,amt*.41)
-		if b.chain>=100:light=Color("ffe999").lerp(gold,.73*amt)
-		if b.chain>=1000:light=Color("ffde78").lerp(Color("ff9e38"),.92*amt)
+		var light=Color("fff8dd") if number<30 else pale.lerp(gold,amt*.41)
+		if number>=100:light=Color("ffe999").lerp(gold,.73*amt)
+		if number>=1000:light=Color("fff0ae").lerp(Color("ffae43"),.89*amt)
+		if number>=10000:light=Color("fff0ab").lerp(Color("ffb431"),.37+.55*amt)
 		var depth=5.2+hit*1.75
 		ui.draw_label(Vector2(-1.,depth),ch,pt,Color(ui.VERMILION,alpha),true,ui.BRUSH,ink)
 		ui.draw_label(Vector2(.0,1.),ch,pt,Color(ui.VERMILION,alpha),true,ui.BRUSH,ink)
@@ -208,6 +231,7 @@ func show(ui,at:Vector2):
 	var seal=spot+Vector2(width+29.,-4.-count*1.84)
 	var slap=.0 if still else lift(age-.041)
 	ui.draw_set_transform(seal+Vector2(0.,-4.*slap),.082-.079*slap,Vector2.ONE*(1.074+maxf(.0,slap)*.238))
+	if number>=10000:ui.ink_band(Rect2(-24.,-38.,48.,76.),Color(gold,alpha))
 	ui.ink_band(Rect2(-22.,-36.,44.,72.),Color(dark,alpha))
 	ui.ink_band(Rect2(-20.,-34.,40.,68.),Color(Color("b72516").lerp(scarlet,glow),alpha))
 	ui.draw_rect(Rect2(-16.,-29.,32.,58.),Color(pale,alpha*.941),false,1.26)
@@ -219,7 +243,7 @@ func show(ui,at:Vector2):
 		var tip=base.lerp(head+Vector2(43.,-22.),f)
 		ui.draw_line(tip+Vector2(-18.,5.),tip+Vector2(18.,-5.),Color(pale,alpha*glow),2.3,true)
 		ui.draw_line(tip+Vector2(-2.,-12.),tip+Vector2(2.,12.),Color(pale,alpha*glow),1.92,true)
-	var t=clampf(b.chain_duration/2.28,.0,1.)
+	var t=clampf(left/2.28,.0,1.)
 	if t<.833:
 		var begin=base+Vector2(17.,24.)
 		var span=Vector2(width+24.,-12.)

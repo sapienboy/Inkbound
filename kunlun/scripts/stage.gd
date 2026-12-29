@@ -331,7 +331,7 @@ func fight(b,low:bool=false,outro:float=0.):
 	var at=b.p+Vector2(.0,1.517)
 	if not low:
 		at+=Vector2(sin(f*106.),cos(f*134.))*.268*b.shake
-		if b.won:at+=(b.boss.pos-b.p)*.36*smoothstep(.0,.95,outro)
+		if b.won and b.boss:at+=(b.boss.pos-b.p)*.36*smoothstep(.0,.95,outro)
 	# Keep the center steady for pixel animation, with a restrained zoom on the large finishers.
 	var wide=32.0
 	if not low:

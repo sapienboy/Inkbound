@@ -63,6 +63,14 @@ func hush():
 	busy=false
 	active_weight=.0
 
+func retire():
+	# Stop the mixer before freeing the owning scene. The Windows output
+	# thread holds the previous buffer for at least one more audio callback.
+	hush()
+	score.stop_all()
+	for player in voices+score.songs+score.beds:
+		player.stream=null
+
 func _exit_tree():
 	hush()
 	score.stop_all()

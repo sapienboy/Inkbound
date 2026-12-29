@@ -59,6 +59,59 @@ func dragon(q,pt:Vector2,nose:Vector2,s:float):
 			draw_polyline(PackedVector2Array([jaw,jaw+side*11.,pt+side*17.,root-nose*12.+side*17.]),fade(PALE,.89),1.137)
 	tri(jaw+flank*2.,tip,jaw-flank*2.,fade(WHITE,1.))
 
+# A gust coils upwards from the contact patch. Strokes taper at both ends
+# and lean into travel, while the broken leaves move through the spiral.
+func fan_gust(q,front:Vector2,u:float):
+	var base=project(q.p)
+	var face=not small and amount>.7
+	var wind=smoothstep(.0,.087,u)*(1.-smoothstep(.828,1.,u))
+	if wind<=.02:return
+	var r=q.w*pp*(.673+.156*wind)
+	var height=pp*(2.815 if q.big else 2.34)*(.746+.254*wind)
+	var lift=q.age*(6.701 if small else 10.127)+q.a
+	var lean=front*.206*r
+	var strips=3 if face else 2
+	var slices=24 if face else 15
+	var depth=.358
+	var axis=Vector2(0.,-height)+lean
+	if face:
+		glow(base+axis*.48,r*.624,height,JADE,.268*wind)
+		ellipse(base,r*.425,d,fade(NIGHT,.673*wind),1.77,lift,lift+4.914,16)
+	for strand in strips:
+		var upper=PackedVector2Array()
+		var lower=PackedVector2Array()
+		var rim=PackedVector2Array()
+		var accent=PackedVector2Array()
+		var age=lift+TAU*strand/strips
+		for i in slices+1:
+			var a=float(i)/slices
+			var w=.081+.919*a
+			var theta=age-a*(6.398 if face else 5.633)
+			var dir=Vector2(cos(theta),sin(theta)*depth)
+			var offset=dir*(r*(.103+.831*w*w))
+			var c=base+axis*w+offset
+			var weight=sin(PI*a)*(.45+.821*w)*(.79+.21*sin(theta))*(6.78 if q.big else 5.146)
+			var edge=Vector2(dir.x*.54+.18,-.692+dir.y)*weight
+			upper.append(c+edge)
+			lower.append(c-edge)
+			rim.append(c+edge*.717)
+			if face:accent.append(c+edge*(.207+.118*sin(i*1.322+age)))
+		strip(upper,lower,fade(LAGOON,wind*(.686 if strand==0 else .482)))
+		strip(upper,rim,fade(MINT if strand<2 else JADE,wind*.96))
+		if face:
+			strip(rim,accent,fade(JADE if strand else WHITE,wind*.826))
+			splinter(upper[slices-3],upper[slices],1.65,fade(WHITE,.877*wind))
+	if small:return
+	for i in (7 if face else 2):
+		var w=fposmod(q.age*.927+.171*i,1.)
+		var theta=lift*.843+i*2.413
+		var dir=Vector2(cos(theta),sin(theta)*depth)
+		var loc=base+axis*w+dir*r*(.281+w*.743)
+		var shaft=Vector2(-sin(theta),cos(theta)*depth-.356)*(5.+3.69*w)
+		var tint=GOLD if i%3==0 else MINT
+		splinter(loc-shaft*.6,loc+shaft,1.784,fade(NIGHT,wind*.9),.354)
+		splinter(loc-shaft*.4,loc+shaft,1.1,fade(tint,wind),.393)
+
 func moving(q):
 	if q.age<0.:return
 	var u=q.age/q.life
@@ -105,18 +158,7 @@ func moving(q):
 				splinter(p0+f*8.,p0-f*10.,2.48,fade(WHITE,1.),.52)
 		10:
 			feather(pt,front,size,sin(q.age*18.))
-		11:
-			var base=project(q.p)
-			var r=q.w*pp*.809
-			for i in (3 if small else 6):
-				var a=t*10.09+i*2.234
-				var h=fposmod(t*2.+i*.167,1.)
-				var x=base-Vector2(0.,h*2.473*pp)
-				var w=r*(.197+.855*h)
-				ellipse(x,w,d,fade(LAGOON,.714),2.101,a,a+4.131,15)
-				ellipse(x,w-1.,d,fade(MINT,.873),1.37,a+.083,a+3.598,14)
-				var loc=x+Vector2(cos(a),d*sin(a))*w
-				splinter(loc,loc-Vector2(cos(a)*6.,6.),1.464,fade(WHITE,.842))
+		11:fan_gust(q,front,u)
 		15:dragon(q,pt,front,size)
 
 

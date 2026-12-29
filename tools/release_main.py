@@ -85,7 +85,7 @@ def source_pack():
     with ZipFile(source) as archive:
         check_zip(archive)
         require(archive.comment.decode()==git('rev-parse','HEAD'), '源代码提交不一致')
-        for item in ['kunlun/project.godot','kunlun/assets/sprites/atlas.json','kunlun/scripts/game.gd','art/hero.blend','art/icons/wonders.blend','README.md']:
+        for item in ['kunlun/project.godot','kunlun/assets/sprites/atlas.json','kunlun/scripts/game.gd','art/swordplay.blend','art/icons/vault.blend','art/ancients.blend','kunlun/assets/court/insights.png','kunlun/assets/court/boons.png','kunlun/assets/sound/score/rush.ogg','kunlun/assets/Earshot-notices.txt','docs/press/gate.png','docs/press/streak.png','README.md']:
             require(archive.read(PREFIX+'/'+item)==(ROOT/item).read_bytes(), '源码包文件有异 '+item)
     require((DIST / (PREFIX + '-Gameplay.mp4')).stat().st_size > 1000000, '缺少演示视频')
     files=sorted(DIST.glob(PREFIX+'-*'))

@@ -161,6 +161,20 @@ func screen_shield(q:Relic.Cast):
 	var gain=minf(1.,(q.life-q.age)*7.)
 	if not small:
 		top*=.43+.57*smoothstep(.0,.092,q.age)+.144*sin(clampf((q.age-.075)*19.,.0,PI))
+	if spare and crowded and not leading:
+		var a=q.base-side*r*.956
+		var z=q.base+side*r*.956
+		var heel=project(a)
+		var toe=project(z)
+		var left=project(a,top*.881)
+		var right=project(z,top*.881)
+		var crown=project(q.base,top+.197)
+		facet(heel,left,right,toe,LAGOON,.307*gain)
+		var edge=PackedVector2Array([heel,left,crown,right,toe])
+		draw_polyline(edge,fade(NIGHT,.899*gain),2.73)
+		draw_polyline(edge,fade(MINT,.978*gain),1.44)
+		draw_prop(SmallProp.STUD,project(q.base,top*.682),26.,gain,0.)
+		return
 	for i in 3:
 		var pt=q.base+side*r*(float(i)*.666-.666)
 		var k=gain*lerpf(.218,1.,clear_actor(project(pt,.871),6.))
@@ -432,7 +446,12 @@ func live_craft(q:Relic.Cast):
 				ellipse(base,8.,d,fade(GOLD,.994),1.18,.0,TAU,14)
 				draw_line(pt,base,fade(MINT,.786))
 				if not spare:glow(pt,14.,14.,GOLD,.624)
-			plum(pt,6.61 if q.phase else 8.774,1.,MULBERRY,.3 if small else q.age*1.89)
+			if q.phase:
+				var span=Vector2.ONE*28.
+				if not small:span*=1.+.093*sin(q.age*6.832)
+				var tile=Rect2(64.,MaterialMark.PETALS*64.,64.,64.)
+				draw_texture_rect_region(STRIKE,Rect2((pt-span*.5).round(),span.round()),tile,fade(WHITE,1.))
+			else:plum(pt,8.774,1.,MULBERRY,.3 if small else q.age*1.89)
 		Relic.GLASS:
 			clock_face(project(q.base),q.radius*pp,1.,u)
 			if not spare:

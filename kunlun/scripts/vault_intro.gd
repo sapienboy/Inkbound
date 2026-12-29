@@ -50,7 +50,11 @@ func prop(frame:int,at:Vector2,size:float,k:float,tilt:float=.0):
 func still_prop(frame:int,at:Vector2,size:float,k:float,tilt:float):
 	# A single frozen silhouette replaces the moving decoration on low motion.
 	# No animated material, trail or glow is submitted on this path.
-	if not small or not leading or not visible_point(at,size*.5):return
+	if not small or not leading:return
+	draw_prop(frame,at,size,k,tilt)
+
+func draw_prop(frame:int,at:Vector2,size:float,k:float,tilt:float):
+	if not visible_point(at,size*.5):return
 	var opacity=k*lerpf(.241,1.,clear_actor(at,3.))
 	var src=Rect2(frame*64.,MaterialMark.OBJECT*64.,64.,64.)
 	draw_set_transform(at.round(),tilt)

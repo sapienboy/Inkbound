@@ -39,6 +39,7 @@ func _initialize():
 		s.advance(1,b,false)
 	assert(s.turns<26 and s.last==1181 and s.pending<13)
 	var repeats=s.turns
+	assert(s.crossed(10004,9999)==4 and s.crossed(13001,12984)==3)
 	b.time+=.36
 	s.advance(1,b,true)
 	assert(is_zero_approx(s.jump) and s.pending==0 and s.mark==1181)
@@ -60,5 +61,13 @@ func _initialize():
 	b.chain=3
 	s.advance(3,b,false)
 	assert(s.emphatic==0 and s.glyph=="3" and s.turns==1)
+	b.time=448.
+	b.chain=1234
+	s.recall(12,b)
+	s.advance(12,b,false)
+	assert(s.emphatic==0 and s.turns==0 and s.last==1234 and is_zero_approx(s.jump))
+	b.chain=1235
+	s.advance(12,b,false)
+	assert(s.emphatic==0 and s.turns==1 and s.last==1235)
 	print("PASS calligraphy ",repeats," springs, 99–106, timed pause, seven digits, guard, hurt, low and restart")
 	quit()
