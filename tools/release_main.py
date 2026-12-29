@@ -1,4 +1,4 @@
-"""Check the 0.1 release set without publishing or modifying any Git refs."""
+"""Check the release set without publishing or modifying any Git refs."""
 import argparse
 import base64
 import gzip
@@ -11,10 +11,10 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / 'release/dist'
 LATEST = "https://github.com/sapienboy/Inkbound/releases/latest"
 VERSION = re.search(r'^config/version="([0-9.]+)"', (ROOT/'kunlun/project.godot').read_text('utf8'), re.M)[1]
 PREFIX = "Inkbound-v" + VERSION
+DIST = ROOT / "release" / ("v" + VERSION) / "dist"
 
 def require(ok, msg):
     if not ok:
@@ -53,7 +53,7 @@ def check_playable():
         check_game(archive.read('Inkbound.exe'))
         about = archive.read('入山须知.txt').decode('utf-8-sig').splitlines()[0]
         require(about.endswith(' '+VERSION), 'Windows 说明不匹配')
-        require(len([n for n in archive.namelist() if n.startswith('licenses/')])==4, '缺少许可')
+        require(len([n for n in archive.namelist() if n.startswith('licenses/')])==5, '缺少许可')
     with ZipFile(DIST / (PREFIX + '-Web.zip')) as archive:
         check_zip(archive)
         entry = archive.read('index.html')
@@ -62,10 +62,11 @@ def check_playable():
         offline = edition(DIST / (PREFIX + '-Offline.html'))
         embedded = json.loads(re.search(r'const kunlunBundle=(\{[^;]+\});',offline)[1])
         for ext in ['pck','wasm']:
-            names = [n for n in archive.namelist() if n.endswith('.'+ext)]
+            names = [n for n in archive.namelist() if n.endswith('.'+ext) or n.endswith('.'+ext+'.gz')]
             require(len(names)==1, "网页缺少资源")
             data = archive.read(names[0])
             require(hashlib.sha256(data).hexdigest()[:14] in names[0], "资源摘要不匹配")
+            if names[0].endswith(".gz"):data = gzip.decompress(data)
             require(data == gzip.decompress(base64.b64decode(embedded['index.'+ext])), '离线资源与 Web 不符')
             if ext=='pck':check_game(data)
     readme = (ROOT/'README.md').read_text('utf8')

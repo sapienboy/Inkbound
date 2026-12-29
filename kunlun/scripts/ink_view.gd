@@ -65,6 +65,9 @@ func show_frame(game,menu_time:float,low:bool=false,outro:float=0.):
 	lens.set_shader_parameter("district",stage.climate.zone)
 	lens.set_shader_parameter("arrival",stage.climate.fade)
 	lens.set_shader_parameter("moment",stage.season_clock)
+	lens.set_shader_parameter("travel",stage.eye)
+	var haze=stage.climate.haze
+	lens.set_shader_parameter("fog_color",Vector3(haze.r,haze.g,haze.b))
 	lens.set_shader_parameter("calm",1. if low else .0)
 	lens.set_shader_parameter("dusk",stage.dusk)
 	focus.set_shader_parameter("show_actor",.0 if is_menu else 1.)

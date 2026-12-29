@@ -6,7 +6,7 @@ const Bestiary=preload("res://scripts/bestiary.gd")
 
 func _initialize():
 	var manifest=JSON.parse_string(FileAccess.get_file_as_string(Cast.MANIFEST))
-	assert(manifest.size()==Bestiary.BEAST_NAMES.size()-1)
+	assert(manifest.size()==Bestiary.BEAST_NAMES.size()-1+6)
 	var encoded=0
 	var directions=0
 	var base_texels=0
@@ -15,10 +15,10 @@ func _initialize():
 		assert(Cast.sector((i-4)*PI/8.)==i)
 	for id in range(1,manifest.size()+1):
 		var entry=manifest[str(id)]
-		var lord=id in [13,14,15]
+		var lord=id in Cast.GUARDIANS
 		var cols=int(entry.dir)
 		var rows=0
-		assert(cols in [9,16] and (not lord or cols==16))
+		assert(cols in [9,16] and (id not in [13,14,15] or cols==16))
 		var icon=load("res://assets/yao/icon_%02d.png"%id).get_image()
 		assert(icon.get_size()==Vector2i(112,96))
 		var content=icon.get_used_rect()
@@ -28,7 +28,9 @@ func _initialize():
 		if lord:lord_texels=maxi(lord_texels,tex.get_width()*tex.get_height())
 		else:base_texels+=tex.get_width()*tex.get_height()
 		var modes=["run","wind","act","hurt"]
-		if lord:modes.append_array(["wind2","act2","wind3","act3"])
+		if id in [13,14,15]:modes.append_array(["wind2","act2","wind3","act3"])
+		elif id>=31:modes.append_array(["wind2","act2","flare"])
+		if id==30:modes.append_array(["wind2","act2"])
 		for mode in modes:
 			var slot=entry.clips[mode]
 			assert(slot[0]==rows and slot[1]>=2)

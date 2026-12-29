@@ -21,9 +21,10 @@ def version_record(key, value=b'', text=False, children=()):
     return struct.pack('<H', len(data)) + data[2:]
 
 def version_info(version):
-    major, minor = map(int, version.split('.'))
+    major, minor, *parts = map(int, version.split('.'))
+    pair2 = ((parts+[0])[0] << 16) | (parts+[0,0])[1]
     pair = (major << 16) | minor
-    fixed = struct.pack('<13I', 0xFEEF04BD, 65536, pair, 0, pair, 0, 63, 0, 0x40004, 1, 0, 0, 0)
+    fixed = struct.pack('<13I', 0xFEEF04BD, 65536, pair, pair2, pair, pair2, 63, 0, 0x40004, 1, 0, 0, 0)
     metadata = {
         "FileDescription": "一念斩万妖",
         "FileVersion": version,

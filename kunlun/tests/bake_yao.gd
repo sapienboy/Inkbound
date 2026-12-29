@@ -9,7 +9,6 @@ const Y=.478
 const FULL_TURN=[5,10,13,14,15,27]
 var rigs={}
 var metadata={}
-var grid=Image.create(5*224,3*192,false,Image.FORMAT_RGBA8)
 var focus=[]
 var texels=0
 var count=0
@@ -57,7 +56,9 @@ const SOCKETS={
 	22:["head",Vector3(.812,.0,.721)],
 	23:["core",Vector3(.0,.0,.0)],
 	25:["core",Vector3(.221,.0,1.754)],
-	26:["core",Vector3(.286,.0,.683)]
+	26:["core",Vector3(.286,.0,.683)],
+	29:["head",Vector3(1.233,.0,.144)],
+	31:["head",Vector3(2.188,.0,1.064)]
 }
 
 func socket_at(id:int,rig,pose:Dictionary,side:Vector3,top:Vector3,base:float)->Vector2i:
@@ -99,7 +100,6 @@ func read_binary():
 func _go():
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	read_binary()
-	grid.fill(Color("8ca3ad"))
 	if FileAccess.file_exists(OUT+"manifest.json"):
 		metadata=JSON.parse_string(FileAccess.get_file_as_string(OUT+"manifest.json"))
 	for arg in OS.get_cmdline_user_args():
@@ -110,7 +110,7 @@ func _go():
 	var info=FileAccess.open(OUT+"manifest.json",FileAccess.WRITE)
 	info.store_string(JSON.stringify(metadata,"\t"))
 	info.close()
-	grid.save_png(ProjectSettings.globalize_path("res://../review/yao-cast.png"))
+	catalog()
 	print("Baked ",count," poses, ",snapped(texels*4./1048576.,.01)," MB texture footprint")
 	quit()
 
@@ -176,11 +176,14 @@ func render(id:int):
 	var rig=rigs[id]
 	var directions=16 if id in FULL_TURN else 9
 	var base=20.
-	var lord=id in [13,14,15]
+	var lord=id in [13,14,15,31,32,33]
 	var elite=id in [9,10,11,12] or id>=24
-	var cell=Vector2i(276,240) if lord else Vector2i(160,144) if elite else Vector2i(112,112)
-	var foot=cell.y/2 if id in [4,8,21,23] else roundi(cell.y*.735)
+	var cell=Vector2i(310,280) if id==33 else Vector2i(276,240) if lord else Vector2i(160,144) if elite else Vector2i(112,112)
+	var foot=cell.y/2 if id in [4,8,21,23,29,31] else roundi(cell.y*.735)
 	var layout=[10,5,4,3,4,4,4,4] if lord else [10,5,3,3] if elite else [8,4,3,2]
+	if id in [28,29]:layout=[12,5,5,3]
+	if id==30:layout=[10,5,5,3,5,4]
+	if id>=31:layout=[10,6,5,3,6,5,4]
 	var lens=SubViewport.new()
 	var target=Vector2i(cell.x*directions,cell.y)
 	lens.own_world_3d=true
@@ -232,7 +235,7 @@ func render(id:int):
 	var sockets=PackedByteArray()
 	for mode in layout.size():
 		var n=layout[mode]
-		var clip=["run","wind","act","hurt","wind2","act2","wind3","act3"][mode]
+		var clip="flare" if mode==6 and id>=31 else ["run","wind","act","hurt","wind2","act2","wind3","act3"][mode]
 		table[clip]=[images.size(),n]
 		for j in n:
 			var phase=float(j)/(n if mode==0 else n-1.)
@@ -296,11 +299,12 @@ func icon(id,rig,sheet,objects,lens,composite,camera,side,top,base):
 	var meta=metadata[str(id)]
 	var w=int(meta.w)
 	var h=int(meta.h)
-	var selected=1 if id in [8,14,17] else 3 if id==15 else 2
+	var selected=1 if id in [8,14,17] else 3 if id in [15,27] else 2
 	var selected_row=6 if id==8 else 1
-	if id in [1,3,4,10,12,14,15,22,23]:selected_row=int(meta.clips.wind[0])+1
+	if id in [1,3,4,10,12,14,15,22,23,24,25,27,28,30]:selected_row=int(meta.clips.wind[0])+1
+	if id in [26,27]:selected_row=int(meta.clips.act[0])+1
 	var sample=sheet.get_region(Rect2i(selected*w,selected_row*h,w,h)).get_used_rect()
-	var clip="run" if selected_row<meta.clips.wind[0] else "wind"
+	var clip="act" if id in [26,27] else "run" if selected_row<meta.clips.wind[0] else "wind"
 	var cycles=meta.clips[clip][1]
 	var f=selected_row/float(cycles) if clip=="run" else 1./float(cycles-1)
 	var pose=rig.animate((selected-4)*PI/8.,clip,f)
@@ -325,6 +329,20 @@ func icon(id,rig,sheet,objects,lens,composite,camera,side,top,base):
 		push_error("Icon bounds "+str([id,region]))
 	var error=shot.save_png(OUT+"icon_%02d.png"%id)
 	assert(error==OK)
-	shot.resize(224,192,Image.INTERPOLATE_NEAREST)
-	var index=(id-1)%15
-	grid.blend_rect(shot,Rect2i(0,0,224,192),Vector2i(index%5*224,floori(index/5.)*192))
+
+# The preview should also retain the other collection when just the regional
+# models are rebaked. Use the freshly written PNGs rather than the import cache.
+func catalog():
+	var cols=11 if metadata.size()>30 else 10 if metadata.size()>27 else 9 if metadata.size()>15 else 5
+	var proof=Image.create(cols*224,ceilf(metadata.size()/float(cols))*192,false,Image.FORMAT_RGBA8)
+	proof.fill(Color("8ca3ad"))
+	var index=0
+	for id in range(1,34):
+		if str(id) not in metadata:continue
+		var path=ProjectSettings.globalize_path(OUT+"icon_%02d.png"%id)
+		var shot=Image.load_from_file(path)
+		shot.convert(Image.FORMAT_RGBA8)
+		shot.resize(224,192,Image.INTERPOLATE_NEAREST)
+		proof.blend_rect(shot,Rect2i(0,0,224,192),Vector2i(index%cols*224,floori(index/float(cols))*192))
+		index+=1
+	proof.save_png(ProjectSettings.globalize_path("res://../review/yao-cast.png"))

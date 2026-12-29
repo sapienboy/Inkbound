@@ -1,5 +1,6 @@
 extends SceneTree
 ## Fixed positions. Recreate the same fight before changing a single decision.
+const Battle=preload("res://scripts/combat.gd")
 const Bestiary=preload("res://scripts/bestiary.gd")
 const Pact=preload("res://scripts/yao_pacts.gd")
 const Land=preload("res://scripts/valley.gd")
@@ -164,11 +165,54 @@ func summons():
 	assert(b.mobs.size()<b.CAP)
 	count+=1
 
+func temporary_score():
+	for source in [Pact.WAX,Pact.BEACON,Pact.WHISTLE]:
+		var b=Battle.new(world,3967)
+		b.mobs.clear()
+		b.next_pack=500.
+		b.next_wave=500.
+		b.next_elite=500.
+		b.time=63.
+		b.pacts.spawn(b,[source,Vector2(4.,.0),PI])
+		var item=b.pacts.offspring.values()[0]
+		var v=item.body
+		var scores=[b.kills,b.chain,b.energy,b.kit.xp,b.kit.grade,b.loot_index,b.downed_by[0],b.total_damage[0]]
+		var studied=b.get("studied_mobs").duplicate() if "studied_mobs" in b else {}
+		var hp=v.hp
+		b.strike(v,.25,.0,0)
+		assert(v.hp==hp and item.integrity==hp-1)
+		b.strike(v,10000.,.0,0)
+		assert(v.gone and v.hp>0)
+		assert(scores==[b.kills,b.chain,b.energy,b.kit.xp,b.kit.grade,b.loot_index,b.downed_by[0],b.total_damage[0]])
+		if "studied_mobs" in b:assert(b.get("studied_mobs")==studied)
+		count+=1
+	for expire in [true,false]:
+		var b=setup()
+		b.pacts.spawn(b,[Pact.WAX,Vector2(3.,.0),PI])
+		var item=b.pacts.offspring.values()[0]
+		item.body.pos=b.p
+		if expire:item.end=b.time
+		else:b.strike(item.body,10000.,.0)
+		advance(b,1)
+		assert(b.hp==100. and not b.mobs and not b.pacts.offspring)
+		count+=1
+	for id in [Pact.MONK,Pact.SCABBARD]:
+		var b=setup()
+		var v=foe(b,id)
+		advance(b,49)
+		assert(v.winding>.0 and v.winding<.22)
+		b.strike(v,1.,.0,0,false,.0)
+		assert(b.pacts.raised[v.id].count==0)
+		if id==Pact.MONK:assert(is_equal_approx(b.wild_casts[0].radius,3.681))
+		else:assert(b.warnings[0].number==1)
+		count+=1
+
 func _initialize():
 	casts()
 	guard()
 	evade()
 	summons()
-	assert(count==31)
+	temporary_score()
+	assert(count==38)
 	print("PASS ",count," regional enemy casts, counters, leech and summon limits")
 	quit()

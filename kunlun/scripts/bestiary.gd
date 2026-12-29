@@ -168,6 +168,7 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 	if v.species==Pacts.WAX and not v.alive:pacts.split(v)
 
 func move_one(v:Creature,dt:float):
+	if v.gone:return
 	if v.species==Pacts.MARTEN and pacts.move_digger(v,dt):return
 	super.move_one(v,dt)
 
@@ -215,6 +216,7 @@ func _fix_cast(v:Creature,delay:float):
 	v.lock=delay+.082
 	v.yaw=(p-v.pos).angle()
 	v.action_time=time+delay
+	if v.armor_until>time:v.armor_until=minf(v.armor_until,time+delay)
 
 func _place(v:Creature,shape:int,at:Vector2,r:float,delay:float,damage:int,linger:float=.0)->GroundAttack:
 	var a=GroundAttack.new()
@@ -482,6 +484,9 @@ func advance_hostiles(dt:float):
 		var a:GroundAttack=wild_casts[i]
 		a.age+=dt
 		var v=a.owner
+		if a.shape==Pacts.LEECH and not a.resolved:
+			a.start=v.pos
+			a.end=v.pos
 		if not a.resolved and (not v.alive or v.stun>0. or (v.kind==KING and a.angry!=boss_enraged)):
 			v.winding=.0
 			v.action_time=-10.

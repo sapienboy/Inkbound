@@ -64,7 +64,9 @@ func show(drawer):
 	screen=Vector2(-eye.x*drawer.pp,eye.y*drawer.pp*depth)
 	count=[87,43,56,46,125,109][zone] if drawer.b else 116
 	if mobile:count=floori(count*.672)
-	if zone==4:shower(drawer)
+	if zone==4:
+		shower(drawer)
+		if hill.wind.strike>.134:lightning(drawer,hill.wind)
 	elif zone in [0,5]:drift(drawer)
 	else:flutter(drawer)
 
@@ -150,3 +152,26 @@ func shower(drawer):
 			drawer.ellipse(point,1.272+6.28*offset,depth,Color(RAIN,.756*(1.-offset)),1.,.0,TAU,11)
 			if offset<.331:
 				drawer.splinter(point,point+Vector2(-2.,-4.),1.,Color(WHITE,.682))
+
+func lightning(drawer,wind):
+	# Trace a single, stable channel to the cast finial. The second flash
+	# retraces it. No bright line crosses the middle of the playing strip.
+	var at=drawer.project(Vector2(wind.rod.x,wind.rod.y),wind.rod.z)
+	var side=signf(at.x-320.)
+	var seed=wind.rod.x*.713+wind.rod.y*1.477
+	var path=PackedVector2Array([at])
+	var alpha=smoothstep(.134,.848,wind.strike)*.847
+	if alpha<.025:return
+	var length=maxi(6,ceili(at.y/10.))
+	for j in range(1,length+1):
+		var u=float(j)/length
+		var x=24.*u+sin(j*2.139+seed)*5.+sin(j*.831+seed)*7.
+		var spot=(at+Vector2(side*x,-(at.y+6.)*u)).round()
+		path.append(spot)
+		if j%5==3:
+			var fork=spot+Vector2(side*(14.+sin(seed+j)*8.),-4.)
+			drawer.draw_polyline(PackedVector2Array([spot,fork,fork+Vector2(8.*side,-12.)]),Color(COOL,.537*alpha),1.)
+	drawer.draw_polyline(path,Color(RAIN,.197*alpha),5.)
+	drawer.draw_polyline(path,Color(COOL,alpha),1.37)
+	drawer.glow(at,24.,21.,FROST,.723*alpha)
+	drawer.glint(at,8.65,COOL,alpha)

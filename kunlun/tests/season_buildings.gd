@@ -23,6 +23,7 @@ func _initialize():
 		entrance(false)
 		entrance(true)
 		lodge()
+		swords()
 	var file=FileAccess.open(OUT_SCENE+"buildings.json",FileAccess.WRITE)
 	file.store_string(JSON.stringify(info))
 	file.close()
@@ -249,6 +250,110 @@ func plaque():
 			oval(0,33,2,2,28)
 			icicle(9,29,2,11)
 			snow(-4,7,6,2)
+	save_piece()
+
+func swords():
+	start(SET[zone]+"_relic",116,168,137)
+	# The embedded blade keeps 藏锋岭 and 悬剑崖 legible on every route.
+	# The guard and grip are framed by the local material rather than a decal.
+	var dark=[0,G,21,14,1,F+1][zone]
+	var mid=[0,G+2,23,16,3,F+3][zone]
+	var light=[0,G+5,25,18,5,F+6][zone]
+	var cap=[0,G+7,26,19,7,F+8][zone]
+	var width=[0,4,8,5,7,6][zone]
+	var low=[0,67,58,65,63,71][zone]
+	var high=[0,104,93,101,102,109][zone]
+	for s in [-1,1]:
+		var end=width*s
+		poly([[0,4],[end,18],[end,low-1],[0,low+3]],dark if s>0 else mid)
+		line(end,17,end,low-1,1)
+		line(end-s,18,end-s,low-3,light if s<0 else mid)
+		line(0,8,0,low,cap)
+		if zone==2 or zone==4:
+			for y in range(21,low-7,7):
+				line(0,y,end-s,y+3,mid)
+		if zone==5:
+			poly([[0,25],[5,50],[17,68],[8,42]],F+3,s)
+			line(s*16,67,s*7,40,F+6)
+	# Wind-wrapped grip, pommel, and a raised central boss.
+	ridge(-4,low,9,high-low,wood,trim)
+	for y in range(low+4,high-2,4):
+		line(-4,y,3,y+2,wood+1)
+		line(-4,y+2,3,y,wood+2)
+	for y in [low+2,low+7,high-3]:ridge(-5,y,11,3,22,26)
+	halo(0,high+4,6,trim)
+	oval(0,high+4,3,3,light)
+	for s in [-1,1]:
+		var arm=[0,16,23,19,19,17][zone]
+		var rise=[0,5,17,11,14,12][zone]
+		poly([[0,-7],[8,-2],[arm,rise-6],[arm+2,rise],[arm-4,rise-1],[7,3],[0,5]],22,s,0,low)
+		poly([[0,-5],[8,1],[arm,rise-2],[arm+1,rise],[arm-5,rise-2],[6,4],[0,5]],trim,s,0,low)
+		line(6*s,low+4,(arm-3)*s,low+rise-1,27)
+		oval(s*(arm-3),low+rise-3,2,2,26)
+		halo(0,low,6,26)
+		oval(0,low,4,4,mid)
+		oval(-1,low+1,1,1,cap)
+	match zone:
+		1:
+			# Tied bamboo rests and a small wind chime beneath the guard.
+			for s in [-1,1]:
+				reed_post(s*10,2,roll(33,45),2)
+				leaf_fan(s*10,36,s,G+2)
+				binding(0,21,13)
+			cord(15,low+3,27,false)
+			for j in range(4):leaf_fan(1,high+3,1,G+roll(1,4))
+		2:
+			for j in range(5):
+				var x0=j*7+4
+				var y0=high+roundi(4.7*sin(j*1.3))
+				var x1=x0+7
+				var y1=high+roundi(4.7*sin((j+1)*1.3))
+				for k in range(7):
+					line(x0,y0+k,x1,y1+k,30 if k<3 else 32 if k<6 else 34)
+			for j in [0,3]:line(38,high+j,46,high+j-5,31)
+			cord(-18,low+7,27,true)
+		3:
+			for s in [-1,1]:
+				line(11*s,low+1,11*s,low-5,21)
+				orb(11*s,low-7,4)
+				cord(11*s,low-12,14,true)
+			halo(0,36,10,25)
+			halo(6,28,6,24)
+			for j in range(3):binding(0,13+j*4,7)
+		4:
+			for s in [-1,1]:
+				halo(11*s,low+5,9,25)
+				cord(18*s,low+3,21,true)
+			ridge(-3,low-28,7,24,26,28)
+			for j in range(5):
+				line(-2,low-12-j*3,2,low-10-j*3,31)
+			rect(0,low-25,1,18,30)
+			halo(0,high+3,12,25)
+			line(0,high+6,0,high+20,26)
+		5:
+			halo(0,low+4,21,26)
+			halo(0,low+4,15,F+5)
+			for s in [-1,1]:
+				icicle(14*s,low-9,2,13)
+				oval(21*s,low+4,2,2,F+6)
+			leaf(0,high+9,0,14,3,F+5,F+7)
+	# Embedded stone with faceted planes and a cracked collar.
+	poly([[-20,-1],[-14,9],[-7,12],[8,11],[13,8],[20,-1],[9,-5],[-6,-6]],1)
+	poly([[-17,0],[-13,8],[-6,11],[1,9],[-3,-4]],mid)
+	poly([[-4,-4],[2,9],[10,8],[8,-3]],dark)
+	poly([[7,-3],[11,8],[16,1]],mid)
+	poly([[-13,7],[-7,12],[7,11],[11,8],[0,6]],light)
+	line(-9,10,-4,8,cap)
+	line(-4,8,2,7,dark)
+	if zone==1:lichen(1,6,8)
+	if zone==3:
+		waterleaf(-10,1,9,2)
+		rect(0,-4,20,1,18)
+	if zone==5:snow(2,9,10,2)
+	for i in range(9):
+		var x=roll(-22,21)
+		var y=roll(-6,0)
+		rect(x,y,roll(2,4),1,mid if i%2 else light)
 	save_piece()
 
 func tiny_roof(x:int,y:int,r:int):

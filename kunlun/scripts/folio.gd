@@ -13,7 +13,6 @@ const OLD_TIPS=[
 const FAMILIES=["山野","凶兽","妖王"]
 const COUNTER=["","长枪","破甲","控场","远攻","牵引","瞬步","眩晕","拂羽","侧闪","飞钩","绕侧","变向","近身","绕行","断招","绕背","离井","横闪","剪丝","避火","折返","近身","灭灯","绕侧","闪剑","离雾","避骑","横移","借石","诱撞","避羽","避扑","走位"]
 var art={}
-var atlas
 var relic_points=[]
 var report_items=[]
 var report_stamp=-1
@@ -21,26 +20,14 @@ var report_stamp=-1
 func _ready():
 	super._ready()
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
-	atlas=JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/atlas.json"))
 
 func name_of(id:int)->String:
 	return OLD_NAMES[id-28] if id>=28 else Beasts.BEAST_NAMES[id]
 
 func creature_art(id:int):
 	if id in art:return art[id]
-	var texture
-	if id<28:
-		var path="res://assets/yao/icon_%02d.png"%id
-		if not ResourceLoader.exists(path):return null
-		texture=load(path)
-	else:
-		var key=["hound","bird","hound","queen","moon","king"][id-28]
-		var image=atlas[key]
-		var spot=AtlasTexture.new()
-		spot.atlas=load(image.sheets[0])
-		spot.region=Rect2(image.w*15.,image.h*(1. if id==28 else 2.),image.w,image.h)
-		spot.filter_clip=true
-		texture=spot
+	var path="res://assets/yao/icon_%02d.png"%id
+	var texture=load(path)
 	art[id]=texture
 	return texture
 
@@ -49,8 +36,7 @@ func creature(id:int,at:Vector2,r:float):
 	if not image:return
 	var dims=Vector2(image.get_size())
 	var size=dims*(r/maxf(dims.x,dims.y))
-	var tone=Color(1.,.59,.36) if id==30 else Color.WHITE
-	draw_texture_rect(image,Rect2((at-size*.5).round(),size.round()),false,tone)
+	draw_texture_rect(image,Rect2((at-size*.5).round(),size.round()),false)
 
 func small_button(r:Rect2,id:String,s:String,value:int,lit:bool=false,pt:int=24):
 	var hit_it=keybox(r,id,value)
@@ -66,6 +52,12 @@ func tabs(at:Vector2,idx:int,span:float=363.,count:int=3):
 		var box=Rect2(at.x+j*u,at.y,u-4.,58.)
 		small_button(box,"turn","卷"+["一","二","三","四","五"][j],j-idx,idx==j)
 
+func bound_note(x:float,y:float,w:float,caption:String):
+	var tab=Rect2(x-12.,y-27.,w,54.)
+	ink_band(tab,Color(INK,.971))
+	stroke_line(x+6.,y+21.,x+w-34.,y+18.,GOLD,1.)
+	stamp(tab.get_center().x,y-1.,caption,26,SHELL,w-27.)
+
 func bag():
 	var k=b.kit
 	var q=board("万宝录",1468.,834.)
@@ -76,7 +68,7 @@ func bag():
 	var idx=g.bag_page
 	var start=idx*g.PAGESIZE
 	var limit=mini(start+g.PAGESIZE,list.size())
-	text(133.,110.,"参战  %d / %d"%[k.picked.size(),Gear.BARE],29,VERMILION)
+	bound_note(133.,110.,193.,"参战  %d / %d"%[k.picked.size(),Gear.BARE])
 	text(133.,165.,"三阶 %d 件"%k.level.count(3),23,GRAY,97.)
 	tabs(Vector2(461.,144.),idx,351.)
 	option(Rect2(249.,140.,202.,61.),"sort",["拾取顺序","伤害排序","合招分组"][g.view_sort]+" · 切换",false,-1,true,23)
@@ -90,7 +82,7 @@ func bag():
 		var focus=keybox(rect,"select",no) or no==id
 		var leader=k.highlighted==no
 		var seal=Gear.Sets.of(id)==Gear.Sets.of(no)
-		var fill=SHELL if focus else Color("c7d9d1") if found else Color(INK,.048)
+		var fill=SHELL if focus else Color("cad9d0") if found else Color("eadfcecf")
 		var edge=VERMILION if focus else DARK_GOLD if leader or seal else Color(INK,.127)
 		style_box(rect,fill,edge,3 if focus else 1)
 		var center=rect.get_center()
@@ -128,7 +120,7 @@ func bag():
 			if other>=Gear.BARE:continue
 			var r=Rect2(908.+i*183.,580.,175.,56.)
 			var over=keybox(r,"select",other)
-			style_box(r,Color(INK,.13 if over else .054),DARK_GOLD if id==other else Color(INK,.131),1)
+			style_box(r,Color("e7d8b8") if over else Color("f4e9d6eb"),DARK_GOLD if id==other else Color(INK,.191),1)
 			badge(r.position+Vector2(29.,28.),other,44.)
 			stamp(r.position.x+106.,607.,Gear.SHORT[other]+(" · 已得" if k.level[other] else " · 缺"),21,INK if k.level[other] else GRAY,111.)
 	stamp(center,666.,("伤害 %s　·　斩妖 %d　·　绝式 %d 次"%[compact(b.total_damage[id]),b.downed_by[id],b.bursts[id]]) if tier>0 else "点同组法宝可查看它的招式",23,GRAY,552.)
@@ -151,8 +143,9 @@ func catalogue():
 	var idx=g.book_page
 	var picked=g.pick_beast
 	var left=177.
-	text(left,139.,"已见 %d / %d"%[g.library.size(),BOOK.size()],26,VERMILION)
+	bound_note(left,139.,182.,"已见 %d / %d"%[g.library.size(),BOOK.size()])
 	tabs(Vector2(left,181.),idx,389.,ceili(BOOK.size()/7.))
+	solid(left-5.,245.,395.,456.,Color(SHELL,.381))
 	for ix in mini(7,BOOK.size()-idx*7):
 		var id=BOOK[ix+idx*7]
 		var found=id in g.library
@@ -179,7 +172,7 @@ func catalogue():
 		draw_circle(mid,140.,Color(SLATE,.087))
 		for ring in 3:
 			draw_arc(mid,143.+ring*5.,-PI*.739+ring*.421,PI*(1.128-ring*.074),95,Color(DARK_GOLD,.51-.124*ring),2.38-ring*.5,true)
-		creature(picked,mid,401. if picked>=28 else 339.)
+		creature(picked,mid,339.)
 		style_box(Rect2(716.,220.,58.,115.),VERMILION,PALE,1)
 		for j in 2:stamp(745.,253.+j*42.,FAMILIES[kind][j],35,SHELL,0.,BRUSH)
 		stamp(x,543.,name_of(picked),51,INK,.0,BRUSH)

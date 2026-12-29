@@ -2,6 +2,9 @@ extends "res://scripts/bestiary.gd"
 ## Optional challenges occupy the existing terrain. The normal fight and timer continue.
 const Pincer=preload("res://scripts/blockade.gd")
 var blockade=Pincer.new()
+const Ways=preload("res://scripts/pilgrimage.gd")
+var byway=Ways.new()
+var itineraries=[]
 const EVENTS=Road.EVENTS
 const EVENT_HELP=Road.HELP
 var trial=-1
@@ -41,15 +44,25 @@ var event_seen:bool:
 	get:return trial_slot>=(1 if endless else 3)
 	set(value):trial_slot=3 if value else 0
 
+func spend_spring()->bool:
+	if not byway.reserve_hit:return false
+	byway.reserve_hit=false
+	return true
+
 func prize(request:int=-1,refine:bool=false,caption:String=""):
 	var id=kit.award(request,refine)
 	if id>=0:
 		notify(caption+Gear.NAMES[id]+" · "+Gear.GRADES[kit.level[id]],1.81)
 		fx("gift",p,.529,.0,2.21,id,true)
 	else:
+		var before=energy
 		restore_ultimate(13.)
-		hp=minf(100.,hp+7.)
-		notify(caption+"气血 +7　·　蓄气 +13")
+		var before_hp=hp
+		if chapter<3 or hp<62.:hp=minf(100.,hp+7.)
+		var reward=""
+		if hp>before_hp:reward="气血 +%d"%ceili(hp-before_hp)
+		if energy>before:reward+=("　·　" if reward else "")+"蓄气 +%d"%ceili(energy-before)
+		notify(caption+(reward if reward else "法宝尽满"))
 	return id
 
 func opening(start:Vector2,distance:float,angle:float,clearance:float)->Vector2:
@@ -173,6 +186,8 @@ func consume_target(i:int):
 	fx("gift",pt,.411,.0,2.681,11)
 
 func trial_tick(dt:float):
+	byway.tick(self,dt)
+	if byway.active:return
 	blockade.step(self,dt)
 	if trial<0 and blockade.mode<0 and not event_seen and not boss and chap_time>=Road.next_event(chapter,trial_slot) and remaining>37.:
 		challenge()

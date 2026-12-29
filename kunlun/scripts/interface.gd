@@ -76,12 +76,37 @@ func ink_band(r:Rect2,c:Color):
 		points.append(q+xy*v)
 	draw_colored_polygon(points,c)
 
+func bevel(rect:Rect2,c:Color,border:Color,cut:float=8.,width:float=1.):
+	var q=rect.position
+	var v=rect.end
+	var a=Vector2(cut,.0)
+	var z=Vector2(.0,cut)
+	var l=Vector2(q.x,v.y)
+	var r=Vector2(v.x,q.y)
+	var points=PackedVector2Array([q+a,r-a,r+z,v-z,v-a,l+a,l-z,q+z])
+	if c.a>.0:draw_colored_polygon(points,c)
+	if border.a>.0:
+		points.append(q+a)
+		draw_polyline(points,border,width,true)
+
+func inlay(p:Vector2,r:float,c:Color):
+	draw_primitive(PackedVector2Array([p+Vector2(-r,0),p+Vector2(0,r),p+Vector2(r,0),p+Vector2(0,-r)]),PackedColorArray([c]),PackedVector2Array())
+
 func option(r:Rect2,id:String,s:String,main:bool=false,v:int=-1,enabled:bool=true,pt:int=30):
 	var over=enabled and keybox(r,id,v)
-	var col=VERMILION if over else INK if main else Color(INK,.081 if enabled else .026)
-	var edge=GOLD if main or over else Color(SLATE,.571 if enabled else .21)
-	style_box(r,col,edge,1)
-	stamp(r.get_center().x,r.get_center().y,s,pt,SHELL if over or main else (INK if enabled else Color(GRAY,.53)),r.size.x-22.)
+	var dark=main or over
+	var bg=VERMILION if over else INK if main else Color("f6efe0") if enabled else Color(PAPER,.6)
+	var edge=GOLD if dark else Color("9e7c51") if enabled else Color(GRAY,.22)
+	var center=r.get_center()
+	var chamfer=minf(10.,r.size.y*.142)
+	if enabled:bevel(Rect2(r.position+Vector2(.0,4.),r.size),Color(DEEP,.185),Color.TRANSPARENT,chamfer)
+	bevel(r,bg,INK if dark else Color(edge,.65),chamfer,1.5)
+	bevel(r.grow(-5.),Color.TRANSPARENT,Color(edge,.76 if dark else .37),chamfer*.68,1.27)
+	if enabled and r.size.x>s.length()*pt+53.:
+		for side in [-1,1]:
+			var p=center+Vector2(side*(r.size.x*.5-14.),.0)
+			inlay(p,5.2 if dark else 4.1,edge)
+	stamp(center.x,center.y,s,pt,SHELL if dark else (INK if enabled else Color(GRAY,.53)),r.size.x-24.)
 
 func row(actions_list:Array,y:float,width:float=209.,height:float=78.):
 	var x=800.-(.5*(width+20.)*actions_list.size())+10.
@@ -104,27 +129,48 @@ func time_text(seconds:float)->String:
 func toggle(s:String,active:bool)->String:
 	return s+("开" if active else "关")
 
+func flourish(a:Vector2,z:Vector2,c:Color,weight:float):
+	var span=z-a
+	var m=a+span*.42
+	var wide=span.orthogonal().normalized()*weight
+	draw_primitive(PackedVector2Array([a,m-wide,z,m+wide]),PackedColorArray([c]),PackedVector2Array())
+
 func title():
-	for i in 96:
-		var ratio=i/95.
-		solid(i*10.,0.,10.,900.,Color(DEEP,.93*(1.-smoothstep(.316,.953,ratio))))
-	for x in [103.,389.]:
-		stroke_line(x,178,x+84,178,GOLD,1.5)
-	stamp(289.,178.,"昆 仑  ·  六 境",29,PALE)
-	draw_label(Vector2(71.,332.),"一念斩万妖",153,SHELL,false,LOGO,Color(DEEP,.314),663.)
-	style_box(Rect2(744.,273.,46.,86.),VERMILION,PALE,1)
-	stamp(767.,300.,"试",28,SHELL,.0,BRUSH)
-	stamp(767.,336.,"剑",28,SHELL,.0,BRUSH)
+	for i in 98:
+		var ratio=i/97.
+		solid(i*10.,0.,10.08,900.,Color(DEEP,.946*(1.-smoothstep(.471,.959,ratio))))
+	# Sweep points away from the raised sword. The seal is set below the lettering
+	# so that the ends of the red sash can cross the silhouette freely.
+	flourish(Vector2(76.,187.),Vector2(184.,181.),GOLD,1.31)
+	inlay(Vector2(184.,181.),4.8,GOLD)
+	stamp(318.,181.,"昆 仑  ·  六 境",30,PALE)
+	inlay(Vector2(451.,181.),4.8,GOLD)
+	flourish(Vector2(452.,181.),Vector2(566.,175.),GOLD,1.31)
+	draw_set_transform(Vector2(70.,350.),-.055,Vector2.ONE)
+	draw_label(Vector2(-1.,5.),"一念斩万妖",153,INK,false,LOGO,Color(DEEP,.452),652.)
+	draw_label(Vector2(.0,.0),"一念斩万妖",153,SHELL,false,LOGO,Color(DEEP,.272),652.)
+	draw_set_transform(Vector2.ZERO)
+	flourish(Vector2(82.,442.),Vector2(607.,390.),Color(VERMILION,.947),4.17)
+	flourish(Vector2(93.,446.),Vector2(546.,403.),Color(EMBER,.924),1.56)
+	flourish(Vector2(129.,435.),Vector2(608.,393.),Color(PALE,.683),1.17)
+	draw_set_transform(Vector2(647.,399.),.084,Vector2.ONE)
+	ink_band(Rect2(-44.,-25.,88.,50.),VERMILION)
+	draw_rect(Rect2(-38.,-19.,76.,38.),PALE,false,1.5)
+	stamp(-.5,.0,"试剑",30,SHELL,.0,BRUSH)
+	draw_set_transform(Vector2.ZERO)
 	var r=Rect2(91.,494.,396.,110.)
 	var over=keybox(r,"enter")
-	ink_band(r,Color("be4727") if over else VERMILION)
-	draw_rect(r.grow(-13.),Color(GOLD,.756),false,1.6)
-	stamp(266.,550.,"再入山门" if not g.milestone.is_empty() else "拔剑入山",56,Color.WHITE if over else SHELL,0.,BRUSH)
-	stroke_line(397,552,440,552,PALE,2.)
-	stroke_line(425,542,440,552,PALE,2.)
-	stroke_line(425,562,440,552,PALE,2.)
+	ink_band(Rect2(r.position+Vector2(4.,6.),r.size),Color(DEEP,.738))
+	ink_band(r,Color("c33f20") if over else VERMILION)
+	bevel(r.grow(-12.),Color.TRANSPARENT,Color(GOLD,.885),8.,1.55)
+	stamp(249.,550.,"再入山门" if not g.milestone.is_empty() else "拔剑入山",56,Color.WHITE if over else SHELL,0.,BRUSH)
+	var cx=393. if over else 386.
+	flourish(Vector2(cx,551),Vector2(cx+64.,551),PALE,4.44)
+	flourish(Vector2(cx-3.,537),Vector2(cx+10.,564),GOLD,3.12)
+	stroke_line(cx-18.,551.,cx+2.,551.,PALE,3.)
+	inlay(Vector2(cx-17,551),4.1,GOLD)
 	if g.milestone.is_empty():
-		text(108.,645.,"剑枪掌符　·　四十二件法宝　·　约三十分钟",26,Color("ddd9be"),591.)
+		draw_label(Vector2(108.,645.),"剑枪掌符　·　四十二件法宝　·　约三十分钟",26,Color("f3e9ca"),false,FONT,Color(DEEP,.68),551.)
 	else:
 		var data=g.milestone.battle
 		text(108.,644.,"续闯"+Gear.Road.CHAPTERS[data.chapter]+"　·　"+time_text(data.time)+"　·　法宝 %d 件"%g.milestone.kit.picked.size(),26,PALE,524.)
@@ -132,7 +178,7 @@ func title():
 		var lit=keybox(start,"newrun")
 		ink_band(start,VERMILION if lit else Color(INK,.861))
 		stamp(582.,546.,"另起一局",30,SHELL)
-	text(110.,696.,"INKBOUND   /   0.1.1",19,Color(DIM,.879))
+	text(110.,696.,"I N K B O U N D     /     0.1.1",19,Color(DIM,.879))
 	var x=89.
 	for it in [["guide","招式与操作"],["bestiary","妖谱"],["settings","设置"],["credits","制作"]]:
 		var width=186. if it[0]=="guide" else 127.
@@ -141,165 +187,249 @@ func title():
 		x+=width
 		if it[0]!="credits":stroke_line(x,798,x,823,Color(GOLD,.65),1.)
 
+const LANDSCAPE=preload("res://assets/court/landscape.png")
+
 func dim():
-	solid(0.,0.,1600.,900.,Color(DEEP,.59))
+	solid(0.,0.,1600.,900.,Color("091720a8"))
+
+# Ebonised roller with brass ferrules at the ends of the scroll.
+func spindle(x:float,y:float,w:float):
+	solid(x-8,y-4,w+16,10.,DEEP)
+	solid(x-5,y-2,w+10.,2.,SLATE)
+	solid(x-3,y+3,w+6,1.,DARK_GOLD)
+	for side in [-1.,1.]:
+		var ax=x+w*.5+(w*.5+8)*side
+		var cap=Rect2(ax-13,y-8,26,16)
+		style_box(cap,INK,Color.TRANSPARENT)
+		solid(ax-7,y-7,14,14,DEEP)
+		solid(ax-9,y-6,4,13,DARK_GOLD)
+		solid(ax+5,y-6,4,13,DARK_GOLD)
+		solid(ax-8,y-5,2,8,GOLD)
+		solid(ax+6,y-5,2,8,GOLD)
+		solid(ax-4,y-4,8,3,SLATE)
 
 func board(label:String,w:float=1204.,h:float=688.):
 	dim()
 	var q=Vector2(800.-w*.5,450.-h*.5)
 	var r=Rect2(q,Vector2(w,h))
-	style_box(Rect2(q+Vector2(0.,13.),r.size),Color(DEEP,.438),Color.TRANSPARENT)
-	style_box(r,PAPER,INK,2)
-	draw_rect(r.grow(-14.),Color(DARK_GOLD,.849),false,1.)
+	solid(q.x-5,q.y+7,w+10,h+10,Color(DEEP,.49))
+	solid(q.x-2,q.y+3,w+4,h+4,Color(DEEP,.59))
+	draw_texture_rect(LANDSCAPE,r,false,Color("fafbf7"))
+	# The inner rice-paper field stays light behind text, including in short panels.
+	solid(q.x,q.y,w,h,Color(SHELL,.178 if w>1100 else .288))
+	for x in [q.x,r.end.x-6.]:
+		solid(x,q.y,6,h,INK)
+		solid(x+2,q.y,2,h,DARK_GOLD)
+	for y in [q.y,r.end.y]:spindle(q.x,y,w)
+	draw_rect(r.grow(-15.),Color(DARK_GOLD,.47),false,1.)
 	for dx in [-1.,1.]:
 		for dy in [-1.,1.]:
-			var at=r.get_center()+Vector2(dx,dy)*(r.size*.5-Vector2.ONE*21.)
-			draw_rect(Rect2(at-Vector2.ONE*5.,Vector2.ONE*10.),VERMILION)
-	var line_width=clampf(151.-label.length()*10.,64.,124.)
-	var start=832.+label.length()*30.
+			var sign_v=Vector2(dx,dy)
+			var at=r.get_center()+sign_v*(r.size*.5-Vector2.ONE*15.)
+			var path=PackedVector2Array()
+			for pt in [Vector2(51,0),Vector2(23,0),Vector2(15,8),Vector2(15,15),Vector2(8,15),Vector2(0,23),Vector2(0,51)]:
+				path.append(at-pt*sign_v)
+			draw_polyline(path,Color(DARK_GOLD,.964),2.07,true)
+			inlay(at-sign_v*7.,4.51,VERMILION)
+	var half=BRUSH.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,61).x*.5
 	var cy=q.y+76.
-	stroke_line(start,cy,start+line_width,cy,Color(SLATE,.681))
-	stroke_line(1600.-start,cy,1600.-start-line_width,cy,Color(SLATE,.681))
-	stamp(800.,cy,label,62,INK,0.,BRUSH)
+	for side in [-1.,1.]:
+		var start=800.+side*(half+25.)
+		var stop=start+side*97.
+		stroke_line(start,cy,stop,cy,Color(DARK_GOLD,.73),1.5)
+		stroke_line(start+side*11.,cy+4.,stop-side*11.,cy+4.,Color(DARK_GOLD,.46))
+		inlay(Vector2(start,cy),5.,VERMILION)
+		inlay(Vector2(stop,cy),3.,DARK_GOLD)
+	stamp(800.,cy,label,61,INK,0.,BRUSH)
 	return q
 
-func corner_button(cx:float,cy:float,id:String,label:String):
-	var v=Vector2(cx,cy)
-	var focus=keybox(Rect2(v-Vector2(42.,42.),Vector2(84.,84.)),id)
-	draw_circle(v,36.,VERMILION if focus else Color(INK,.915))
-	draw_arc(v,32.,0,TAU,42,Color(PALE,.792),1.26,true)
-	if id=="pause":
-		for s in [-1.,1.]:solid(cx+s*7.-2.,cy-12.,5.,24.,SHELL)
-	elif id=="map":
-		var p=v-Vector2(19.,14.)
-		for i in 4:
-			var at=p+Vector2(12.*i,5. if i%2==0 else -.0)
-			draw_line(at,at+Vector2(0,25),SHELL,2.5)
-			if i!=3:
-				var d=Vector2(12.,-5. if i%2==0 else 5.)
-				for j in [0.,25.]:draw_line(at+Vector2(0,j),at+d+Vector2(0,j),SHELL,2.5)
-	else:
-		stamp(cx,cy,label,30,SHELL,0.,BRUSH)
-		if id=="sound" and g.quiet:stroke_line(cx-16,cy+16,cx+16,cy-16,EMBER,3.)
+var streak=preload("res://scripts/streak.gd").new()
+const LIGHT_INK=Color("101e28dc")
+const CLEAR_SHELL=Color("fff3d9")
 
-func action_circle(cx:float,cy:float,r:float,id:String,label:String,note:String,amount:float):
-	var v=Vector2(cx,cy)
-	var ready=amount>.999
-	var over=keybox(Rect2(v-Vector2.ONE*r,Vector2.ONE*r*2.),id)
-	var tone=GOLD if id=="burst" else BLUE
-	draw_circle(v,r+2.,Color(INK,.599))
-	draw_circle(v,r-4.,VERMILION if (ready and id=="burst") or over else Color(INK,.937))
-	if amount>.001:draw_arc(v,r,PI*1.5,PI*1.5+TAU*amount,78,tone,5.,true)
-	draw_arc(v,r-9.,0,TAU,64,Color(tone,.524),1.,true)
-	stamp(cx,cy-10.,label,43 if r>70 else 35,SHELL,0.,BRUSH)
-	stamp(cx,cy+25.,note,22,PALE,2.*r-19.)
+func disc(at:Vector2,r:float,c:Color,trim:Color):
+	draw_circle(at+Vector2(.0,2.),r+1.,Color(DEEP,.21))
+	draw_circle(at,r,c)
+	draw_arc(at,r-2.8,-.791,PI*1.616,56,trim,1.28,true)
+	draw_arc(at,r-5.9,3.07,4.717,16,Color(trim,.591),1.01,true)
+
+func corner(cx:float,id:String):
+	var r=29. if not touch else 34.
+	var v=Vector2(cx,49.)
+	var focus=keybox(Rect2(v-Vector2(42,43),Vector2(84,86)),id)
+	disc(v,r,VERMILION if focus else LIGHT_INK,Color(GOLD,.878))
+	if id=="pause":
+		for i in [-1.,1.]:
+			draw_line(v+Vector2(i*5.,-9.),v+Vector2(i*5.,10.),SHELL,3.37,true)
+			draw_circle(v+Vector2(i*5.,-10.),1.7,PALE)
+	else:
+		var p=v-Vector2(14.,13.)
+		for i in 4:
+			var a=p+Vector2(9.1*i,4. if i%2==0 else .0)
+			draw_line(a,a+Vector2(0.,20.),SHELL,1.84,true)
+			if i!=3:
+				var d=Vector2(9.1,-4. if i%2==0 else 4.)
+				for j in [0.,20.]:draw_line(a+Vector2(0,j),a+Vector2(0,j)+d,SHELL,1.81,true)
+		draw_line(p+Vector2(4.,16.),p+Vector2(12.,9.),GOLD,1.4,true)
+		draw_circle(p+Vector2(19.,13.),2.4,EMBER)
+
+func touch_move(at:Vector2,r:float,id:String,label:String,note:String,amount:float,lit:bool=false):
+	var hit=81. if id=="burst" else 62.
+	keybox(Rect2(at-Vector2.ONE*hit,Vector2.ONE*hit*2.),id)
+	var col=GOLD if id=="burst" else BLUE
+	disc(at,r,Color(VERMILION,.918) if lit else Color(INK,.793),Color(PALE,.508))
+	if amount>.003:draw_arc(at,r+.7,-PI*.5,-PI*.5+TAU*minf(1.,amount),54,col,3.77,true)
+	stamp(at.x,at.y-8.,label,39 if r>50. else 32,SHELL,1.76*r,BRUSH)
+	stamp(at.x,at.y+20.,note,21,PALE,2.*r-11.)
+
+func shortcuts(busy:bool):
+	var k=b.kit
+	var cut=b.terrain_cut
+	var raised=cut.ready>0
+	var available=not busy and b.energy>=k.cost
+	var pay=("%.1f"%b.dash_cd if b.dash_cd>0. else "再踏" if b.follow_step>0. else "瞬步")
+	var name=cut.TITLES[cut.ready] if raised else Gear.SHORT[k.highlighted]
+	var can_pay="免气" if raised and not available else str(k.cost)+"气"
+	var single=clampf(cut.ready_for/cut.HOLD if raised else .0 if busy else b.energy/k.cost,.0,1.)
+	var ratio=clampf(1.-b.dash_cd/b.max_dash,.0,1.)
+	var total=clampf((b.chain_index+1.-b.ultimate/1.64)/b.volley.size() if busy else b.energy*.01,.0,1.)
+	var full=total>.999 and not busy
+	var word="追剑" if b.pursuit_ready else "齐鸣" if k.picked.size()>1 else "绝式"
+	var charge="追剑" if b.pursuit_ready else ("%d/%d"%[b.chain_index+1,b.volley.size()] if busy else word if full else "%d%%"%floori(b.energy))
+	if b.pursuit_ready:total=clampf((b.stagger_until-b.time)/(b.STAGGER+.392),.0,1.)
+	var terrain=cut.type_of(b.chapter,cut.under)
+	var primed=terrain>0 and cut.cool<=.0 and b.dash_cd<=.0
+	if touch:
+		# Artwork is smaller than the forgiving touch zones.
+		touch_move(Vector2(1261,790),44.,"dash","再踏" if b.follow_step>0. else "瞬步",pay if b.dash_cd>0. else cut.TITLES[terrain] if primed else "闪避",ratio)
+		touch_move(Vector2(1377,591),47.,"single",name,"施展中" if busy and not raised else can_pay,single,raised)
+		touch_move(Vector2(1467,754),59.,"burst",word,"追击" if b.pursuit_ready else "施放" if full else charge,total,b.pursuit_ready or full)
+		return
+	var tips=[pay,name,charge]
+	if primed and terrain!=5:tips[0]=cut.TITLES[terrain]
+	var stamps=["Shift","E","空格"]
+	var ratios=[ratio,single,total]
+	for i in 3:
+		var x=1232.+i*112.
+		var action=["dash","single","burst"][i]
+		var active=keybox(Rect2(x-3.,800.,112.,93.),action)
+		var lit=active or (i==2 and (b.pursuit_ready or full)) or i==1 and raised
+		var color=GOLD if i==2 else BLUE
+		var floor_ = 858.
+		var tone=VERMILION if lit else INK
+		ink_band(Rect2(x,floor_-22.,108.,47.),Color(tone,.919 if lit else .803))
+		var center=x+54.
+		var caption=stamps[i]
+		draw_label(Vector2(center,floor_-36.),caption,20,CLEAR_SHELL,true,FONT,Color(DEEP,.81))
+		stamp(center,floor_-1.,tips[i],24,PALE if lit or ratios[i]>.999 else SHELL,98.)
+		solid(x+9.,floor_+17.,90.*ratios[i],2.37,color)
+		if active:
+			var hover_tip=["朝移动方向瞬步","单放消耗 %d 气"%k.cost,"满气齐鸣"][i]
+			draw_label(Vector2(clampf(center,1190.,1467.),769.),hover_tip,22,SHELL,true,FONT,DEEP)
+
+func vitals():
+	var k=b.kit
+	var cmd=keybox(Rect2(12.,6.,88.,89.),"form")
+	ink_band(Rect2(41.,17.,280.,64.),Color(DEEP,.84))
+	disc(Vector2(56.,49.),33.,VERMILION if cmd else INK,GOLD)
+	stamp(56.,47.,Gear.FORMS[b.actual_form if b.form==0 else b.form],36,SHELL,.0,BRUSH)
+	text(102.,36.,Gear.REALMS[k.rank-1]+" "+str(k.grade)+"级",21,PALE,116.)
+	stamp(250.,36.,str(ceili(b.hp))+" / 100",20,SHELL,93.)
+	solid(103.,52.,188.,8.,Color("526267"))
+	var size=1.88*b.hp
+	solid(103.,52.,size,8.,Color("d44e32" if b.hp>27. else "fa6438"))
+	solid(103.,52.,size,2.,Color("ffb57c"))
+	solid(103.,66.,188.,3.,Color(SLATE,.993))
+	solid(103.,66.,188.*k.xp/k.need,3.,BLUE)
+	if b.protections or b.byway.reserve_hit:
+		gems(Vector2(306.,56.),b.protections)
+		if b.byway.reserve_hit:draw_circle(Vector2(306.,37.),4.81,BLUE)
+	if cmd:draw_label(Vector2(52.,103.),"Q 换招",21,SHELL,true,FONT,INK)
+	var grab=keybox(Rect2(15,94,176,76),"bag")
+	var waiting=k.boxes>0
+	var plate=Rect2(25,104,135 if waiting or grab else 104,49)
+	ink_band(plate,Color(VERMILION,.946) if waiting or grab else Color(DEEP,.748))
+	if k.picked:badge(Vector2(51.,128.),k.highlighted,47.)
+	else:stamp(51.,127.,"剑",29,PALE,.0,BRUSH)
+	var tip="开匣 "+str(k.boxes) if waiting else "法宝" if grab or touch and not k.picked else str(k.picked.size()) if touch else "B"
+	stamp(109. if waiting or grab else 94.,127.,tip,22 if waiting else 21,SHELL,77.)
+	if waiting:draw_circle(Vector2(151.,105.),4.3,GOLD)
+	if cmd or grab:
+		draw_label(Vector2(249.,128.),"%d 斩   探境 %d/7"%[b.kills,k.visits.size()],22,SHELL,true,FONT,INK)
+	streak.show(self,Vector2(32.,239.))
+	if b.pair_left>.0 and k.picked:
+		var idx=Gear.Sets.of(k.highlighted)
+		if idx>=0:
+			draw_label(Vector2(35.,303.),Gear.Sets.NAMES[idx],25,PALE,false,BRUSH,Color(DEEP,.893))
+
+func clockline():
+	var live=b.boss!=null and b.boss.hp>0
+	var caption=b.boss_name+(" · 暴怒" if b.boss_enraged else "") if live else b.chapter_text
+	var soon=not live and b.remaining<=20.
+	var info="王临 "+str(ceili(b.remaining))+"秒" if soon else time_text(b.time)
+	var wide=346. if live else 292.
+	ink_band(Rect2(800.-wide*.5,11.,wide,51.),Color(DEEP,.786))
+	stamp(800.-wide*.196,35.,caption,25 if not live else 24,SHELL,wide*.59)
+	stamp(800.+wide*.246,35.,info,24,PALE if not soon else Color("ffad71"),wide*.428)
+	if live:
+		ink_band(Rect2(572.,54.,456.,18.),Color(DEEP,.846))
+		solid(585.,59.,430.*maxi(0,b.boss.hp)/b.boss.max_hp,6.,GOLD if b.boss.ward>0. else EMBER)
+		stroke_line(800.,56.,800.,68.,INK,2.4)
+	elif b.chapter<6:
+		for i in 6:
+			var x=678.+i*41.
+			solid(x,55.,38.,2.81,GOLD if i<b.chapter else SLATE)
+			if i==b.chapter:solid(x,55.,38.*clampf(1.-b.remaining/Gear.Road.duration(b.chapter),.0,1.),2.81,GOLD)
 
 func topbar():
 	var k=b.kit
 	var busy=b.ultimate>.0
-	ink_band(Rect2(16,17,415,104),Color(INK,.949))
-	var selected_form=keybox(Rect2(19,20,97,96),"form")
-	draw_circle(Vector2(66,69),44.,VERMILION if selected_form else INK)
-	draw_arc(Vector2(66,69),40.3,0.,TAU,48,GOLD,2.,true)
-	stamp(66,59,Gear.FORMS[b.actual_form if b.form==0 else b.form],37,SHELL,.0,BRUSH)
-	stamp(66,88,("随势" if b.form==0 else "换招") if touch else ("自动" if b.form==0 else "Q"),16,GOLD)
-	text(127,47,"%s  ·  %d级"%[Gear.REALMS[k.rank-1],k.grade],25,PALE,148.)
-	text(287,47,"%d / 100"%ceili(b.hp),24,SHELL,97.)
-	solid(127,72,247,12,Color("344554"))
-	solid(127,72,b.hp*2.47,12,Color("db543d"))
-	solid(127,72,b.hp*2.47,3,Color("f79969"))
-	solid(127,92,247,5,Color("344554"))
-	solid(127,92,247.*k.xp/k.need,5,BLUE)
-	if b.protections>0:gems(Vector2(398.,73.),b.protections)
-	draw_label(Vector2(35,137),"斩妖 %d　 探境 %d/7"%[b.kills,k.visits.size()],23,INK,false,FONT,Color(SHELL,.84))
-	var pouch=Rect2(28,162,238,99)
-	var hover_bag=keybox(pouch,"bag")
-	style_box(pouch,Color(VERMILION if k.boxes or hover_bag else INK,.924),GOLD if k.boxes else Color(SLATE,.682),1)
-	if k.picked:
-		badge(Vector2(75.,205.),k.highlighted,68.)
-		gems(Vector2(75.,240.),k.level[k.highlighted])
-	else:stamp(75.,210.,"剑",44,SHELL,0.,BRUSH)
-	stamp(181.,193.,("开匣 ×%d"%k.boxes if k.boxes else "法宝")+("" if touch else " · B"),24,PALE,133.)
-	stamp(181.,229.,"%d 件参战"%k.picked.size() if k.picked else "斩妖拾宝",22,SHELL,135.)
-	if b.chain>=7:draw_label(Vector2(42.,295.),str(b.chain)+" 连斩",32,VERMILION,false,FONT,Color(SHELL,.89))
-	ink_band(Rect2(581,13,438,91),Color(INK,.893))
-	var chapter_num="第"+["一","二","三","四","五","六"][b.chapter]+"关  " if b.chapter<6 else ""
-	stamp(800,39,chapter_num+b.chapter_text+"　"+time_text(b.time),29,SHELL,399.)
-	var alert="妖潮 %d 重"%b.furor
-	if b.boss==null:alert+="　·　妖王将至 "+time_text(ceilf(b.remaining))
-	else:alert+="　·　"+b.boss_name+(" 暴怒" if b.boss_enraged else "")
-	stamp(800,76,alert,23,PALE,389.)
-	if b.boss and b.boss.hp>0:
-		solid(556,100,488,16,INK)
-		solid(559,103,482.*maxi(0,b.boss.hp)/b.boss.max_hp,10,GOLD if b.boss.ward>0. else EMBER)
-		stroke_line(800,102,800,114,INK,2.)
-	elif b.chapter<6:
-		var progress=1.-b.remaining/Gear.Road.duration(b.chapter)
-		for j in 6:
-			var fill=GOLD if j<b.chapter else SLATE
-			solid(602.+j*66.,98.,61.,4.,fill)
-			if j==b.chapter:solid(602.+j*66.,98.,61.*clampf(progress,.0,1.),4.,GOLD)
-	corner_button(1243,66,"bestiary","谱")
-	corner_button(1338,66,"map","图")
-	corner_button(1433,66,"sound","音")
-	corner_button(1528,66,"pause","停")
-	action_circle(1261,790,59,"dash","再踏" if b.follow_step>0. else "瞬步",("%.1f秒"%b.dash_cd if b.dash_cd>0. else ("闪避" if touch else "Shift")),1.-b.dash_cd/b.max_dash)
-	var single_label=Gear.SHORT[k.highlighted]
-	var single_note=("点放" if touch else "E")+" · "+str(k.cost)
-	var cut=b.terrain_cut
-	if cut.ready:
-		var can=not busy and b.energy>=k.cost
-		var memo=("点放" if touch else "E")+" "+("+"+str(k.cost)+"气" if can else "回锋")
-		if can:memo=("点放" if touch else "E")+" · "+str(k.cost)
-		action_circle(1377,591,62,"single",cut.TITLES[cut.ready],memo,cut.ready_for/cut.HOLD)
-		var info=("回锋 ＋ "+single_label if can else "回锋　不耗气")
-		draw_label(Vector2(1377.,496.),info,24,INK,true,FONT,Color(SHELL,.918))
-	else:
-		action_circle(1377,591,62,"single",single_label,"连放中" if busy and b.volley.size()>1 else "施展中" if busy else single_note,.0 if busy else minf(1.,b.energy/k.cost))
-		var terrain=cut.type_of(b.chapter,cut.under)
-		if terrain and cut.cool<=.0 and b.dash_cd<=.0:
-			draw_label(Vector2(1259.,703.),"可借"+cut.TITLES[terrain],22,INK,true,FONT,Color(SHELL,.876))
-	var note=("%d / %d"%[b.chain_index+1,b.volley.size()] if busy else "%d%%"%floori(b.energy) if b.energy<99.99 else ("施放" if touch else "空格"))
-	action_circle(1467,754,81,"burst","齐鸣" if k.picked.size()>1 else "绝式",note,((b.chain_index+1.-b.ultimate/1.64)/b.volley.size()) if busy else b.energy*.01)
-	if b.time<6.811 and not b.boss:
-		var hint="拖动移动　·　点左上角换招　·　满气放绝式" if touch else "WASD 移动　·　Shift 瞬步　·　Q 换招　·　E 单放　·　空格齐鸣"
-		draw_label(Vector2(800,855),hint,24,INK,true,FONT,Color(SHELL,.878))
-	if k.picked and Gear.Sets.active_members(k.level,k.highlighted).size()>=2:
-		var set_name=Gear.Sets.NAMES[Gear.Sets.of(k.highlighted)]
-		var ready=b.pair_left>0.
-		var status=set_name+"　"+("合击" if ready else "%.1f"%b.pair_charge)
-		ink_band(Rect2(27.,332.,221.,49.),Color(VERMILION if ready else INK,.813))
-		stamp(137.,356.,status,22,PALE if ready else SHELL,194.)
+	vitals()
+	clockline()
+	corner(1442.,"map")
+	corner(1530.,"pause")
+	shortcuts(busy)
+	var action=""
+	var width=315.
+	var pct=.0
 	if b.breach_live:
-		var help=("单放或反斩" if not busy and b.energy>=k.cost else "瞬步反斩")
-		ink_band(Rect2(613,123,374,60),Color(INK,.945))
-		stamp(800.,149.,"可断招　·　"+help,27,GOLD)
-		solid(639.,174.,321.*minf(1.,b.breach_window/1.134),3.,GOLD)
-	elif b.staggered:
-		ink_band(Rect2(626,126,348,51),Color(VERMILION,.941))
-		stamp(800.,149.,"破绽已开　·　追击",26,PALE)
+		action="断招  ·  "+("单放或反斩" if not busy and b.energy>=k.cost else "瞬步反斩")
+		pct=b.breach_window/1.134
+	elif b.pursuit_ready:
+		action="点追剑" if touch else "空格  ·  追剑"
+		pct=(b.stagger_until-b.time)/(b.STAGGER+.392)
+	elif b.staggered:action="破绽已开"
 	elif b.message_left>.013:
-		var width=minf(888.,b.message.length()*28.+97.)
-		ink_band(Rect2(800-width*.5,125,width,55),Color(INK,.91))
-		stamp(800,151,b.message,26,PALE,width-42.)
-	if b.trial>=0:
-		var q=Rect2(1170,130,397,89)
-		ink_band(q,Color(DEEP,.893))
-		var amount=b.trial_readout()
-		stamp(1365.,155.,b.EVENTS[b.trial]+"　"+amount+"　余 %d 秒"%ceili(b.trial_timer),24,PALE,351)
-		stamp(1365.,190.,b.EVENT_HELP[b.trial],22,SHELL,351)
+		var dup=b.trial>=0 and b.message.begins_with(b.EVENTS[b.trial])
+		dup=dup or b.byway.active and (b.message.begins_with("接战帖") or b.message.begins_with("守灵泉"))
+		if not dup and (not busy or not b.message.begins_with("万宝齐鸣")):action=b.message
+	if action:
+		width=clampf(action.length()*24.+52.,208.,685.)
+		ink_band(Rect2(800.-width*.5,83.,width,45.),Color(VERMILION if b.staggered else DEEP,.855))
+		stamp(800.,104.,action,23,PALE,width-32.)
+		if pct>.0:solid(816.-width*.5,124.,(width-32.)*minf(1.,pct),2.3,GOLD)
+	var detour=b.byway
+	if detour.active or b.trial>=0:
+		var top=detour.message() if detour.active else b.EVENTS[b.trial]+"    "+b.trial_readout()+"   "+str(ceili(b.trial_timer))+"秒"
+		var bottom=(("圈内斩将" if detour.proof else "圈内斩将并借势或反斩一次") if detour.selection==0 else "受伤退一秒，离开暂停") if detour.active else b.EVENT_HELP[b.trial]
+		ink_band(Rect2(1215.,108.,366.,80.),Color(DEEP,.801))
+		stamp(1399.,132.,top,23,PALE,328.)
+		stamp(1399.,162.,bottom,21,SHELL,327.)
 	if busy:
-		var pts=b.volley
-		var ix=b.chain_index
 		var cur=b.ultimate_id
-		var name=Gear.ACT[cur]
-		var chip=Rect2(587,757,426,75)
-		ink_band(chip,Color(DEEP,.842))
-		if cur!=Gear.BARE:badge(Vector2(636.,795.),cur,56.)
-		stamp(800.,789.,name,36,SHELL,228.,BRUSH)
-		stamp(950.,792.,"%d / %d"%[ix+1,pts.size()],21,PALE,81.)
-		for j in pts.size():
-			solid(624.+j*348./pts.size(),817.,maxf(3.,348./pts.size()-3.),3.,GOLD if j<=ix else SLATE)
+		var cap=Gear.ACT[cur]
+		var n=b.volley.size()
+		var progress=str(b.chain_index+1)+"/"+str(n) if n>1 else ""
+		var r=Rect2(800.-(151. if n>1 else 113.),822.,302. if n>1 else 226.,56.)
+		ink_band(r,Color(DEEP,.773))
+		if cur!=Gear.BARE:badge(Vector2(r.position.x+33.,849.),cur,46.)
+		stamp(800.+(-9. if n>1 else 17.),849.,cap,31,SHELL,155.,BRUSH)
+		if n>1:
+			stamp(r.end.x-49.,850.,progress,20,PALE,76.)
+			solid(r.position.x+20.,871.,262.*(b.chain_index+1.-b.ultimate/1.64)/n,2.,GOLD)
+	elif b.time<4.68:
+		var hint="拖动移动　点左上角换招　满气放绝式" if touch else "WASD 移动　Shift 瞬步　Q 换招　E 单放　空格齐鸣"
+		draw_label(Vector2(800,864),hint,23,SHELL,true,FONT,Color(DEEP,.939))
 
 func battlefield():
 	var stage_ref=g.display.stage
@@ -314,11 +444,21 @@ func battlefield():
 			draw_polyline(pts,Color("2d8275"),2.56,true)
 			draw_label(at-Vector2(0.,36.),b.world.names[j],32,INK,true,FONT,Color(SHELL,.84))
 			draw_label(at+Vector2(0.,4.),b.world.GIFTS[j],24,SLATE,true,FONT,Color(SHELL,.879))
+	var trip=b.byway
+	if trip.available(b):
+		for i in 2:
+			if trip.spots[i].distance_to(b.p)>12.:continue
+			var spot=stage_ref.project(trip.spots[i])
+			if not Rect2(142.,244.,1296.,524.).has_point(spot):continue
+			var cap="战帖 · 斩三将补宝" if i==0 else "灵泉 · 守六秒护体"
+			if trip.hover==i:cap=trip.offer_text(b)
+			draw_label(spot-Vector2(0.,87.),cap,23,INK,true,FONT,Color(SHELL,.953))
 	if not b.boss:
 		var trial=b.trial>=0 and b.site<=0
-		var next=0 if trial else b.site if b.site>0 else b.aim_site
-		if next>=0:
-			var point=b.objective() if trial else b.world.sites[next]
+		var path=not trial and trip.track>=0 and trip.available(b)
+		var next=0 if trial or path else b.site if b.site>0 else b.aim_site
+		if next>=0 and not trip.active:
+			var point=b.objective() if trial else trip.spots[trip.track] if path else b.world.sites[next]
 			var v=stage_ref.project(point)-hero
 			var distance=b.p.distance_to(point)
 			var toward=v.normalized()
@@ -327,20 +467,30 @@ func battlefield():
 				var q=Vector2(800,450)+toward*scale_d
 				var side=toward.orthogonal()*9.
 				draw_colored_polygon(PackedVector2Array([q+toward*15.,q+side-toward*8.,q-toward*4.,q-side-toward*8.]),SLATE)
-				draw_label(q-toward*36.+Vector2(0,26),(b.EVENTS[b.trial] if trial else b.world.names[next])+" %d丈"%roundi(distance),22,INK,true,FONT,Color(SHELL,.852))
+				draw_label(q-toward*36.+Vector2(0,26),(b.EVENTS[b.trial] if trial else trip.NAMES[trip.track] if path else b.world.names[next])+" %d丈"%roundi(distance),22,INK,true,FONT,Color(SHELL,.852))
 	for v in b.mobs:
 		if not v.alive or (v.kind!=b.ELITE and not v.elite_mark):continue
 		var q=stage_ref.project(v.pos,2.68)
 		solid(q.x-42,q.y,84.,9.,INK)
-		solid(q.x-40,q.y+2,80.*v.hp/v.max_hp,5.,EMBER)
-	for e in b.texts:
-		if g.low and not e.hero:continue
+		solid(q.x-40,q.y+2,80.*v.hp/v.max_hp,5.,GOLD if v.armor_until>b.time else EMBER)
+		if v.armor_until>b.time:solid(q.x-36.,q.y+11.,72.*(v.armor_until-b.time)/1.367,3.,PALE)
+	var cloud={}
+	var labels=0
+	# Keep the player's wounds at full size. A dense mob gets one number
+	# per small screen region, so overlapping kills stay readable.
+	for i in range(b.texts.size()-1,-1,-1):
+		var e=b.texts[i]
+		if not e.hero and (g.low or labels>=7 or (not e.big and labels>=4)):continue
 		var q=stage_ref.project(e.p,e.z)
 		q.y-=49.*sqrt(e.age/.58)
 		if e.hero:
 			var name=["扑咬","飞羽","近袭","冲锋","震地"][e.kind]
 			draw_label(q-Vector2(0,16),name+" -"+str(e.num),34,VERMILION,true,FONT,SHELL)
 		elif q.y>126 and q.y<812 and q.x>90 and q.x<1530 and q.distance_to(hero)>114. and not(q.x<305 and q.y<321):
+			var cell=Vector2i((q/Vector2(112.,59.)).floor())
+			if cloud.has(cell):continue
+			cloud[cell]=true
+			labels+=1
 			var fade=clampf(2.87-5.*e.age,0.,1.)
 			draw_label(q,str(e.num),33 if e.big else 24,Color(PALE if e.big else SHELL,fade),true,FONT,Color(DEEP,.781*fade))
 	if g.held>=0 and g.touch_drag:
@@ -418,43 +568,92 @@ func boon_page():
 		wrap_text(x,q.y+426.,data[1],12,24,SHELL if over else GRAY,35.)
 	stamp(800,q.y+638.,("点选一门神通" if touch else "点选或按 1 至 3 领悟")+"　·　进入"+b.JOURNEY[stage+1],28,VERMILION)
 
+var charts={}
 func map_page():
-	var q=board("昆仑",1280.,780.)
-	var rect=Rect2(219.,q.y+141.,678.,482.)
-	style_box(rect,Color("d4dfd9"),Color("849b97"),1)
-	for j in 19:
-		var base=rect.position+Vector2(67.+fposmod(j*147.36,533.),82.+fposmod(j*79.713,374.))
-		var w=44.+fposmod(j*7.42,41.)
-		var pts=PackedVector2Array()
-		for i in 33:
-			var t=i/32.
-			pts.append(base+Vector2((t-.5)*2.*w,-w*(1.-absf(2.*t-1.))*(.72+.087*sin(t*24.+j)+.068*sin(t*57.22))))
-		draw_colored_polygon(pts,Color(SLATE,.068+.021*(j%4)))
-	var scale_m=Vector2(4.163,-2.941)
-	var point=rect.get_center()+b.p*scale_m
+	var q=board(b.Road.CHAPTERS[b.chapter%6]+"　山河图",1356.,809.)
+	var rect=Rect2(175.,q.y+146.,740.,520.)
+	var center=rect.get_center()
+	var section=posmod(b.chapter,6)
+	if not section in charts:charts[section]=load("res://assets/seasons/chart%d.png"%section)
+	draw_texture_rect(charts[section],rect,false)
+	draw_rect(rect,Color(SLATE,.73),false,2.)
+	draw_rect(rect.grow(-6.),Color(SHELL,.48),false,1.)
+	var scale_m=Vector2(4.6,-3.24)
+	var point=center+b.p*scale_m
 	var pin=b.site if b.site>0 else b.aim_site
-	if pin>0:
-		draw_dashed_line(point,rect.get_center()+b.world.sites[pin]*scale_m,Color(VERMILION,.791),2.,9.)
+	var path=b.byway
+	var show=path.available(b) or path.active
+	var aim=path.selection if path.active else path.track if show else -1
+	var destination=path.spots[aim] if aim>=0 else b.world.sites[pin] if pin>0 else b.p
+	if pin>0 or aim>=0:draw_dashed_line(point,center+destination*scale_m,VERMILION,3.,9.)
 	for i in b.world.sites.size():
-		var p=rect.get_center()+b.world.sites[i]*scale_m
-		if p.distance_to(point)<54.:p.y-=38. if point.y>p.y else -38.
+		var loc=center+b.world.sites[i]*scale_m
 		var done=i==0 or i in b.kit.visits
-		var box=Rect2(p-Vector2(61.,32.),Vector2(122.,64.))
-		var h=(not done and keybox(box,"track",i)) or pin==i
-		style_box(box,VERMILION if h else Color(SHELL,.675),Color(INK,.126),1)
-		stamp(p.x,p.y,b.world.names[i],28,SHELL if h else Color(GRAY,.668) if done else INK)
-	draw_circle(point,13.,SHELL)
-	draw_circle(point,9.,VERMILION)
-	if pin>0:
-		stamp(1129,288,b.world.names[pin]+" · %d 丈"%roundi(b.p.distance_to(b.world.sites[pin])),39,INK)
-		stamp(1129,357,b.world.GIFTS[pin],29,VERMILION)
-	else:stamp(1129,315,"七处地标已探明",34,INK)
-	if pin>0:stamp(1129,407,"可得"+Gear.NAMES[Gear.TREASURES[pin]] if pin in [1,3,5,7] else "随机炼宝一阶",26,SLATE)
-	stamp(1129,474,"朱点是你，点地名可指路。",26,GRAY)
-	stamp(1129,533,"每处地标各有一份奖励。",25,SLATE,392)
-	stamp(1129,578,"妖王提前 2 秒现身。" if not b.boss else b.boss_name+"已现身。",25,SLATE)
-	stamp(1129,644,"已探明 %d / 7　·　战斗暂停"%b.kit.visits.size(),25,GRAY)
-	row([["mapback","收起地图",true]],q.y+655,239.)
+		var chosen=pin==i and aim<0
+		var off=Vector2(0.,-33. if loc.y>rect.position.y+69. else 34.)
+		if (loc+off).distance_to(point)<53.:off=-off
+		var p=loc+off
+		var box=Rect2(p-Vector2(57.,28.),Vector2(114.,56.))
+		var h=(not done and keybox(box,"track",i)) or chosen
+		if done:draw_label(p,b.world.names[i] if i else "起点",22,SLATE,true,FONT,Color(SHELL,.89))
+		else:
+			style_box(box,VERMILION if h else Color(SHELL,.932),Color(INK,.245),1)
+			stamp(p.x,p.y,b.world.names[i],26,SHELL if h else INK)
+		draw_circle(loc,7.,SHELL)
+		draw_circle(loc,5.,VERMILION if h else GRAY if done else DARK_GOLD)
+	if show:
+		for i in 2:
+			if path.active and path.selection!=i:continue
+			var pt=center+path.spots[i]*scale_m
+			var box=Rect2(pt-Vector2(49.,26.),Vector2(98.,52.))
+			var held=keybox(box,"byway",i)
+			if held or aim==i:draw_rect(box.grow(4.),GOLD,false,2.)
+			ink_band(box,VERMILION if i==0 else Color("1c696b"))
+			stamp(pt.x,pt.y,path.NAMES[i],25,SHELL)
+	var north=rect.position+Vector2(27.,29.)
+	stamp(north.x,north.y,"北",21,INK)
+	draw_circle(point,12.,SHELL)
+	draw_circle(point,8.,VERMILION)
+	draw_circle(point,17.,VERMILION,false,1.54)
+	var x=1173.
+	var cap=path.NAMES[aim] if aim>=0 else b.world.names[pin] if pin>0 else "七处已探明"
+	stamp(x,221.,cap+(" · %d 丈"%roundi(b.p.distance_to(destination)) if destination!=b.p else ""),37,INK,423.)
+	if aim>=0:
+		stamp(x,283.,"金圈内连斩三将" if aim==0 else "守泉六秒，受伤倒退一秒",25,VERMILION,422.)
+		stamp(x,324.,"还须在圈中借势或反斩一次" if aim==0 else "气血 +16，无金身时护体一次",23,SLATE,422.)
+		stamp(x,362.,"补领招同组法宝，优先补缺件" if aim==0 else "护体仅在本关有效",22,SLATE,417.)
+	elif pin>0:
+		stamp(x,284.,b.world.GIFTS[pin],26,VERMILION,421.)
+		stamp(x,324.,"可得"+Gear.NAMES[Gear.TREASURES[pin]] if pin in [1,3,5,7] else "随机炼宝一阶",24,SLATE,415.)
+		stamp(x,363.,"妖王提前两秒现身" if not b.boss else b.boss_name+"已现身",23,SLATE,396.)
+	else:
+		stamp(x,291.,"桥面可借镇山，林间可借斩竹",24,SLATE,420.)
+		stamp(x,339.,"瞬步掠过，按 E 回锋",24,VERMILION,410.)
+	stroke_line(958.,397.,1387.,397.,Color(SLATE,.285))
+	if show:
+		stamp(x,432.,path.offer_text(b),23,VERMILION,435.)
+		for i in 2:
+			var r=Rect2(955.+i*223.,466.,207.,65.)
+			var label=["战帖 · 补宝","灵泉 · 护体"][i]
+			if path.active:
+				if i==aim:stamp(r.get_center().x,r.get_center().y,"已接下",24,VERMILION)
+			else:
+				var hit=keybox(r,"byway",i)
+				style_box(r,INK if hit or i==aim else SHELL,SLATE,1)
+				stamp(r.get_center().x,r.get_center().y,label,24,SHELL if hit or i==aim else INK)
+		stamp(x,571.,"战帖追敌，灵泉挡羽",24,SLATE,416.)
+		stamp(x,611.,"事成后，强化本关两次回锋",23,SLATE,422.)
+	elif path.over:
+		stamp(x,456.,path.result,25,VERMILION,412.)
+		stamp(x,523.,("回锋追敌" if path.selection==0 else "回锋挡羽")+" · 剩余 %d 次"%path.bonuses if path.won else "此地山路已闭",25,SLATE,422.)
+		if path.reserve_hit:stamp(x,589.,"灵泉护体尚在",24,SLATE,421.)
+	else:
+		stamp(x,458.,"朱点是你，点地名指路",25,SLATE,411.)
+		var echo=["冰面裂冰，林间斩竹","林中斩竹，水中走雷","林间枫火，水中走雷","步入水面，借水走雷","台上镇山，水中走雷","山道返锋，冰面裂冰"][section]
+		stamp(x,520.,echo,26,VERMILION,411.)
+		stamp(x,579.,"瞬步穿过后按 E 回锋",23,SLATE,425.)
+	stamp(x,666.,"地标 %d / 7　·　战斗暂停"%b.kit.visits.size(),25,GRAY)
+	row([["mapback","收起地图",true]],q.y+687.,232.)
 
 func draw_page():
 	var q
@@ -465,14 +664,15 @@ func draw_page():
 		"map":map_page()
 		"guide","codex":
 			q=board("招式与操作",1226,752)
+			bevel(Rect2(237.,q.y+116.,1125.,465.),Color(SHELL,.48),Color(DARK_GOLD,.18))
 			var entries=[
-				["移动 · 瞬步","WASD 或拖动移动。Shift 瞬步，临近命中时躲开可反斩，回 18 气。"],
+				["移动 · 瞬步","WASD、方向键或拖动走位。Shift 瞬步，迎招闪避可反斩，回 18 气。"],
 				["换招 · Q","自动随敌变招。按 1 剑、2 枪、3 掌、4 符，或按 0 恢复随势。"],
 				["万宝录 · I","法宝全自动出招。两件同组，选为领招便有合击。按 B 开匣。"],
 				["单放 · E","选领招法宝，按 E 施展它的绝式。按 Tab 或滚动鼠标换领招。"],
 				["借势 · E","瞬步掠过水面、林地、桥面后按 E 回锋。气够时同时单放。"],
 				["齐鸣 · 空格","满气按空格或右键，所有法宝接力放绝式。瞬步与换招照常可用。"],
-				["闯关 · M","M 看图，J 查妖谱。妖王亮出金环时可单放或反斩断招。破境自动存档。"]]
+				["闯关 · M","M 看图，J 查妖谱。单放命中或反斩可断招，再按空格追剑。"]]
 			for i in entries.size():
 				var y=q.y+153+i*65
 				text(259,y,entries[i][0],29,VERMILION,206.)
@@ -482,13 +682,13 @@ func draw_page():
 		"settings":
 			q=board("设置",851,562)
 			stamp(800,328,"低动效会减轻震动、闪光和飘雪。",29)
-			row([["sound",toggle("音效",not g.quiet)],["low",toggle("低动效",g.low)]],401,243.)
+			row([["sound",toggle("音效",not g.quiet)],["music",toggle("音乐",not g.no_music)],["low",toggle("低动效",g.low)]],401,217.)
 			row([["close","返回",true]],557.)
 		"credits":
 			q=board("制作",1035,592)
 			stamp(800,324,"一念斩万妖　·　Inkbound  0.1.1",36,VERMILION)
 			stamp(800,391,"Godot 4.5.1　·　Blender 4.4.3",31)
-			stamp(800,453,"原创像素画、三维模型与战斗音效，制作使用了人工智能辅助。",26,GRAY)
+			stamp(800,453,"原创像素美术与招式　·　音效 Earshot 与自制采样　·　配乐 Sound",25,GRAY,956.)
 			stamp(800,511,"字体使用霞鹜文楷、马善政与志莽行书子集　·　SIL OFL 1.1",25,GRAY)
 			row([["close","返回",true]],606.)
 		"pause","ending":
@@ -509,7 +709,7 @@ func draw_page():
 			else:
 				stamp(800,457,b.chapter_text+"　·　妖潮 %d 重　·　已降伏 %d 王　·　试炼 %d / %d"%[b.furor,b.victories,b.optional,b.attempted],25,SLATE)
 				row([["close","继续",true],["see","万宝录"],["statistics","战绩"],["bestiary","妖谱"],["map","地图"]],504.,181.)
-				row([["low",toggle("低动效",g.low)],["sound",toggle("音效",not g.quiet)],["quitrun","退出本局"]],615.,232.)
+				row([["low",toggle("低动效",g.low)],["sound",toggle("音效",not g.quiet)],["music",toggle("音乐",not g.no_music)],["quitrun","退出本局"]],615.,218.)
 		"retire":
 			q=board("退出本局",856.,494.)
 			stamp(800,436,("离开后可从"+b.chapter_text+"的关口继续，本关进度会重置。") if not g.milestone.is_empty() else "尚无关间存档，退出后本局结束。",29,INK,733.)
@@ -522,7 +722,7 @@ func _draw():
 	page=g.page
 	actions.clear()
 	if not b:title()
-	else:
+	elif page=="":
 		battlefield()
 		topbar()
 	if page!="":

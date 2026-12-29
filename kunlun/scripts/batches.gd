@@ -6,10 +6,11 @@ var counts={}
 func create(parent:Node,key:String,mesh:Mesh,material:Material,count:int,shadows:bool=true):
 	var node=MultiMeshInstance3D.new()
 	node.name="Set_"+key
+	node.visible=false
 	parent.add_child(node)
 	var m=MultiMesh.new()
 	m.transform_format=MultiMesh.TRANSFORM_3D
-	m.use_colors=true
+	m.use_colors=false
 	m.use_custom_data=true
 	m.mesh=mesh
 	m.instance_count=count
@@ -30,10 +31,11 @@ func place(key:String,pose:Transform3D,tint:Color=Color.WHITE):
 	if n>=mm.instance_count:
 		return
 	mm.set_instance_transform(n,pose)
-	mm.set_instance_color(n,Color.WHITE)
 	mm.set_instance_custom_data(n,tint)
 	counts[key]=n+1
 func end():
 	for k in counts:
-		bins[k].visible_instance_count=counts[k]
-		meshes[k].visible=counts[k]>0
+		var count:int=counts[k]
+		if bins[k].visible_instance_count==count:continue
+		bins[k].visible_instance_count=count
+		meshes[k].visible=count>0

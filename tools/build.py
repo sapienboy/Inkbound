@@ -13,9 +13,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'kunlun'
 REVIEW = ROOT / 'review'
-RELEASE = ROOT / 'release'
 VERSION = re.search(r'^config/version="([0-9.]+)"', (PROJECT/'project.godot').read_text('utf8'), re.M)[1]
 PREFIX = 'Inkbound-v' + VERSION
+RELEASE = ROOT / 'release' / ('v' + VERSION)
 
 def invoke(command, log, marker=None, timeout=240):
     log_file = REVIEW / (log + '.log')
@@ -48,10 +48,14 @@ def build():
         shutil.copytree(PROJECT, project, ignore=shutil.ignore_patterns('.godot', '*~', '*.tmp'))
         base = [args.godot, '--headless', '--path', project]
         invoke(base + ['--import'], 'import')
-        for name, mark in [('land','LAND OK'), ('edges','PASS 576 full draws'), ('combat','PASS 18 normal'), ('flow','PASS timeline'), ('cels','edge contact 0'), ('seal','Seal ')]:
+        for name, mark in [('land','LAND OK'), ('edges','PASS 576 full draws'), ('combat','PASS 18 normal'), ('flow','PASS timeline'), ('cels','edge contact 0'), ('seal','Seal '),
+                           ('keyboard','PASS desktop'), ('vault','PASS relic vault'),('vault_audio','issues []'),
+                           ('rivers','PASS 94'),('waystone','PASS checkpoint restore'),('menagerie','PASS 60'),
+                           ('yao_pacts','PASS 38'), ('district_terrain','District terrain checks passed'),
+                           ('footprints','Footfalls OK'),('vault_tactics','Tactical errors []')]:
             invoke(base + ['--script', f'res://tests/{name}.gd', '--quit-after','4'], name, mark)
         if args.all_runs:
-            invoke(base + ['--script','res://tests/run.gd','--quit-after','5','--','--all'], 'runs', 'PASS full runs', timeout=1200)
+            invoke(base + ['--script','res://tests/run.gd','--quit-after','5','--','--all'], 'runs', 'PASS full runs', timeout=4200)
         if args.test_only:
             return
         if os.name == 'nt':
@@ -73,11 +77,12 @@ def build():
         shutil.copyfile(RELEASE / source, dest)
         files.append(dest)
     win = dist / (PREFIX + '-Windows-x64.zip')
-    about = f"一念斩万妖 · Inkbound {VERSION}\r\n解压后运行 Inkbound.exe。WASD 移动，Shift 瞬步，Q 换招，E 单放，空格齐鸣，I 查看万宝录，Esc 暂停。\r\n当前版保存音画设置和战绩，退出战斗会结束本局。\r\n"
+    about = f"一念斩万妖 · Inkbound {VERSION}\r\n解压后运行 Inkbound.exe。WASD 移动，Shift 瞬步，Q 换招，E 单放，空格齐鸣，I 查看万宝录，Esc 暂停。\r\n每次破境选择神通后自动保存关间进度。离开后从该关起点续战。单放或瞬步断招后可按空格追剑。\r\n"
     with ZipFile(win, 'w', ZIP_DEFLATED, compresslevel=8) as z:
         z.write(RELEASE/'一念斩万妖.exe', 'Inkbound.exe')
         z.writestr('入山须知.txt', about.encode('utf-8-sig'))
         z.write(PROJECT/'assets/Godot-notices.txt', 'licenses/Godot-notices.txt')
+        z.write(PROJECT/'assets/Earshot-notices.txt', 'licenses/Earshot-notices.txt')
         for license_path in sorted((PROJECT/'assets/type').glob('OFL*.txt')):
             z.write(license_path, 'licenses/'+license_path.name)
     files.append(win)

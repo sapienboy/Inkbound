@@ -4,6 +4,7 @@ extends RefCounted
 const BASE="res://assets/pixels/"
 const ART="res://assets/seasons/"
 const SURFACES={
+	"relic":["relic","cane_relic","ridge_relic","port_relic","shrine_relic","astral_relic"],
 	"lamp":["lamp","cane_lamp","ridge_lamp","port_lamp","shrine_lamp","astral_lamp"],
 	"stele":["stele","cane_stele","ridge_stele","port_stele","shrine_stele","astral_stele"],
 	"post":["post","cane_post","ridge_post","port_post","shrine_post","astral_post"],
@@ -23,6 +24,7 @@ var pictures={}
 var sheets={}
 var faces={}
 var meshes={}
+var washes={}
 
 func setup():
 	var first=JSON.parse_string(FileAccess.get_file_as_string(BASE+"pieces.json"))
@@ -41,7 +43,8 @@ func setup():
 		faces[key]=first[SURFACES[key][0]]
 		for name in SURFACES[key]:assert(pictures.has(name))
 
-func install(key:String,mat:ShaderMaterial,mesh:QuadMesh):
+func install(key:String,mat:ShaderMaterial,mesh:QuadMesh,wash:ShaderMaterial=null):
+	if wash:washes[key]=wash
 	meshes[key]=mesh
 	var first=SURFACES[key][0] if SURFACES.has(key) else key
 	swap(key,first,mat)
@@ -55,9 +58,11 @@ func swap(key:String,name:String,mat:ShaderMaterial):
 	faces[key]=data
 	var size=Vector2(data[0],data[1])
 	meshes[key].size=size/20.
-	mat.set_shader_parameter("turning",name=="watermill")
-	mat.set_shader_parameter("grid",size)
-	mat.set_shader_parameter("art",pictures[name])
+	for ink in [mat,washes.get(key)]:
+		if ink==null:continue
+		ink.set_shader_parameter("turning",name=="watermill")
+		ink.set_shader_parameter("grid",size)
+		ink.set_shader_parameter("art",pictures[name])
 
 func variant(kind:String,zone:int,p:Vector2,a:float,s:float)->String:
 	if zone==0:return kind

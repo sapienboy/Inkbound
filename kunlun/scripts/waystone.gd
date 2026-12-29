@@ -10,9 +10,9 @@ const FIGHT=[
  "next_elite","next_wave","next_pack","next_bird","next_fang","serial","fx_serial","seen_birds","seen_fangs",
  "kills","got_hit","elite_kills","chapter_slain","chapter_hits","chapter_rewards","wave_id","loot_index",
  "site","aim_site","form","actual_form","counts","attacks","downed_by","total_damage","bursts","ripostes",
- "wave_count","last_swing","last_cast_time","protections","reborn","pair_casts","previous_boon","first_seen",
+ "wave_count","last_swing","last_cast_time","protections","reborn","pair_casts","pursuits","previous_boon","first_seen",
  "studied_mobs","in_volley","volley","chain_index","ultimate","ultimate_id","ultimate_tick","origin","primary_angle","echo_marks",
- "exposure","hurt_sum","blocks","wounds_at","ward_ready","shield_kills","foraged","terrain_hits","mushrooms","herbs_next",
+ "exposure","hurt_sum","blocks","wounds_at","ward_ready","shield_kills","foraged","terrain_hits","itineraries","mushrooms","herbs_next",
  "breach_count","openings","break_by","last_relic","next_step","target_cursor","hurt_frame","last_pain","attack_pause_until","shard_cd","gait"]
 const GEAR=[
  "level","picked","focus","reserve","insight","learned","boons","pending","boxes","discovered",
@@ -62,7 +62,7 @@ static func restore(world,data):
 	if s.focus!=-1 and s.focus not in s.picked:return null
 	if not ids(s.learned,k.INSIGHTS.size()) or not ids(s.insight,k.INSIGHTS.size()):return null
 	if not ids(s.boons,k.BOONS.size()) or s.boons.size()!=c.chapter:return null
-	if not ids(c.first_seen,34) or not ids(s.visits,world.sites.size()):return null
+	if not ids(c.first_seen,34) or not ids(c.itineraries,12) or not ids(s.visits,world.sites.size()):return null
 	if s.level.reduce(func(a,q):return a+q,0)!=s.taken:return null
 	for i in k.BARE:
 		if (s.level[i]>0)!=(i in s.picked) or s.picked.count(i)>1:return null
@@ -79,6 +79,7 @@ static func restore(world,data):
 	k.roll.state=data.roll_state
 	k.study.state=data.study_state
 	b.blockade.restart(b)
+	b.byway.reset(b)
 	b.clearing=.471
 	b.shield=2.
 	b.notify(b.chapter_text+"　·　重整行装",1.8)

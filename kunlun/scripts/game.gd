@@ -15,6 +15,7 @@ var page=""
 var prev_map=""
 var selected=-1
 var quiet=false
+var no_music=false
 var low=false
 var touch=false
 var rotated=false
@@ -41,7 +42,10 @@ var seen_at_start={}
 var menu_time=.0
 var active_time=.0
 var delay=.0
+const MOVEMENT=[KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]
 var keys={}
+var web_keys
+var suspended_keys=false
 var taps={}
 var held=-1
 var anchor=Vector2.ZERO
@@ -57,10 +61,12 @@ var setting=ConfigFile.new()
 
 func _ready():
 	Engine.max_fps=60
+	if OS.has_feature("web"):web_keys=JavaScriptBridge.get_interface("InkboundKeys")
 	add_child(sounds)
 	touch=DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	if setting.load("user://kunlun.cfg")==OK:
 		quiet=setting.get_value("audio","quiet",false)
+		no_music=setting.get_value("audio","no_music",quiet)
 		low=setting.get_value("display","low",false)
 		best=setting.get_value("records","kills",0)
 		best_endless=setting.get_value("records","endless",0)
@@ -89,6 +95,7 @@ func _ready():
 func save():
 	if automated:return
 	setting.set_value("audio","quiet",quiet)
+	setting.set_value("audio","no_music",no_music)
 	setting.set_value("display","low",low)
 	setting.set_value("records","kills",best)
 	setting.set_value("records","endless",best_endless)
@@ -254,16 +261,33 @@ func open_box():
 	first_choice=true
 	modal("treasure")
 
+func pressed(code:int)->bool:
+	# Sample every physics tick. OS auto-repeat, panel teardown and the keyboard
+	# layout may change between button events, and no second keydown is guaranteed.
+	return Input.is_physical_key_pressed(code) or Input.is_key_pressed(code) or keys.has(code)
+
 func dir()->Vector2:
-	var v=Vector2(float(keys.has(KEY_D) or keys.has(KEY_RIGHT))-float(keys.has(KEY_A) or keys.has(KEY_LEFT)),float(keys.has(KEY_W) or keys.has(KEY_UP))-float(keys.has(KEY_S) or keys.has(KEY_DOWN)))
+	if page!="" or suspended_keys:return Vector2.ZERO
+	var v=Vector2.ZERO
+	if web_keys!=null:
+		var mask=int(web_keys.mask)
+		v.x=float(bool(mask&8))-float(bool(mask&2))
+		v.y=float(bool(mask&1))-float(bool(mask&4))
+	elif not Input.is_key_pressed(KEY_CTRL) and not Input.is_key_pressed(KEY_ALT) and not Input.is_key_pressed(KEY_META):
+		v.x=float(pressed(KEY_D) or pressed(KEY_RIGHT))-float(pressed(KEY_A) or pressed(KEY_LEFT))
+		v.y=float(pressed(KEY_W) or pressed(KEY_UP))-float(pressed(KEY_S) or pressed(KEY_DOWN))
+	# Pointer movement is a second source, never an equal and opposite vector.
+	if v!=Vector2.ZERO:return v.normalized()
 	if held!=-1:
 		var diff=cursor-anchor
-		if diff.length()>7.:v+=Vector2(diff.x,-diff.y)/77.
+		if diff.length()>7.:v=Vector2(diff.x,-diff.y)/77.
 	return v.limit_length()
 
 func action(id:String,value:int=-1):
+	sounds.score.entered=true
 	if id in ["study","take","boon"] and delay>.0:return
-	if sounds and id not in ["burst","dash","single"] and not quiet:sounds.play("ui")
+	if sounds and id not in ["burst","dash","single"] and not quiet:
+		sounds.play("stamp" if id in ["enter","study","take","boon","resume","lead"] else "unfold" if id in ["bestiary","map","turn","see","bag","box"] else "ui")
 	match id:
 		"enter":
 			if not milestone.is_empty():resume()
@@ -290,6 +314,10 @@ func action(id:String,value:int=-1):
 			quiet=not quiet
 			if sounds and quiet:sounds.hush()
 			save()
+		"music":
+			no_music=not no_music
+			if no_music:sounds.score.hush(sounds.score.songs)
+			save()
 		"low":
 			low=not low
 			save()
@@ -304,7 +332,13 @@ func action(id:String,value:int=-1):
 				prev_map=page
 				modal("map")
 		"track":
-			if page=="map" and value>0 and value not in battle.kit.visits:battle.site=value
+			if page=="map" and value>0 and value not in battle.kit.visits:
+				battle.site=value
+				battle.byway.track=-1
+		"byway":
+			if page=="map" and value in [0,1] and battle.byway.available(battle):
+				battle.byway.track=value
+				battle.site=-1
 		"mapback":modal(prev_map)
 		"see":bag()
 		"bag":
@@ -343,11 +377,14 @@ func action(id:String,value:int=-1):
 		"burst","single":
 			if battle and page in ["","inventory"]:
 				var single=id=="single"
-				var cast=battle.burst(single,selected if page=="inventory" and single else -1)
+				var answer=not single and page=="" and battle.pursue()
+				var cast=not answer and battle.burst(single,selected if page=="inventory" and single else -1)
 				var used=single and page=="" and battle.terrain_cut.offer(battle)
 				if cast:
 					if page=="inventory":modal()
 					if sounds and not quiet:sounds.play("ult"+str(battle.ultimate_id))
+				elif answer:
+					if sounds and not quiet:sounds.play("counteredge")
 				elif used:pass
 				elif battle.ultimate>0.:battle.notify("绝式施展中",.497)
 				else:battle.notify("蓄气　%d / %d"%[floori(battle.energy),battle.kit.cost if single else 100],.62)
@@ -359,10 +396,15 @@ func action(id:String,value:int=-1):
 
 func keyboard(e:InputEventKey):
 	var code=e.keycode
+	if e.physical_keycode in MOVEMENT or code==KEY_NONE or code==KEY_UNKNOWN:code=e.physical_keycode
+	if (code==KEY_NONE or code==KEY_UNKNOWN) and e.key_label:code=e.key_label
+	if (code==KEY_NONE or code==KEY_UNKNOWN) and e.unicode>0 and e.unicode<128:code=String.chr(e.unicode).to_upper().unicode_at(0)
 	if not e.pressed:
 		keys.erase(code)
 		return
-	if e.echo or e.ctrl_pressed or e.alt_pressed or e.meta_pressed:return
+	if e.ctrl_pressed or e.alt_pressed or e.meta_pressed:return
+	if not suspended_keys and code in MOVEMENT and battle and not battle.ended and page=="":keys[code]=true
+	if e.echo:return
 	if code==KEY_V:
 		action("sound")
 		return
@@ -413,7 +455,6 @@ func keyboard(e:InputEventKey):
 			bag_page=floori(ids.find(selected)/float(PAGESIZE))
 			panel.queue_redraw()
 	if page!="":return
-	keys[code]=true
 	if code==KEY_SHIFT:action("dash")
 	if code==KEY_SPACE:action("burst")
 	if code==KEY_Q:action("form")
@@ -474,7 +515,13 @@ func _exit_tree():
 
 func _notification(what:int):
 	if not ready_for_play or automated:return
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN:
+		suspended_keys=false
+		sounds.score.switch_focus(false)
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		suspended_keys=true
+		sounds.hush()
+		sounds.score.switch_focus(true)
 		reset()
 		if battle and not battle.ended and page=="":modal("pause")
 
@@ -510,12 +557,13 @@ func _physics_process(delta:float):
 	else:
 		battle.tick(delta,dir())
 		if sounds and not quiet:
-			for s in battle.sounds:sounds.play(s)
+			sounds.events(battle)
 		inspect()
 	need_refresh=true
 
 func _process(delta:float):
 	if automated:return
+	if ready_for_play:sounds.score.mix(delta,battle,page,not no_music,not quiet)
 	active_time+=delta
 	if not battle and page=="" and not low and active_time>=1./30.:
 		menu_time+=active_time

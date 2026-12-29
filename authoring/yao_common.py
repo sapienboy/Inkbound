@@ -4,7 +4,7 @@ from mathutils import Matrix
 names=['','月刃兔','岩甲龟','双刀螳','鬼灯','竹叶青','结网蛛','夔鼓蟾','雪粉蛾',
        '破阵兕','引魂弓','老树精','白面狐','铁钳河伯','九尾明妃','衔烛苍龙',
        '负碑獬','枯井蛭','霜原貂','牵丝鹭','蜡傀','逐火蝠','鼓风狸','引蛾灯笼',
-       '伏虎僧','昆吾剑匣','蜃楼蚌','丧门驭兽将']
+       '伏虎僧','昆吾剑匣','蜃楼蚌','丧门驭兽将','魇狼','烬羽','赤角','夜啼鸦后','吞月狼王','镇山君']
 gold='E7AB5B';sun='FFDC88';moon='BBE9E7';ink='09141D';blue='2F6370';jade='40887E'
 auburn='772020';flame='FF6827';chalk='FFF7DD';clay='895238';ash='4A3931'
 bronze='CB804A';ochre='A76F41';slate='294757';pearl='CCE8DE';gray='687D84'
@@ -14,7 +14,9 @@ def species(k):
     global prefix
     prefix=f'y{k:02}_'
     line=(k-1)//4
-    if k>=16: offset=(((k-16)%4-1.5)*6,(1-(k-16)//4)*6.,.0)
+    if k>=31:offset=((k-32)*11.,.0,.0)
+    elif k>=28:offset=((k-29)*6.,.0,.0)
+    elif k>=16: offset=(((k-16)%4-1.5)*6,(1-(k-16)//4)*6.,.0)
     elif k>=13: offset=((k-14)*10, -9.,.0)
     else: offset=(((k-1)%4-1.5)*6,(2-line)*5.,.0)
     group(f'{k:02} {names[k]}',offset)

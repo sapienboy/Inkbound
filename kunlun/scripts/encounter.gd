@@ -24,6 +24,7 @@ class Creature:
 	var action_time=-10.
 	var touch_after=.0
 	var control_after=.0
+	var armor_until=.0
 	var echo_hit=[-2.,-2.,-2.]
 	var bolt_count=0
 	var eye_level=.0
@@ -201,15 +202,24 @@ func create(kind:int,at:Vector2)->Creature:
 func restore_ultimate(gain:float):
 	energy=minf(100.,energy+gain*kit.stat.gain*(.066 if in_volley else 1.))
 
+func spend_spring()->bool:return false
+
 func hit_player(damage:int,angle:float,cause:int):
 	if ended or kit.gate>=0:return
 	exposure[cause]+=1
 	if shield>0. or dash>0.:
 		blocks[0 if dash>0. else 1]+=1
 		return
+	if spend_spring():
+		blocks[2]+=1
+		sounds.append("ward")
+		shield=.842
+		fx("gift",p,.439,.0,2.44,5)
+		return
 	if protections>0:
 		blocks[2]+=1
 		protections-=1
+		sounds.append("ward")
 		shield=.842
 		fx("gift",p,.459,.0,2.415,3)
 		return
@@ -220,6 +230,8 @@ func hit_player(damage:int,angle:float,cause:int):
 	got_hit[cause]+=1
 	hurt_sum[cause]+=amount
 	wounds_at=time
+	chain=0
+	chain_duration=.0
 	hurt_frame+=1
 	shield=.67
 	red=.41
@@ -266,8 +278,11 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 		v.lift=.0
 		v.stun=.0
 		fx("quake",v.pos,.626,.0,5.92,2,true)
+		sounds.append("rage")
 		notify("妖王暴怒　·　留心脚下",1.37)
 	v.hp-=damage
+	if v.kind>=ELITE and not sounds.has("plate") and (strong or v.plated):sounds.append("plate")
+	if v.hp<=0 and (v.kind>=ELITE or strong) and not sounds.has("finish"):sounds.append("finish")
 	v.recoil=.118 if strong else .087
 	var impact=kick*(.052 if v.kind==KING else .371 if v.kind==ELITE else 1.)
 	v.velocity+=Vector2.from_angle(angle)*(2.12*impact)
@@ -293,10 +308,12 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 		if won:message_left=0.
 		fx("vanish",v.pos,1.1,angle,7.,id,true)
 	elif v.kind==ELITE:
-		hp=minf(100.,hp+4.)
+		hp=minf(100.,hp+bounty())
 		elite_drop(v)
 		pause_hit(.39,.041)
 	chain+=1
+	if chain==100 or chain%500==0:sounds.append("sealburst")
+	elif chain==30 or chain%100==0:sounds.append("rebound")
 	max_chain=maxi(max_chain,chain)
 	chain_duration=2.28
 	kills+=1
@@ -318,6 +335,8 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 
 func defeat_guardian(_v:Creature):
 	won=true
+
+func bounty()->float:return 4.
 
 func elite_drop(_v:Creature):
 	pass
@@ -363,6 +382,7 @@ func telegraph(v:Creature,target:Vector2,r:float,duration:float,n:int,source:int
 		fx("alarm",target,duration,.0,r,2,false)
 	v.lock=duration+.018
 	v.winding=duration
+	if v.armor_until>time:v.armor_until=minf(v.armor_until,time+duration)
 
 func warn_attacks(v:Creature,d:float):
 	if v.cooldown>0.:return

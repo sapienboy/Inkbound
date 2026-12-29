@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile,ZIP_DEFLATED
 import os,threading,subprocess,functools,sys
 D=Path(__file__).resolve().parents[1]
-dist=D/'release'
+dist=D/'release'/'v0.1.1'
 web=dist/'web'
 (D/'review').mkdir(exist_ok=True)
 archive=dist/'一念斩万妖-Toy.zip'
@@ -25,7 +25,7 @@ with TemporaryDirectory(dir=D/'review') as root:
     th=threading.Thread(target=srv.serve_forever,daemon=True)
     th.start()
     try:
-        subprocess.run(['node',str(D/'authoring/play.cjs')],cwd=D,env=dict(os.environ,URL='http://127.0.0.1:%d/bilibili/toy/kunlun/index.html'%srv.server_port),check=True)
+        subprocess.run(['node',str(D/('authoring/keys.cjs' if '--keys' in sys.argv else 'authoring/play.cjs'))],cwd=D,env=dict(os.environ,URL='http://127.0.0.1:%d/bilibili/toy/kunlun/index.html'%srv.server_port),check=True)
     finally:
         srv.shutdown()
         srv.server_close()

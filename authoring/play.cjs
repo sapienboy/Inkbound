@@ -26,9 +26,9 @@ async function play(br,mobile){
  }
  const click=async(x,y)=>mobile?page.touchscreen.tap(...point(x,y)):page.mouse.click(...point(x,y))
  try{
-    const url=process.env.OFFLINE?require('url').pathToFileURL(path.resolve(__dirname,'../release/一念斩万妖.html')).href:process.env.URL
-    await page.goto(url,{waitUntil:'load',timeout:35000})
-    await page.locator('#status').waitFor({state:'hidden',timeout:26000})
+    const url=process.env.OFFLINE?require('url').pathToFileURL(path.resolve(__dirname,'../release/v0.1.1/一念斩万妖.html')).href:process.env.URL
+    await page.goto(url,{waitUntil:'load',timeout:74500})
+    await page.locator('#status').waitFor({state:'hidden',timeout:62000})
     await delay(2230)
     await shot('title')
     await click(159,806)
@@ -43,7 +43,7 @@ async function play(br,mobile){
         await delay(155);await page.keyboard.up('w')
         await page.keyboard.press('m')
     }else{
-        await click(1338,66)
+        await click(1442,49)
     }
     await delay(298)
     await shot('map')
@@ -58,7 +58,7 @@ async function play(br,mobile){
     await delay(460)
     await shot('single')
     await delay(1233)
-    if(mobile)await click(1452,761);else await page.keyboard.press('Space')
+    if(mobile)await click(1467,754);else await page.keyboard.press('Space')
     await delay(336)
     await shot('burst')
     await delay(2757)

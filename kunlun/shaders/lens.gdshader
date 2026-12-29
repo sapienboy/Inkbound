@@ -5,25 +5,13 @@ uniform float impact;
 uniform float danger;
 uniform float dusk;
 uniform float calm;
+uniform vec2 travel;
+uniform vec3 fog_color;
 uniform float moment;
 uniform int district=0;
 uniform float arrival=.0;
 uniform float blur;
 uniform sampler2D rice : repeat_enable,filter_linear;
-vec3 diffuse(sampler2D im,vec2 p,vec2 dx,vec3 center){
-    vec3 color=center*.188;
-    color+=texture(im,p+dx*vec2(1.,0.)).rgb*.085;
-    color+=texture(im,p+dx*vec2(-1.,0.)).rgb*.085;
-    color+=texture(im,p+dx*vec2(0.,1.)).rgb*.085;
-    color+=texture(im,p+dx*vec2(0.,-1.)).rgb*.085;
-    color+=texture(im,p+dx*vec2(.657,.657)).rgb*.076;
-    color+=texture(im,p+dx*vec2(.657,-.657)).rgb*.076;
-    color+=texture(im,p+dx*vec2(-.657,.657)).rgb*.076;
-    color+=texture(im,p+dx*vec2(-.657,-.657)).rgb*.076;
-    color+=texture(im,p+dx*vec2(.353,.28)).rgb*.084;
-    color+=texture(im,p-dx*vec2(.353,.28)).rgb*.084;
-    return color;
-}
 void fragment(){
     vec2 uv=UV;
     vec2 p=uv-.5;
@@ -32,7 +20,20 @@ void fragment(){
     if(closeup){z=smoothstep(.194,.45,abs(p.y+.012))*blur;}
     vec3 rgb=texture(TEXTURE,uv).rgb;
     if(z>.008){
-       vec3 m=diffuse(TEXTURE,uv,TEXTURE_PIXEL_SIZE*(.922+z*5.476),rgb);
+       // Access the built-in canvas texture directly. Passing TEXTURE as a
+       // sampler argument is unsupported by the headless shader compiler.
+       vec2 tap=TEXTURE_PIXEL_SIZE*(.922+z*5.476);
+       vec3 m=rgb*.188;
+       m+=texture(TEXTURE,uv+tap*vec2(1.,0.)).rgb*.085;
+       m+=texture(TEXTURE,uv+tap*vec2(-1.,0.)).rgb*.085;
+       m+=texture(TEXTURE,uv+tap*vec2(0.,1.)).rgb*.085;
+       m+=texture(TEXTURE,uv+tap*vec2(0.,-1.)).rgb*.085;
+       m+=texture(TEXTURE,uv+tap*vec2(.657,.657)).rgb*.076;
+       m+=texture(TEXTURE,uv+tap*vec2(.657,-.657)).rgb*.076;
+       m+=texture(TEXTURE,uv+tap*vec2(-.657,.657)).rgb*.076;
+       m+=texture(TEXTURE,uv+tap*vec2(-.657,-.657)).rgb*.076;
+       m+=texture(TEXTURE,uv+tap*vec2(.353,.28)).rgb*.084;
+       m+=texture(TEXTURE,uv-tap*vec2(.353,.28)).rgb*.084;
        rgb=mix(rgb,m,z*.97);
     }
     float y=dot(rgb,vec3(.211,.68,.109));
@@ -72,6 +73,21 @@ void fragment(){
             out_rgb+=vec3(.071,.174,.224)*top*smoothstep(.345,.779,glow);
             out_rgb+=vec3(.13,.059,.206)*top*band*.63;
         }
+    }
+    if(!closeup && abs(p.y)>.174){
+        // Two banks at different heights. Their centres move in world space
+        // with parallax. Keep the hero strip and the separate HUD untouched.
+        vec2 back=uv*vec2(.434,1.497)+travel*vec2(.00436,-.0111);
+        vec2 front=uv*vec2(.689,2.433)+travel*vec2(.0128,-.0236);
+        float swell=texture(rice,back+vec2(.00221*moment,.19)).g;
+        float wisp=texture(rice,front-vec2(.0039*moment,.0)).r;
+        float horizon=smoothstep(.174,.486,-p.y);
+        float close_bank=smoothstep(.263,.54,p.y);
+        float volume=clamp(horizon*smoothstep(.271,.684,swell+.214*wisp)
+                    +close_bank*smoothstep(.426,.728,wisp+.135*swell),.0,1.);
+        float amount=district==2?.134:district==3?.241:district==4?.159:.202;
+        vec3 fog=mix(fog_color,vec3(.322,.467,.59),dusk*.56);
+        out_rgb=mix(out_rgb,fog,amount*volume*(1.-vermilion*.26));
     }
     if(arrival>.001){
         float edge_t=arrival*smoothstep(.021,.57,length(p));

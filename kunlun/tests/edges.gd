@@ -53,28 +53,28 @@ func _initialize():
 	for s in 64:
 		for route in 9:
 			var g=Battle.Gear.new(s)
-			assert(g.picked.is_empty() and g.highlighted==18)
+			assert(g.picked.is_empty() and g.highlighted==g.BARE)
 			var initial=g.found()
-			assert(initial>=0 and initial<18 and initial==g.highlighted)
+			assert(initial>=0 and initial<g.BARE and initial==g.highlighted)
 			g.found()
 			assert(g.draw_items())
 			var keep=g.reserve.duplicate()
 			assert(g.draw_items() and keep==g.reserve)
 			assert(g.take(route%3)>=0)
 			assert(g.picked.size()==2)
-			for j in 52:
+			for j in g.BARE*3-2:
 				g.found()
-				if g.boxes and (j%3!=1 or j>=50):
+				if g.boxes and (j%3!=1 or j>=g.BARE*3-4):
 					assert(g.draw_items())
 					assert(g.take((j+route)%g.reserve.size())>=0)
 				assert(g.level.max()<=3 and g.highlighted==initial)
 			while g.boxes:
 				assert(g.draw_items())
 				assert(g.take(0)>=0)
-			assert(g.picked.size()==18 and g.level.min()==3 and g.capacity()==0)
+			assert(g.picked.size()==g.BARE and g.level.min()==3 and g.capacity()==0)
 			assert(g.found()==-2)
 			g.cycle(-1)
-			assert(g.order().size()==18 and g.order()[0]==g.picked.back())
+			assert(g.order().size()==g.BARE and g.order()[0]==g.picked.back())
 			visits+=1
-	print("PASS ",visits," full draws. 18 active, all tiers, saved decisions, rotation.")
+	print("PASS ",visits," full draws. 42 active, all tiers, saved decisions, rotation.")
 	quit()

@@ -1,5 +1,5 @@
 extends RefCounted
-## Offline joint solver for the 15 Blender constructions. The core rotates about
+## Offline joint solver for the 33 Blender constructions. The core rotates about
 ## its own pivot. Every other transform is evaluated in its parent joint's space.
 var type:int
 var parts={}
@@ -14,6 +14,7 @@ var sway=.0
 var wind=.0
 var strike=.0
 var hurt=.0
+var rebirth=.0
 var leap=.0
 var lo=.0
 var root_shift=Vector3.ZERO
@@ -44,9 +45,10 @@ func joint(id:String)->Transform3D:
 	return xf
 
 func floor_points(id:String,verts:PackedVector3Array):
+	if type in [30,33] and not id.begins_with("foot"):return
 	var best=INF
 	for pt in verts:best=minf(best,pt.y+parts[id].pivot.y)
-	if best>.23 or type in [4,8,15,21,23]:return
+	if best>.23 or type in [4,8,15,21,23,29,31]:return
 	var points=[]
 	var limits={}
 	for pt in verts:
@@ -68,6 +70,10 @@ func animate(a:float,clip:String,u:float)->Dictionary:
 	sway=cos(phase)
 	wind=smoothstep(.0,.842,u) if clip=="wind" else lerpf(.578,.0,smoothstep(.0,.243,u)) if clip=="act" else .0
 	strike=sin((.117+.881*u)*PI) if clip=="act" else .0
+	rebirth=sin(PI*(.137+.817*u)) if clip=="flare" else .0
+	if type>=31 and clip=="act":
+		wind=.0
+		strike=cos(u*PI*.5)
 	hurt=sin(PI*(.17+.751*u)) if clip=="hurt" else .0
 	leap=.0
 	lo=INF
@@ -100,6 +106,12 @@ func animate(a:float,clip:String,u:float)->Dictionary:
 		25:scabbard()
 		26:clam()
 		27:huntsman()
+		28:hound()
+		29:raven()
+		30:charger()
+		31:regent()
+		32:moon_lord()
+		33:mountain()
 	var spin=orient(a,.0,.0)
 	for id in parts:joint(id)
 	if is_inf(lo):lo=.0
@@ -374,7 +386,140 @@ func beacon():
 		var open=.123+.162*sin(phase+j*.733)+.547*wind+.872*strike
 		angles["petal"+str(j)]=Transform3D(Basis(Vector3.UP,a)*Basis(Vector3.BACK,-open)*Basis(Vector3.UP,-a),Vector3.ZERO)
 
-func monk():pass
-func scabbard():pass
-func clam():pass
-func huntsman():pass
+func monk():
+	control("core",.067*stride,.039*sway-.124*wind+.122*strike,.082*stride+.163*hurt)
+	control("head",-.128*stride,.038*sway-.236*wind+.138*strike)
+	for s in SIDES:
+		control("arm"+str(s),s*(.099*stride-.636*wind+.416*strike),s*.112*stride+.15*wind-.284*strike,-s*.118*wind)
+		control("foot"+str(s),s*.063*stride,.39*s*stride-.117*wind)
+
+func scabbard():
+	leap=.124+.121*stride
+	control("core",.193*stride,.092*sway+.14*wind-.322*strike,.125*stride+.181*hurt)
+	for j in SIDES:
+		control("door"+str(j),j*(.082+.121*stride+1.659*wind+1.238*strike))
+		control("knot"+str(j),.148*sway,.473*stride-.414*wind+.7*strike)
+	for j in range(-2,3):
+		var delay=sin(phase+.736*j)
+		control("sword"+str(j),.143*j*wind,-.139*delay+.182*wind-1.183*strike,j*(.137*wind-.192*strike),Vector3(.347*strike,.068*delay+.173*wind,.0))
+
+func clam():
+	control("core",.073*stride,.061*sway-.097*wind+.117*strike,.049*stride+.143*hurt)
+	control("valve",.0,.065+.064*sway+.21*wind+1.13*strike+.317*hurt)
+	for j in SIDES:
+		control("tentacle"+str(j),.117*sin(phase+j),.127*stride,.144*sway-.369*strike)
+
+func huntsman():
+	control("core",-.133*stride+.197*wind-.311*strike,.074*sway+.134*wind-.215*strike,.117*stride+.167*hurt)
+	control("head",.181*stride-.141*wind+.354*strike,.126*sway-.071*wind)
+	control("horn",.218*stride-.242*wind,-.376+.134*stride+.453*wind-.261*strike)
+	control("arm",-.263*stride-.549*wind+.461*strike,-.186*sway+.414*wind+.135*strike)
+	control("spear",.107*stride,.16*stride+.071*wind-.613*strike,.094*sway)
+	control("flag",.266*sin(phase-.527),.193*sway+.173*wind-.289*strike,.116*stride)
+	for s in SIDES:
+		control("foot"+str(s),.06*sway,.517*s*stride-.166*wind+.273*s*strike,.069*s*wind)
+
+func hound():
+	# Diagonal gather, suspension then a fully stretched bite. The actual
+	# pounce height is supplied by the collision solver at runtime.
+	root_shift.x-=.096+.129*wind+.166*strike
+	var bound=maxf(.0,-cos(phase-.19))
+	leap=.081*bound if strike<=.0 else .0
+	control("core",.054*stride,.145*stride-.156*wind+.047*strike+.184*hurt,.076*stride+.169*hurt)
+	control("neck",-.091*stride,.081*sway-.236*wind+.037*strike)
+	control("head",.119*stride,-.121*stride+.112*wind-.151*strike+.193*hurt)
+	control("jaw",.0,-.081-.056*sway-.111*wind-.496*strike)
+	control("tail",.351*sin(phase-.349),.313*sway-.526*wind-.272*strike,.177*stride)
+	for s in SIDES:
+		var q=phase+.254*s
+		var knee=.717*sin(q)+.61*wind-.717*strike
+		var shoulder=-.928*sin(q+.37)-.647*wind+.914*strike
+		control("ear"+str(s),.112*s*stride,.187*sway+.163*wind+.397*strike)
+		control("arm"+str(s),.087*s*stride,shoulder)
+		control("foot"+str(s),.083*s*sway,-.918*maxf(.0,sin(q+.98))+.993*wind+.196*strike)
+		control("thigh"+str(s),.079*s*stride,knee)
+		control("heel"+str(s),.036*s*sway,.693*maxf(.0,-sin(q+.18))-.386*wind-.107*strike)
+
+func raven():
+	control("core",.042*stride,.106*sway+.231*wind-.291*strike,.123*stride+.38*hurt)
+	control("head",-.127*stride,.131*sway-.179*wind+.113*strike)
+	control("beak",.0,-.026-.391*strike)
+	control("tail",.217*stride,-.127*sway-.253*wind+.46*strike,.237*stride)
+	for s in SIDES:
+		var lift=.071+.776*stride+.912*wind-.866*strike
+		control("upper"+str(s),s*(-.113*sway+.172*wind-.61*strike),.068*sway,s*lift)
+		control("fan"+str(s),s*(.149*sin(phase-.262)+.526*wind-.714*strike),.161*stride,s*(.356*sin(phase-.944)+.148*wind-.174*strike))
+
+func charger():
+	var rush=wind if variant==0 else .0
+	var ram=strike if variant==0 else .0
+	var rear=wind if variant else .0
+	var slam=strike if variant else .0
+	root_shift.x-=.177+.518*rush+.604*ram+.227*slam
+	control("core",.037*stride,.074*stride-.164*rush-.106*ram+.348*rear-.238*slam+.176*hurt,.065*stride+.167*hurt)
+	control("head",.074*stride,.103*sway-.51*rush-.455*ram+.276*rear-.411*slam+.278*hurt)
+	control("bell",.064*stride,.591*rush-.336*ram-.456*rear+.511*slam+.384*sway,.13*stride)
+	control("tail",.521*sin(phase-.331),-.261*sway-.457*rush-.915*ram+.234*hurt)
+	for s in SIDES:
+		for j in SIDES:
+			var pace=phase+(.0 if s*j<0 else PI)+s*.241
+			var curl=.439*sin(pace)+j*(-.211*rush+.386*ram+.488*rear-.164*slam)
+			control("foot%d_%d"%[s,j],.078*sin(pace),curl,.071*s*wind,Vector3(.0,.077*maxf(.0,cos(pace)),.0))
+
+func regent():
+	var cry=wind if variant else .0
+	var call=strike if variant else .0
+	var aim=wind-cry
+	var shot=strike-call
+	leap=.162*sway+.181*cry-.201*shot+.226*rebirth
+	control("core",.052*stride,.077*sway+.129*aim-.157*shot+.275*cry-.166*call,.124*stride+.376*hurt)
+	control("throat",-.108*stride,.091*sway+.152*aim-.334*shot+.164*cry-.241*call+.274*rebirth)
+	control("head",.077*stride,.167*stride-.213*aim+.294*shot+.166*cry-.211*call+.25*rebirth)
+	control("jaw",.0,-.047-.474*shot-.351*cry-.439*call-.414*rebirth)
+	for s in SIDES:
+		var wave=sin(phase-.834)
+		control("arm"+str(s),s*(.093*sway+.139*aim-.293*shot-.338*cry+.32*call),.118*sway,s*(.098+.696*stride+.918*aim-.617*shot+.274*cry+.834*call+.52*rebirth))
+		control("flight"+str(s),s*(.16*wave+.312*aim-.612*shot-.233*cry),.124*sway,s*(.239*wave+.083*aim-.246*shot+.17*cry+.13*call))
+		control("foot"+str(s),.131*s*stride,.246*sway-.191*aim+.411*shot+.576*cry+.293*rebirth)
+	for j in range(-4,5):
+		var k=j*.25
+		control("train"+str(j),k*(.219*stride+.071*aim-.257*shot-.447*cry-.214*call-.37*rebirth),-.197*sway-.32*cry+.181*call+.115*shot,.064*stride)
+
+func moon_lord():
+	var gather=wind if not variant else .0
+	var pounce=strike if not variant else .0
+	var inhale=wind if variant else .0
+	var howl=strike if variant else .0
+	leap=.125*maxf(.0,-sway)+.163*rebirth
+	root_shift.x-=.16+.736*gather+.91*pounce
+	control("core",.051*stride,.087*stride-.191*gather-.017*pounce+.153*inhale+.25*howl,.046*stride+.197*hurt)
+	control("neck",-.106*stride,.083*sway-.183*gather-.233*pounce+.132*inhale+.097*howl+.287*rebirth)
+	control("head",.129*stride,-.132*stride+.079*gather+.184*pounce+.207*inhale+.391*howl+.196*rebirth+.177*hurt)
+	control("jaw",.0,-.071-.049*sway-.184*gather-.531*pounce-.68*howl-.478*rebirth)
+	control("tail",.379*sin(phase-.493),.183*stride-.341*gather+.086*pounce+.091*inhale-.338*rebirth,.156*stride)
+	for s in SIDES:
+		var q=phase+s*.296
+		control("arm"+str(s),s*.129*stride,-.647*sin(q+.132)-.687*gather+.789*pounce+.113*inhale+.339*howl)
+		control("foot"+str(s),.081*sway,-.586*maxf(.0,sin(q+.93))+.623*gather+.157*pounce)
+		control("haunch"+str(s),.097*s*stride,.637*sin(q)+.331*gather-.463*pounce)
+		control("heel"+str(s),.0,.476*maxf(.0,-sin(q+.139))-.257*gather-.16*pounce)
+
+func mountain():
+	var hammer=wind if not variant else .0
+	var impact=strike if not variant else .0
+	var seal=wind if variant else .0
+	var cast=strike if variant else .0
+	var brace=smoothstep(.0,.52,progress)*wind
+	var charge=.347*impact+.128*cast
+	control("core",.038*stride,.031*sway+.023*hammer-.091*impact,.045*stride+.077*hurt)
+	control("chest",-.086*stride-.128*hammer+.196*impact+.195*seal-.226*cast,.044*sway+.073*hammer-.079*impact+.121*rebirth,.053*sway+.161*hurt,Vector3(-.206*wind+.297*impact,-.117*brace-.191*charge,.0))
+	control("head",.094*stride+.198*hammer-.27*seal,-.053*sway-.173*wind+.218*impact+.187*rebirth,.061*stride)
+	control("jaw",.0,-.042*sway-.267*wind-.448*strike-.61*rebirth)
+	for s in SIDES:
+		var j=str(s)
+		var offset=1. if s<0 else .761
+		control("foot"+j,.046*s*stride,.347*s*stride+.076*s*wind,.082*s*wind,Vector3(.098*s*stride,.141*maxf(.0,s*stride),.0))
+		control("standard"+j,.093*sway+.181*s*hammer-.27*s*cast,.082*stride+.149*wind-.219*impact,.084*s*stride)
+		control("arm"+j,s*(.064*sway+.417*hammer+.731*seal-.134*impact-.573*cast+.286*rebirth),.193*s*stride+1.589*hammer*offset+.757*seal-.21*impact+.119*cast+1.241*rebirth,.076*s*stride)
+		control("brace"+j,.057*stride-.121*s*hammer-.146*s*cast,.079*sway+.631*hammer+.439*seal-.072*impact+.567*cast+.443*rebirth,s*(.118*stride+.231*wind))
+		control("fist"+j,.132*stride-.113*s*impact,.061*sway+.194*hammer-.097*impact+.19*seal,s*(.14*stride-.218*wind+.344*cast))

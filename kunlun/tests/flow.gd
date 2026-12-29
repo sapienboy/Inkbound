@@ -16,7 +16,7 @@ func fixture():
 
 func scaling():
 	var prior=[]
-	for stamp in [0.,60.,120.,240.,360.]:
+	for stamp in [0.,220.,550.,990.,1320.,1650.]:
 		var b=fixture()
 		b.time=stamp
 		var wolf=b.create(b.FANG,Vector2(-5.,0.))
@@ -37,7 +37,7 @@ func scaling():
 	var loc=already.pos
 	onfield.move_one(already,DT)
 	var initial=already.pos.distance_to(loc)
-	onfield.time=190.
+	onfield.time=1020.
 	loc=already.pos
 	onfield.move_one(already,DT)
 	assert(already.pos.distance_to(loc)>initial*1.3)
@@ -71,7 +71,7 @@ func events():
 	for i in 3:
 		var b=fixture()
 		b.chapter=i
-		b.challenge()
+		b.challenge(i)
 		assert(b.trial==i)
 		if i==0:
 			b.p=b.trial_targets[0]
@@ -100,36 +100,44 @@ func events():
 	assert(fail.trial==-1 and fail.optional==0 and fail.kit.picked.is_empty())
 
 func path():
-	for x in 3:
-		for y in 3:
-			var b=fixture()
-			for i in 5:
-				b.kit.boss_at=b.time
-				b.clearing=.0
+	for journey in 243:
+		var b=fixture()
+		var digits=journey
+		var expected=[]
+		for i in 8:
+			b.kit.boss_at=b.time
+			b.clearing=.0
+			b.tick(DT)
+			var foe=b.boss
+			assert(foe and foe.alive and b.chapter==i)
+			assert(foe.aspect==b.Road.LORDS[i%6])
+			foe.ward=.0
+			b.strike(foe,9999999.,.0)
+			assert(b.boss_enraged and foe.alive and foe.ward>0.)
+			b.strike(foe,9999999.,.0)
+			assert(foe.alive)
+			foe.ward=.0
+			b.strike(foe,9999999.,.0)
+			assert(not foe.alive and b.victories==i+1)
+			if i<5:
+				var t=b.time
 				b.tick(DT)
-				var foe=b.boss
-				assert(foe and foe.alive and b.chapter==i)
-				foe.ward=.0
-				b.strike(foe,999999.,.0)
-				assert(b.boss_enraged and foe.alive and foe.ward>0.)
-				b.strike(foe,999999.,.0)
-				assert(foe.alive)
-				foe.ward=.0
-				b.strike(foe,999999.,.0)
-				assert(not foe.alive and b.victories==i+1)
-				if i<2:
-					var t=b.time
-					b.tick(DT)
-					assert(b.time==t and not b.burst())
-					assert(b.kit.gate==i and b.boon(x if i==0 else y))
-					assert(b.kit.gate==-1 and not b.boon(0))
-				elif i==2:
-					assert(b.ended and b.won)
-					var old=b.kit.picked.duplicate()
-					assert(b.continue_endless() and b.endless and not b.won and b.kit.picked==old)
-				else:assert(not b.ended and b.chapter==i+1)
-			assert(b.kit.boons==[x,y+3])
-	print("PASS 9 routes through 3 bosses and 2 more endless waves")
+				assert(b.time==t and not b.burst())
+				var choice=digits%3
+				digits=floori(digits/3.)
+				expected.append(b.Road.BOON_ORDER[i]*3+choice)
+				assert(b.kit.gate==i and b.boon(choice))
+				assert(b.kit.gate==-1 and not b.boon(0))
+			elif i==5:
+				assert(b.ended and b.won)
+				var old=b.kit.picked.duplicate()
+				assert(b.continue_endless() and b.endless and not b.won and b.kit.picked==old)
+			else:
+				b.travel_on()
+				assert(not b.ended and b.chapter==i+1)
+		assert(b.kit.boons==expected)
+	print("PASS 243 routes through 6 bosses and 2 more endless waves")
+
 func _initialize():
 	scaling()
 	timed_evade()

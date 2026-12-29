@@ -49,14 +49,14 @@ func attack(id:int,level:int):
 func all_together():
 	var b=dummy()
 	targets(b)
-	for id in 18:assert(b.kit.learn_item(id))
+	for id in b.BARE:assert(b.kit.learn_item(id))
 	assert(b.kit.lead(16))
 	var order=b.kit.order()
-	assert(order.slice(0,4)==[16,17,0,1] and order.size()==18)
+	assert(order.slice(0,4)==[16,17,18,19] and order.size()==b.BARE)
 	assert(b.burst() and b.energy==0.)
 	b.kit.cycle(1)
 	var order_seen=[]
-	for f in 655:
+	for f in 884:
 		if b.ultimate>0. and not b.ultimate_id in order_seen:order_seen.append(b.ultimate_id)
 		if f==31:
 			b.kit.pending=1
@@ -66,9 +66,9 @@ func all_together():
 			b.kit.pending=0
 		b.tick(STEP)
 	assert(order_seen==order)
-	assert(b.bursts.slice(0,18).min()==1 and b.bursts.slice(0,18).max()==1)
-	assert(b.counts.slice(0,18).min()>0)
-	assert(b.total_damage.slice(0,18).min()>0)
+	assert(b.bursts.slice(0,b.BARE).min()==1 and b.bursts.slice(0,b.BARE).max()==1)
+	assert(b.counts.slice(0,b.BARE).min()>0)
+	assert(b.total_damage.slice(0,b.BARE).min()>0)
 	print("Together ",b.bursts," damage ",b.total_damage)
 	var c=dummy()
 	c.kit.learn_item(8)
@@ -116,9 +116,9 @@ func support():
 	print("Echo, parry, lotus healing PASS")
 func _initialize():
 	for level in [1,2,3]:
-		for id in 18:attack(id,level)
+		for id in range(18):attack(id,level)
 	all_together()
 	styles()
 	support()
-	print("PASS 18 normal and 18 ultimate attacks × 3 grades")
+	print("PASS 18 normal and 18 ultimate attacks × 3 grades + all 42 together")
 	quit()

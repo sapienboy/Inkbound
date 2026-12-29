@@ -5,7 +5,7 @@ const Land=preload("res://scripts/valley.gd")
 const Battle=preload("res://scripts/combat.gd")
 const View=preload("res://scripts/ink_view.gd")
 const DT=1./60.
-const ANCHOR=[Vector2.ZERO,Vector2(-.94,19.14),Vector2(48.,-9.),Vector2(-31.,43.5),Vector2(14.,-50.),Vector2(47.,35.),Vector2(-35.,-36.),Vector2(-41.,13.),Vector2(-61.,-43.),Vector2(8.,.3),Vector2(-60.,59.),Vector2(60.,59.),Vector2(59.,-59.),Vector2(-59.,-58.),Vector2(-2.,8.5),Vector2(-8.,-5.),Vector2(-6.,.0),Vector2(-9.,-15.)]
+const ANCHOR=[Vector2.ZERO,Vector2(-.94,19.14),Vector2(48.,-9.),Vector2(-31.,43.5),Vector2(14.,-50.),Vector2(47.,35.),Vector2(-35.,-36.),Vector2(-41.,13.),Vector2(-61.,-43.),Vector2(8.,.3),Vector2(-60.,59.),Vector2(60.,59.),Vector2(59.,-59.),Vector2(-59.,-58.),Vector2(-2.,8.5),Vector2(-8.,-5.),Vector2(-6.,.0),Vector2(-9.,-15.),Vector2(-8.17,36.4),Vector2(-5.2,36.4),Vector2(0.,36.4),Vector2(9.,8.1),Vector2(-1.93,13.7),Vector2(-6.32,36.4),Vector2(-7.11,36.4),Vector2(-5.89,36.4)]
 var world=Land.new()
 var view=View.new()
 var out="res://../review/"
@@ -69,6 +69,14 @@ func show():
 	root.add_child(view)
 	view.scale=Vector2.ONE*size.x/1600.
 	view.setup(world,mobile)
+	if DisplayServer.get_name()=="headless":
+		for c in 6:
+			var b=fixture(c,ANCHOR[0])
+			view.show_frame(b,.0,low)
+			assert(view.stage.climate.zone==c)
+		print("Headless: six season bindings checked. Screens and timings require a graphics device.")
+		quit()
+		return
 	var modes=[]
 	for key in args:
 		if key.is_valid_int():modes.append(clampi(key.to_int(),0,ANCHOR.size()-1))

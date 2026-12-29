@@ -136,7 +136,8 @@ func move_player(dt:float,input:Vector2):
 			facing=lerp_angle(facing,travel,.41)
 		else:pose="idle"
 	if length>.024 and time>next_step:
-		next_step=time+.178
+		next_step=time+.218
+		if not jump:sounds.append("foot")
 		var foot=p+Vector2.from_angle(travel).orthogonal()*(.158 if gait<.5 else -.158)
 		marks.append({"p":foot,"a":travel,"age":.0,"k":0.,"radius":.153})
 	kit.tick(dt,length)
@@ -202,6 +203,12 @@ func step(dir:Vector2)->bool:
 	terrain_cut.begin(self)
 	act("dash",.216,dash_angle)
 	return true
+
+func prioritize(at:Vector2,list:Array):
+	if not breach_live or not break_invoked or in_volley or boss not in list:return
+	if stop_at(at,boss.pos).distance_squared_to(boss.pos)>.001:return
+	list.erase(boss)
+	list.push_front(boss)
 
 func shortlist(at:Vector2,radius:float,priority:bool=true)->Array:
 	var list=[]
@@ -624,7 +631,9 @@ func burst(single:bool=false,selected:int=-1)->bool:
 	if single:ready_single(kit.highlighted)
 	if single and 11 in kit.boons:
 		var friend=Sets.pair(kit,kit.highlighted)
-		if friend>=0:volley.append(friend)
+		if friend>=0:
+			volley.append(friend)
+			if break_invoked:second_break_id=friend
 	if single and kit.stat.recall>0.:
 		for id in kit.picked:reloads[id]-=.5
 	in_volley=not single
@@ -647,6 +656,7 @@ func start_ultimate():
 	else:
 		sounds.append("ult"+str(ultimate_id))
 	var pick=shortlist(p,15.69)
+	prioritize(p,pick)
 	primary_angle=(pick[0].pos-p).angle() if pick.size()>0 else travel
 	if not swing and dash<=0.:
 		act("cast" if ultimate_id not in [2,4,9,BARE] else "break",.618 if chain_index==0 else .268,primary_angle)
@@ -662,6 +672,7 @@ func more_relics(_dt:float):
 func special(dt:float):
 	if ultimate<=0.:return
 	var fast=1. if volley.size()==1 else clampf(1.031+.287*volley.size(),1.,6.78)
+	if not in_volley and chain_index==0 and volley.size()==2 and second_break_id>=0 and time-respond_at<=.92:fast=3.81
 	ultimate=maxf(0.,ultimate-dt*fast)
 	var age=1.64-ultimate
 	var interval=[.176,.207,.185,.342,.22,.286][ultimate_id] if ultimate_id<6 else .218
@@ -683,6 +694,7 @@ func special(dt:float):
 
 func ancestral_art(age:float,index:int,area:float):
 	var targets=shortlist(origin,16.617)
+	prioritize(origin,targets)
 	var count=targets.size()
 	match ultimate_id:
 		0:
@@ -690,7 +702,7 @@ func ancestral_art(age:float,index:int,area:float):
 				for i in mini(12,count):
 					var a=(i*TAU/12.)+age*4.411
 					var from=origin+Vector2.from_angle(a)*(2.81+.382*sin(i))
-					blade(from,targets[(i+index*3)%count],3.86+world.terrain(from),28.,true,sin(a)*1.33,.207+.011*i)
+					blade(from,targets[0 if i==0 and break_invoked and breach_live else (i+index*3)%count],3.86+world.terrain(from),28.,true,sin(a)*1.33,.207+.011*i)
 				if index in [2,5]:pause_hit(.346,.024)
 			if index==8:
 				var yaw=(targets[0].pos-origin).angle() if count else primary_angle

@@ -3,7 +3,7 @@ extends RefCounted
 ## the activation point. Inner and outer edges are also the geometry used for damage.
 const KINDS=["断竹","横江","火雨","落星","惊雷","十面"]
 const TIPS=["走进青色缺口","移出两道赤浪","离开落火的圆圈","顺着星光避开交点","离开落雷点","从青色缺口突围"]
-const TICKS=[.0,49.,52.,43.,38.,35.]
+const TICKS=[.0,49.,52.,32.,28.,26.]
 var mode=-1
 var due=INF
 var wait=.0
@@ -79,6 +79,20 @@ func begin(b,id:int):
 				var q=center+along*j*5.185
 				pack_line(q-axis*8.,q+axis*8.,1.048)
 			circles.append([center-axis*4.5,2.11])
+	# From the ferry onwards, cut across a straight run. Cover shortens
+	# the warning itself. Never paint a new hit across the marked refuge.
+	if b.chapter>=3:
+		var look=Vector2.from_angle(b.travel)
+		var bar=center+look*5.71
+		var side=look.orthogonal()*8.23
+		if absf((mid-bar).dot(look))>1.766 and not danger(mid) and not b.world.block(bar,.051,.7):
+			var left=bar.lerp(bar-side,b.world.cast(bar,bar-side,.061,.731))
+			var right=bar.lerp(bar+side,b.world.cast(bar,bar+side,.061,.731))
+			var clear=left.distance_to(right)>3.14
+			for g in gaps:
+				var near=Geometry2D.get_closest_points_between_segments(left,right,g[0],g[1])
+				if near[0].distance_squared_to(near[1])<1.82:clear=false
+			if clear:pack_line(left,right,1.237)
 	cycle+=1
 	triggered+=1
 	wait=life

@@ -184,12 +184,14 @@ func hit(b,v,base:float,weapon:int,strong:bool)->float:
 	if v.id in offspring:
 		# Spawned bodies are destructible, but do not pass through the ordinary
 		# kill, loot, healing, chain, XP or kill-credit path at any generation.
-		var damage=maxi(1,roundi(base*b.power))
+		# Credit in Blade comes from HP loss. Use the summon's own integrity,
+		# leaving HP untouched on both grazing and finishing blows.
+		var item=offspring[v.id]
+		item.integrity-=maxi(1,roundi(base*b.power))
 		v.recoil=.087
-		if damage>=v.hp:
+		if item.integrity<=0:
 			v.gone=true
 			b.fx("kill",v.pos,.224,v.yaw,.633,weapon,false,Vector2.ZERO,v.eye)
-		else:v.hp-=damage
 		return .0
 	if saved.has(v.id):
 		var tether=saved[v.id]
@@ -222,11 +224,13 @@ func hit(b,v,base:float,weapon:int,strong:bool)->float:
 				block.mark.number=1
 		elif v.species==MONK:
 			base*=.256
+			if block.end-b.time<=.22:return base
 			block.count=mini(3,block.count+1)
 			block.mark.damage=8+block.count*2
 			block.mark.radius=3.681+block.count*.476
 		elif v.species==SCABBARD and weapon in HANDS:
 			base*=.171
+			if block.end-b.time<=.22:return base
 			block.count=mini(2,block.count+1)
 			block.mark.number=1+block.count*2
 	return base
@@ -277,7 +281,7 @@ func landed(b,a):
 		b.push=(b.push+Vector2.from_angle(a.heading)*4.734).limit_length(6.97)
 
 func spawn(b,row):
-	if b.mobs.size()>=b.CAP-1 or offspring.size()>=LIMIT:return
+	if b.mobs.size()>=b.CAP-2 or offspring.size()>=LIMIT:return
 	var source=row[0]
 	var scale=.64 if source!=WHISTLE else .91
 	var radius=.346*scale
@@ -304,7 +308,7 @@ func spawn(b,row):
 	if source==BEACON:child.velocity=Vector2.from_angle(row[2])*6.1
 	if source==WHISTLE:
 		b.telegraph(child,b.p+Vector2.from_angle(row[2])*.838,.757,.514,8,b.BITE)
-	offspring[child.id]={"body":child,"end":b.time+(4.31 if source==WHISTLE else 3.59)}
+	offspring[child.id]={"body":child,"integrity":child.hp,"end":b.time+(4.31 if source==WHISTLE else 3.59)}
 	b.fx("summon",child.pos,.238,child.yaw,.733,3)
 
 func submerged(v)->bool:

@@ -27,11 +27,13 @@ var pending=false
 var requested=false
 var perfect=false
 var combos=0
+var redirected=0
+var connected=0
 
 func type_of(chapter:int,zone:int):
 	var c=chapter%6
 	if zone==Layout.BRIDGE or zone==Layout.ALTAR:return STONE
-	if zone in [Layout.SHALLOW,Layout.RIVER]:return ICE if c==0 else RIVER
+	if zone in [Layout.SHALLOW,Layout.RIVER]:return ICE if c in [0,5] else RIVER
 	if zone==Layout.GROVE:return MAPLE if c==2 else REED
 	if zone==Layout.ROAD and c==5:return EDGE
 	return 0
@@ -49,6 +51,7 @@ func moved(b):
 	if cool<=.0:
 		var kind=type_of(b.chapter,under)
 		if kind:capture=kind
+	if b.byway.active and b.byway.selection==0 and cool<=.0 and from.distance_squared_to(b.byway.spots[0])<=33.64:capture=EDGE
 	if b.dash>0.:return
 	pending=false
 	if perfect and not capture and cool<=.0:capture=EDGE
@@ -106,6 +109,18 @@ func invoke(b):
 			history.append(q)
 	if used==STONE:main.width=2.724
 	if used==RIVER:main.width=2.11
+	if b.byway.bonuses>0:
+		b.byway.bonuses-=1
+		if b.byway.selection==1:
+			b.repel_missiles(true)
+			b.fx("gift",tip,.391,.0,4.36,16,true)
+		else:
+			var n=0
+			for v in b.shortlist(tip,13.):
+				if b.stop_at(tip,v.pos).distance_squared_to(v.pos)>.04:continue
+				b.blade(tip,v,1.69+b.world.terrain(tip),69.+b.kit.rank*12.,true,-1.19+n*2.38,.226,false,b.BARE)
+				n+=1
+				if n==2:break
 	if b.ultimate<=0. and not b.swing and not perfect:b.act("back",.318,back.angle())
 
 func connect_lightning(b,x,weight:float):
@@ -145,7 +160,43 @@ func impact(b,x):
 			EDGE:
 				b.restore_ultimate(7.)
 				b.repel_missiles(false)
-	if n<x.seen.size():b.pause_hit(.21,.021)
+	if x.branch==0 and x.seen.is_empty():
+		# The initiating dash can arrive after the automatic weapons. In that
+		# case a single sliver leaves the end of the cut and pursues a live
+		# target. It still needs an unobstructed path from the end of the cut.
+		var best
+		var cost=INF
+		for enemy in b.active:
+			if not enemy.alive or enemy.ward>0.:continue
+			var d=x.z.distance_squared_to(enemy.pos)
+			if d>158.76:continue
+			var score=d-128.*float(enemy.kind>=b.ELITE)-37.*float(enemy==b.boss)
+			if score>=cost:continue
+			if b.world.cast(x.z,enemy.pos,.07,b.world.terrain(x.z)+.98)<.999:continue
+			best=enemy
+			cost=score
+		if best:
+			var to=best.pos
+			x.seen.append(best.id)
+			redirected+=1
+			var q=x.duplicate(false)
+			q.a=x.z
+			q.z=to
+			q.branch=8
+			q.wait=.0
+			q.age=.0
+			q.fired=true
+			q.width=.44
+			q.life=.271
+			history.append(q)
+			b.strike(best,damage*.92,(to-x.z).angle(),b.BARE,true,1.14)
+			if x.mode==ICE:best.chill=maxf(best.chill,1.67)
+			elif x.mode==STONE and best.kind!=b.KING and best.control_after<=b.time:
+				best.stun=maxf(best.stun,.39)
+				best.control_after=b.time+1.52
+	if n<x.seen.size():
+		if x.branch==0:connected+=1
+		b.pause_hit(.21,.021)
 
 func tick(b,dt:float):
 	cool=maxf(.0,cool-dt)

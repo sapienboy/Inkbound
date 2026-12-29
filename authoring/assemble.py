@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
 import hashlib,gzip,base64,json,re,os
 D=Path(__file__).resolve().parents[1]
-R=D/'release'; src=R/'web'
+R=D/'release'/'v0.1.1'; src=R/'web'
 offline=R/'一念斩万妖.html'
 def digest(b):return hashlib.sha256(b).hexdigest()[:14]
 def write(p,b):
@@ -21,7 +21,12 @@ def put(raw,content):
     bundle[hashed]=content
     name[raw]=hashed
 for raw,b in data.items():
-    if raw not in ('index.js','index.png'):put(raw,b)
+    if raw not in ('index.js','index.png','index.wasm'):put(raw,b)
+# Keep the exported executable identical in all editions. Ship the Web runtime
+# deflated so the complete Toy bundle stays below its expanded-file budget.
+wasm=gzip.compress(data['index.wasm'],compresslevel=8,mtime=0)
+name['index.wasm']='index.'+digest(wasm)+'.wasm'
+bundle[name['index.wasm']+'.gz']=wasm
 js=data['index.js'].decode()
 def replace_module(js,part,expression):
     old="return "+chr(96)+"${loadPath}"+part+chr(96)+";"
@@ -29,6 +34,21 @@ def replace_module(js,part,expression):
     return js.replace(old,'return '+expression+';')
 modules=['.audio.worklet.js','.audio.position.worklet.js']
 for ext in modules:js=replace_module(js,ext,json.dumps('./'+name['index'+ext]))
+assert js.count('return fetch(file).then(')==1
+js=js.replace('return fetch(file).then(','return prefetchInkbound(file).then(')
+js="""async function prefetchInkbound(file){
+ if(!String(file).endsWith('.wasm')) return fetch(file);
+ const response=await fetch(file+'.gz');
+ if(!response.ok) return response;
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ let body=bytes;
+ if(bytes[0]===31&&bytes[1]===139){
+    if(!window.DecompressionStream)throw new Error("请用支持 gzip 解压的新版浏览器。");
+    body=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ }
+ return new Response(body,{headers:{'Content-Type':'application/wasm'}});
+}
+"""+js
 put('index.js',js.encode())
 config_match=re.search(r'const GODOT_CONFIG = (.*?);',html)
 config=json.loads(config_match.group(1))
@@ -45,7 +65,10 @@ common=common.replace('</style>',"""#status{background:radial-gradient(ellipse a
 #canvas{width:100vw;height:100vh;touch-action:none}
 </style>""")
 icon=base64.b64encode((D/'kunlun'/'assets'/'seal.svg').read_bytes()).decode()
-common=common.replace('<title>','<meta name="application-name" content="Inkbound 0.1"><link rel="icon" href="data:image/svg+xml;base64,'+icon+'"><title>',1)
+common=common.replace('<title>','<meta name="application-name" content="Inkbound 0.1.1"><link rel="icon" href="data:image/svg+xml;base64,'+icon+'"><title>',1)
+keyfocus=(D/'authoring'/'keyfocus.js').read_text('utf8')
+assert '<script src="index.js"></script>' in common
+common=common.replace('<script src="index.js"></script>','<script>'+keyfocus+'</script><script src="index.js"></script>')
 def config_text(d):return 'const GODOT_CONFIG = '+json.dumps(d,separators=(',',':'))+';'
 page=common.replace(config_match.group(0),config_text(config)).replace('src="index.js"','src="./'+name['index.js']+'"')
 bundle['index.html']=page.encode('utf8')
@@ -58,7 +81,7 @@ temp.replace(toy)
 with ZipFile(toy) as z:
     assert not z.testzip()
     assert z.read(name['index.pck'])==data['index.pck']
-    assert z.read(name['index.wasm'])==data['index.wasm']
+    assert gzip.decompress(z.read(name['index.wasm']+'.gz'))==data['index.wasm']
 print('Toy',toy.stat().st_size,'expanded',sum(map(len,bundle.values())),'entry',len(bundle['index.html']))
 # No requests or server are required for local playback. Use the same loader path
 # as Godot's generated script, giving it streaming Responses for the two local files.

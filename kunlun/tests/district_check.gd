@@ -1,5 +1,6 @@
 extends SceneTree
 ## Season resources and the ownership of battle-plane coordinates.
+const Banks=preload("res://scripts/revetment.gd")
 const Valley=preload("res://scripts/valley.gd")
 const Grove=preload("res://scripts/grove.gd")
 const Seasons=preload("res://scripts/seasons.gd")
@@ -27,6 +28,20 @@ func _initialize():
 	# Collision and landmark data do not get rebuilt on chapter transitions.
 	assert(valley.high_rocks.size()==4)
 	assert(valley.gates.size()==3)
+	var largest=.0
+	for origin in valley.high_rocks:
+		var blocks=Banks.cylinders(valley,origin)
+		assert(blocks.size()==7)
+		for j in Banks.SEGMENTS:
+			var a=Banks.edge(origin[1],TAU*j/Banks.SEGMENTS,blocks)
+			var b=Banks.edge(origin[1],TAU*(j+1)/Banks.SEGMENTS,blocks)
+			for k in 4:
+				var p=a.lerp(b,k*.25)
+				var margin=INF
+				for o in blocks:margin=minf(margin,p.distance_to(o.p)-o.radius)
+				largest=maxf(largest,absf(margin))
+	print("Maximum terrace boundary error ",snapped(largest,.0001)," m")
+	assert(largest<.095)
 	for j in SITES.size():assert(valley.sites[j]==SITES[j])
 	var obstacles=valley.pillars.duplicate()
 	var placements=valley.props.duplicate(true)

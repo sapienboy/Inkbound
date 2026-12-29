@@ -6,6 +6,10 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 uniform sampler2D sheet : source_color, repeat_disable, filter_nearest;
 uniform sampler2D regions : repeat_disable, filter_nearest;
 uniform vec2 pivot;
+uniform bool veil = false;
+uniform vec3 player;
+uniform float airborne=0.;
+uniform float fury=0.;
 uniform float dusk;
 uniform vec2 flare;
 uniform float flash;
@@ -23,7 +27,7 @@ void vertex(){
     VERTEX.xy = (VERTEX.xy*region.xy+shift)/20.;
     // The front feet can project below the pelvis. Bring the paper forward
     // along the camera ray without moving any pixel in screen space.
-    VERTEX.z += max(0.,region.w+region.y-pivot.y-1.)*.09191;
+    VERTEX.z += max(0.,region.w+region.y-pivot.y-airborne-1.)*.09191;
     wp = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     fx = INSTANCE_CUSTOM.zw;
 }
@@ -31,6 +35,15 @@ void vertex(){
 void fragment(){
     vec4 pix=texture(sheet,at);
     if(pix.a<.51) discard;
+    if(veil){
+        // Only the monster's paper yields near the player's silhouette.
+        // Ground hazards and HUD are separate passes with no opacity change.
+        vec3 delta=wp-player;
+        vec2 distance_xy=vec2(delta.x,(-.478*delta.z+.878*delta.y)*.74);
+        float cover=1.-smoothstep(.64,1.31,length(distance_xy));
+        float dither=fract(52.98*fract(dot(floor(FRAGCOORD.xy*.5),vec2(.06711,.005837))));
+        if(cover*.81>dither)discard;
+    }
     vec3 c=pix.rgb;
     if(fx.y>2.5){
         float d=fract(52.98*fract(dot(floor(FRAGCOORD.xy*.5),vec2(.06711,.005837))));
@@ -41,6 +54,7 @@ void fragment(){
         c=mix(c,vec3(.76,.19,.088),.18);
         if(pix.r>.64 && pix.g<.45) c=vec3(1.,.577,.221);
     }
+    if(fury>.0 && pix.r-pix.b>.204)c+=vec3(.53,.19,.031)*fury;
     c*=mix(vec3(1.),vec3(.811,.912,1.032),dusk);
     c+=vec3(.39,.235,.107)*(1.-smoothstep(.166,8.8,distance(vec2(wp.x,-wp.z),flare)))*flash;
     c=mix(c,vec3(1.,.938,.757),fx.x*.878);

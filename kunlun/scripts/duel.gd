@@ -14,10 +14,16 @@ var break_by=[0,0,0]
 var breach_early=false
 var break_invoked=false
 var break_id=-1
+var second_break_id=-1
 var respond_at=.0
 var shielded_damage=.0
 var counters=0
 var last_cut=-1.
+var pursuits=0
+var answered=false
+var break_mode=-1
+var pursuit_ready:bool:
+	get:return staggered and not answered and break_mode in [0,1] and boss.ward<=.0 and not ended
 var breach_live:bool:
 	get:return boss!=null and boss.alive and boss_enraged==breach_phase and time<breach_until and boss.ward<=0.
 var staggered:bool:
@@ -87,7 +93,9 @@ func turn_attack(method:int):
 		var q=wild_casts[i]
 		if q.owner==boss and not q.resolved:wild_casts.remove_at(i)
 	breach_until=.0
-	stagger_until=time+STAGGER
+	break_mode=method
+	answered=false
+	stagger_until=time+(STAGGER+.392 if method<2 else STAGGER-.25)
 	breach_count+=1
 	break_by[method]+=1
 	boss.stun=STAGGER
@@ -104,7 +112,29 @@ func turn_attack(method:int):
 	pause_hit(.481,.048)
 	energy=minf(100.,energy+14.)
 	sounds.append("breakseal")
-	notify(["踏险断招","绝式断招","破甲断招"][method]+"　·　追击",1.09)
+	notify(["踏险断招　·　追剑","绝式断招　·　追剑","破甲断招　·　伤害提高"][method],1.09)
+
+func pursue()->bool:
+	if not pursuit_ready:return false
+	answered=true
+	pursuits+=1
+	var at=boss.pos
+	var angle=(at-p).angle()
+	var height=boss.eye
+	# A spectral sword falls at the exposed body, even while the player is mid-cast.
+	# This uses the normal phase gate. It cannot skip the halfway transformation.
+	fx("pursuit",at,.571,angle,4.36,BARE,true,p,height)
+	shield=maxf(shield,.369)
+	energy=minf(100.,energy+18.)
+	pause_hit(.63,.04)
+	var force=boss.max_hp*.051/maxf(.51,power)+94.+kit.rank*5.
+	strike(boss,force,angle,BARE,true,1.52)
+	for v in active:
+		if v==boss or not v.alive or v.pos.distance_squared_to(at)>19.01:continue
+		if world.cast(at,v.pos,.056,world.terrain(at)+1.17)<.999:continue
+		strike(v,89.+kit.rank*22.,(v.pos-at).angle(),BARE,true,2.12)
+	if not boss_enraged or staggered:notify("追剑　·　蓄气 +18",.94)
+	return true
 
 func deflect_dash()->bool:
 	if not aimed_at_hero():return false
@@ -112,6 +142,7 @@ func deflect_dash()->bool:
 	return true
 
 func ready_single(id:int):
+	second_break_id=-1
 	if not breach_live:return
 	break_invoked=true
 	respond_at=time
@@ -119,14 +150,15 @@ func ready_single(id:int):
 
 func guard_impact(id:int,heavy:bool):
 	if not breach_live:return
-	if break_invoked and id==break_id and time-respond_at<=1.19:
+	if break_invoked and (id==break_id or id==second_break_id and time-respond_at>.46) and heavy and (.032 if second_break_id>=0 else .107)<=time-respond_at and time-respond_at<=1.19:
+		if world.cast(p,boss.pos,.067,world.terrain(p)+.992)<.999:return
 		turn_attack(1)
 		return
 	if not (heavy and id==BARE or id in [9,18,39]):return
 	# Automatic weapons can prime the opening, but cannot complete it alone.
 	if last_cut+.128>time:return
 	last_cut=time
-	if id==BARE:
+	if id==BARE and p.distance_squared_to(boss.pos)<=16.:
 		breach_marks+=1
 		if breach_marks>=2:turn_attack(2)
 	else:breach_marks=maxi(1,breach_marks)

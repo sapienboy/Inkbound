@@ -156,6 +156,7 @@ func petals(at:Vector2,r:float,lift:float,u:float,vivid:bool):
 func relic_rune(x):
 	var u=minf(1.,x.age/x.delay)
 	var pt=project(x.p,.04)
+	if not visible_point(pt,111.) and x.what!="board":return
 	var r=x.r*pp
 	match x.what:
 		"sky":
@@ -191,7 +192,9 @@ func relic_rune(x):
 			draw_circle(start,5.,fade(INK,.964))
 			draw_circle(end,5.,fade(WHITE,.969))
 			ellipse(end,5.,1.,fade(INK,.917),1.,.0,TAU,14)
-		"lotus":petals(pt,12.+2.*sin(t*3.15),6.,u,false)
+		"lotus":
+			if dense:masters.prop(self,12,pt-Vector2(0.,5.),24.,floori(t*8.),.0,.76)
+			else:petals(pt,12.+2.*sin(t*3.15),6.,u,false)
 		"darts":pass
 
 func resonance(x):
@@ -243,7 +246,8 @@ func chain_link(start:Vector2,end:Vector2,k:float,lit:bool):
 	var points=PackedVector2Array([start,root,end])
 	draw_polyline(points,fade(INK,k*.91),3.79)
 	draw_polyline(points,fade(GOLD,k*.98),1.631)
-	var n=mini(12,floori(start.distance_to(end)/11.))
+	if dense and not lit:return
+	var n=mini(5 if dense else 12,floori(start.distance_to(end)/11.))
 	for j in n:
 		var z=(j+.5)/n
 		var pt=start.lerp(end,z)+Vector2(0.,(1.-absf(2.*z-1.))*3.57)
@@ -296,7 +300,17 @@ func motif(e,u:float):
 			draw_line(pos-up*.711,pos+up*.73,fade(RED,1.),1.917)
 			draw_line(pos+n,pos-n,fade(BERRY,1.),1.413)
 			glow(pos,14.,14.,GOLD,.538)
-		"lotus":petals(at,r*(.43+.57*sin(u*2.198)),u*21.,u,true)
+		"lotus":
+			var spread=clampf(r*(.32+.617*sin(u*2.431)),10.,61.)
+			var signal_=(1.-smoothstep(.47,.991,u))*amount
+			glow(at,spread,spread*.62,ORANGE,.392*signal_)
+			masters.prop(self,12,at-Vector2(0.,spread*.144),spread*1.42,roundi(15.*u),.177*(1.-u),signal_)
+			if not small:
+				for i in (4 if dense else 9):
+					var v=Vector2.from_angle(i*2.39+u*.74)
+					var h=at+v*Vector2(1.,d)*spread*u-Vector2(0.,sin(u*PI)*(14.+i*2.))
+					splinter(h,h+v*9.,2.937,fade(RED,signal_))
+					splinter(h,h+v*7.,1.16,fade(GOLD,signal_))
 		"palm":
 			var rim=r*(1.-k**3)
 			var v=Vector2(cos(e.a),-sin(e.a)*d)
@@ -342,7 +356,7 @@ func itinerary():
 		for pt in b.trial_targets:
 			var at=project(pt)
 			var lit=b.trial==0
-			var r=pp*(4.5 if lit else 2.)
+			var r=pp*(4.5 if lit else 2.083)
 			var pos=at+Vector2(0.,-23.+sin(t*2.5)*2.)
 			glow(at,r,r*d,MINT,.247)
 			ellipse(at,r,d,fade(INK,.788),2.943)
@@ -364,33 +378,56 @@ func itinerary():
 					var a=t*.871+j*TAU/5.
 					ellipse(at,r*.768,d,WHITE,1.444,a,a+.68,8)
 
+var masters=preload("res://scripts/masterstrokes.gd").new()
+var answers=preload("res://scripts/reversal_art.gd").new()
 func ornaments():
 	var busy=b.kit.picked.size()>=8
 	var lead=b.ultimate_id if b.ultimate>0. else b.kit.highlighted
 	vault_layer(lead,busy)
+	var extras=0
 	for x in b.runes:
-		amount=.916 if x.id==lead or x.big else .649
+		if dense and x.id!=lead:
+			if extras>=6:continue
+			extras+=1
+		amount=.939 if x.id==lead else .427 if dense else .753
 		relic_rune(x)
 	if b.shade>0.:
-		amount=.921 if b.shade_big else .661
-		umbrella()
+		amount=.924 if lead==16 else .387 if dense else .619
+		if dense and lead!=16:
+			ellipse(project(b.p,.372),pp*(5.321 if b.shade_big else 3.58),d,fade(GOLD,.961),1.47)
+		else:umbrella()
 	for q in b.circles:
-		amount=.842 if lead==17 else .562
+		amount=.842 if lead==17 else .292 if dense else .562
 		resonance(q)
 	if b.linked:
 		var prior=null
-		amount=1. if lead==13 or b.binding_storm else .786
+		amount=.935 if lead==13 else .338 if dense else .735
 		for enemy in b.linked:
 			if not enemy.alive:continue
 			var v=project(enemy.pos,.847)
-			if prior:chain_link(prior,v,.947,b.binding_storm and not small)
+			if prior:chain_link(prior,v,.947,b.binding_storm and not small and (not dense or lead==13))
 			prior=v
+	var traced=0
+	var kinds={}
 	for q in b.paths:
-		amount=1. if lead==q.id else .812 if not busy or q.big else .627
+		if dense and lead!=q.id:
+			if traced>=8 or kinds.get(q.id,0)>=3:continue
+			kinds[q.id]=kinds.get(q.id,0)+1
+			traced+=1
+		amount=1. if lead==q.id else .463 if dense else .812 if not busy or q.big else .627
 		if small and lead!=q.id:amount*=.78
 		moving(q)
-	for e in b.events:
-		amount=1. if e.id==lead or e.name in ["palm","tag","pierce"] else .829 if e.big or not busy else .584
+	var keep=0
+	for i in range(b.events.size()-1,-1,-1):
+		var e=b.events[i]
+		if e.name not in ["knot","pierce","wingcut","glow","crosscut","link","tag","bloom","crag","splash","lotus","palm"]:continue
+		var front=e.id==lead or e.id==b.BARE or e.name in ["palm","tag","pierce"]
+		if dense and not front:
+			if keep>=6 or e.age>e.life*.771:continue
+			keep+=1
+		amount=1. if front else .462 if dense else .813 if e.big or not busy else .584
 		motif(e,clampf(e.age/e.life,.0,1.))
 	amount=1.
+	masters.show(self)
 	itinerary()
+	answers.show(self)

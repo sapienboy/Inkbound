@@ -134,6 +134,23 @@ func trail(f):
 			f.glint(c+Vector2(8.,-20.+sin(f.t*5.2)*2.),5.,PAPER,.929)
 			f.ellipse(c,12.,f.d,SKY,1.)
 		else:pointer(f,b.herb_spot,false)
+	var trip=b.byway
+	if trip.active:
+		if trip.selection==1:ring(f,f.project(trip.spots[1]),3.9*f.pp,trip.progress/6.,false)
+		else:ring(f,f.project(trip.spots[0]),5.8*f.pp,trip.stage/3.)
+	elif trip.available(b):
+		for i in 2:
+			var at=f.project(trip.spots[i])
+			if not f.visible_point(at,57.):continue
+			var col=HONEY if i==0 else SKY
+			ring(f,at,2.68*f.pp,trip.hold/trip.ENTRY if trip.hover==i else .0,i==0)
+			f.glow(at-Vector2(0.,12.),32.,26.,col,.56)
+			if i==0:f.draw_texture_rect(FLAG,Rect2(at-Vector2(12.,41.),Vector2(28.,43.)),false)
+			else:
+				for j in 3:
+					var a=fposmod(f.t*.71+j*.332,1.)
+					f.ellipse(at,6.+a*25.,f.d,Color(SKY,1.-a),1.)
+					f.glint(at+Vector2(sin(j*2.073)*8.,-24.*a),4.,PAPER,1.-a)
 	if b.trial<0:return
 	if b.trial!=10:pointer(f,b.objective(),true)
 	for i in b.trial_targets.size():
@@ -142,21 +159,14 @@ func trail(f):
 		if not f.visible_point(c,116.):continue
 		var k=b.trial_progress/b.trial_goal
 		match b.trial:
-			0,8:
-				ring(f,c,(4.5 if b.trial==0 else 5.5)*f.pp,k)
-				if b.trial==0:
-					f.splinter(c+Vector2(0,3),c-Vector2(0,23),2.,INK)
-					f.glow(c-Vector2(0.,22.),16.,19.,GOLD,.79)
-					f.draw_rect(Rect2(c-Vector2(4,24),Vector2(9,11)),WINE)
-					f.draw_rect(Rect2(c-Vector2(3,23),Vector2(7,9)),GOLD)
-					f.glint(c-Vector2(0,18),6.,PAPER,.87)
-				else:
-					for j in 5:
-						var a=j*1.257+f.t*1.8
-						var at=c+Vector2(cos(a),sin(a)*f.d)*18.-Vector2(0.,6.)
-						f.glint(at,4.,HONEY,.92)
-			2,5:
-				ring(f,c,2.083*f.pp if b.trial==2 else .88*f.pp)
+			8:
+				ring(f,c,5.5*f.pp,k)
+				for j in 5:
+					var a=j*1.257+f.t*1.8
+					var at=c+Vector2(cos(a),sin(a)*f.d)*18.-Vector2(0.,6.)
+					f.glint(at,4.,HONEY,.92)
+			5:
+				ring(f,c,.88*f.pp)
 				var r=f.t*.74
 				for j in 4:
 					var v=Vector2.from_angle(j*PI*.5+r)*Vector2(1.,f.d)*10.

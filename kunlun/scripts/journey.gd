@@ -27,6 +27,8 @@ var wave_name:String:
 var boss_name:String:
 	get:return GUARDIANS[act_index]
 
+func bounty()->float:return 2. if chapter>=3 else 4.
+
 func elite_drop(_v:Creature):
 	elite_kills+=1
 	if elite_kills%5==0 and kit.picked:prize(-1,true,"炼宝　")
@@ -55,6 +57,8 @@ func begin_section():
 	transition()
 	origin_time=time
 	blockade.restart(self)
+	byway=Ways.new()
+	byway.reset(self)
 	event_seen=false
 	chapter_steps=0
 	chapter_slain=kills
@@ -125,6 +129,7 @@ func spawn_lord():
 	boss=create(KING,opening(p,8.51,travel+.911,1.34))
 	boss_began=time
 	boss.aspect=act_index
+	sounds.append("lord"+str(act_index))
 	boss.max_hp=Road.max_health(chapter)
 	boss.hp=boss.max_hp
 	if act_index>=3:custom_lord(boss,act_index)
@@ -237,6 +242,15 @@ func special_foe(index:int,at:Vector2)->Creature:
 				break
 	return create_species(id,at)
 
+func elite_entry(v:Creature):
+	if chapter<2 or v.kind!=ELITE:return
+	# Only the first telegraphed move. Copied summons, minions and kings get no protection.
+	if v.species==24:v.touch_after=time+1.18
+	if chapter>=3 and v.species in [10,25]:v.armor=maxf(v.armor,.197)
+	v.cooldown=.113
+	v.armor_until=time+1.367
+	v.control_after=maxf(v.control_after,v.armor_until)
+
 func band():
 	wave_id+=1
 	var q=ferocity
@@ -263,6 +277,7 @@ func band():
 			_:v=special_foe(local[i%local.size()],loc)
 		v.champion=true
 		v.cooldown=.549+i*.173
+		elite_entry(v)
 		if v.kind<ELITE:
 			v.hp=roundi(v.max_hp*(1.52+.19*q))
 			v.max_hp=v.hp
@@ -321,9 +336,13 @@ func form_pack(dt:float):
 			v.champion=time>52.
 		else:
 			var picks=Road.CHIEFS[chapter%6]
-			v=special_foe(picks[chapter_steps%picks.size()],here)
+			var nth=chapter_steps-floori(chapter_steps/4.)
+			var id=picks[nth%picks.size()]
+			if id==24:here=opening(p,3.48,travel+.876,.807)
+			v=special_foe(id,here)
+		elite_entry(v)
 		chapter_steps+=1
-		next_elite+=maxf(10.,19.34-q*1.941)
+		next_elite+=maxf(10.,19.34-q*1.941)*(.84 if chapter>=3 else 1.)
 		if time<24.:notify("赤角现身　·　留意冲锋")
 	if remaining<=.001 and not boss:spawn_lord()
 	trial_tick(dt)

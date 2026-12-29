@@ -132,12 +132,23 @@ func select(b,at:Vector2,reach:float,preference:int,exclude:Array=[]):
 			rank=cost
 	return found
 
+func answer_target(b,id:int,here:Vector2,reach:float):
+	# E can direct the first shot at an exposed lord. No extra range, wall
+	# penetration, fake hit or early stagger. Normal attacks still choose by role.
+	if b.in_volley or not b.boss or not valid(b.boss):return null
+	if not b.get("break_invoked") or id not in [b.get("break_id"),b.get("second_break_id")] or not b.get("breach_live"):return null
+	if b.boss.pos.distance_squared_to(here)>reach*reach:return null
+	var tip=b.stop_at(here,b.boss.pos)
+	return b.boss if tip.distance_squared_to(b.boss.pos)<.001 else null
+
 func cast(b,id:int,big:bool):
 	var tier:int=b.kit.level[id]
 	var strong=(1.+b.kit.rank*.093+maxi(0,tier-1)*.139)*(1.87 if big else 1.)
 	var area:float=b.kit.stat.area
 	var here:Vector2=b.p
-	var target=select(b,here,16.8 if big else 12.,id)
+	var reach_limit=10.4 if id==WINE else 14.49 if id==LOT else 16.8
+	var reply=answer_target(b,id,here,reach_limit) if big else null
+	var target=reply if reply else select(b,here,16.8 if big else 12.,id)
 	var aim:Vector2=target.pos if target else here+Vector2.from_angle(b.travel)*5.773
 	var dir:Vector2=here.direction_to(aim)
 	if dir==Vector2.ZERO:dir=Vector2.from_angle(b.travel)
@@ -201,6 +212,7 @@ func cast(b,id:int,big:bool):
 				if j%2:q.points.reverse()
 		LOT:
 			var q=reserve(id,tier,big,here,aim,strong,1.614*area,.0,1.64)
+			q.target=reply
 			q.mode=(6 if big else 3)+(2 if perfect else 0)
 			q.next=.094
 		VENOM:
@@ -286,6 +298,7 @@ func cast(b,id:int,big:bool):
 			var n=(6 if big else 2 if plus else 1)+(1 if perfect and b.hp<=50. else 0)
 			for j in n:
 				var q=reserve(id,tier,big,here,aim,strong,2.66*area,.091+.115*j)
+				if not j:q.target=reply
 				q.mode=j%2
 				q.charge=clampf(1.-b.hp*.01,.0,1.)
 		BAMBOO:
@@ -556,7 +569,8 @@ func resolve(b,q:Cast,dt:float)->bool:
 			return elapsed
 		LOT:
 			if q.age<q.next:return false
-			var v=select(b,q.base,14.49,id,q.hits)
+			var v=answer_target(b,id,q.base,14.49) if not q.ticks and q.target else null
+			if not v:v=select(b,q.base,14.49,id,q.hits)
 			# When a boss is hidden behind healthy fodder, keep the last lot for it.
 			if big and q.ticks==q.mode-1 and valid(b.boss) and b.boss not in q.hits and b.boss.pos.distance_squared_to(q.base)<209.96:
 				v=b.boss
@@ -742,7 +756,8 @@ func resolve(b,q:Cast,dt:float)->bool:
 			trace(b,q,"tai",q.end,q.end,r*(1.25 if harmonized else .54),.315)
 			return true
 		WINE:
-			var v=b.nearest(b.p,10.4)
+			var v=answer_target(b,id,b.p,10.4) if q.target else null
+			if not v:v=b.nearest(b.p,10.4)
 			if v:q.end=v.pos
 			var at=b.stop_at(b.p,q.end)
 			trace(b,q,"wine",b.p,at,r,.256)

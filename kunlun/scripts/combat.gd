@@ -48,6 +48,13 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 	if not v or not v.alive or ended or v.ward>0.:return
 	var before=v.hp
 	if ink_source>=0:id=ink_source
+	if v.armor_until>time:
+		var directed=strong and ((id==BARE and (flash_step>0. or dash>0.)) or (not in_volley and ultimate>0. and id==ultimate_id))
+		if directed:
+			v.control_after=.0
+			v.armor_until=.0
+			fx("block",v.pos,.24,angle,1.31,id,true,Vector2.ZERO,v.eye)
+		else:base*=.49
 	# Repeated hits on the same body within one volley lose force. Splash on
 	# a second target stays intact, rewarding careful crowd positioning.
 	if id==5 and kit.level[5]==3:
@@ -155,6 +162,7 @@ func relic_cast(id:int,strong:bool=false):
 	var area=kit.stat.area
 	var force=(1.+kit.rank*.093+maxi(tier-1,0)*.139)*(1.864 if big else 1.)
 	var pool=shortlist(p,16.695 if big else 11.98)
+	if big:prioritize(p,pool)
 	var aim=cast_target(id,big,pool)
 	var a=(aim-p).angle()
 	var dir=Vector2.from_angle(a)
@@ -376,7 +384,8 @@ func burst_rune(x,dt:float)->bool:
 			if x.big or n and time>=bloom_heal_after:
 				if not x.big:bloom_heal_after=time+3.92
 				var before=hp
-				hp=minf(100.,hp+ (2. if kit.level[12]>=3 else 1.))
+				var full=kit.level[12]>=3 and not (x.big and in_volley and chapter>=3)
+				hp=minf(100.,hp+(2. if full else 1.))
 				lotus_health+=hp-before
 		"board":
 			sweep_segment(x.p,x.end,x.r,x.dmg,14,x.big,1.189)
