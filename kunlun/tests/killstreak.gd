@@ -16,6 +16,7 @@ func run():
 	game=Game.new()
 	game.automated=true
 	root.add_child(game)
+	game.easy=false
 	game.low=false
 	game.quiet=false
 	game.no_music=false

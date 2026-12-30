@@ -2,9 +2,10 @@ from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile,ZIP_DEFLATED
-import os,threading,subprocess,functools,sys
+import re,os,threading,subprocess,functools,sys
 D=Path(__file__).resolve().parents[1]
-dist=D/'release'/'v0.1.1'
+VERSION=re.search(r'^config/version="([0-9.]+)"', (D/'kunlun/project.godot').read_text('utf8'), re.M)[1]
+dist=Path(os.environ.get('INKBOUND_BUILD_DIR',D/'release'/('v'+VERSION))).resolve()
 web=dist/'web'
 (D/'review').mkdir(exist_ok=True)
 archive=dist/'一念斩万妖-Toy.zip'

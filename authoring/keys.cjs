@@ -4,6 +4,7 @@
 const {chromium}=require('playwright-core')
 const {spawnSync}=require('node:child_process')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+const version=fs.readFileSync(path.resolve(__dirname,'../kunlun/project.godot'),'utf8').match(/^config\/version="([0-9.]+)"/m)[1]
 const here=path.resolve(__dirname,'../review/position')
 fs.mkdirSync(here,{recursive:true})
 const scan=`
@@ -22,7 +23,7 @@ async function run(){
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
    page.on('console',m=>{if (/SCRIPT ERROR|SHADER ERROR/.test(m.text())) errors.push(m.text().slice(0,160))})
-   const url=process.env.URL||require('node:url').pathToFileURL(path.resolve(__dirname,'../release/v0.1.1/一念斩万妖.html')).href
+   const url=process.env.URL||require('node:url').pathToFileURL(path.resolve(process.env.INKBOUND_BUILD_DIR || path.resolve(__dirname,'../release/v'+version),'一念斩万妖.html')).href
    await page.goto(url,{waitUntil:'load',timeout:66000})
    await page.locator('#status').waitFor({state:'hidden',timeout:64000})
    await page.waitForTimeout(1299)

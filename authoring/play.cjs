@@ -1,6 +1,7 @@
 'use strict'
 const {chromium}=require('playwright-core')
 const fs=require("node:fs"),path=require('node:path'),assert=require('node:assert/strict')
+const version=fs.readFileSync(path.resolve(__dirname,'../kunlun/project.godot'),'utf8').match(/^config\/version="([0-9.]+)"/m)[1]
 const here=path.resolve(__dirname,'../review')
 fs.mkdirSync(here,{recursive:true})
 async function play(br,mobile){
@@ -26,7 +27,7 @@ async function play(br,mobile){
  }
  const click=async(x,y)=>mobile?page.touchscreen.tap(...point(x,y)):page.mouse.click(...point(x,y))
  try{
-    const url=process.env.OFFLINE?require('url').pathToFileURL(path.resolve(__dirname,'../release/v0.1.1/一念斩万妖.html')).href:process.env.URL
+    const url=process.env.OFFLINE?require('url').pathToFileURL(path.resolve(process.env.INKBOUND_BUILD_DIR || path.resolve(__dirname,'../release/v'+version),'一念斩万妖.html')).href:process.env.URL
     await page.goto(url,{waitUntil:'load',timeout:74500})
     await page.locator('#status').waitFor({state:'hidden',timeout:62000})
     await delay(2230)
@@ -39,7 +40,7 @@ async function play(br,mobile){
     await click(253,549)
     await delay(265)
     if(!mobile){
-        await page.keyboard.down('w');await delay(391);await page.keyboard.press('Shift')
+        await page.keyboard.down('w');await delay(391);await page.keyboard.press('Space')
         await delay(155);await page.keyboard.up('w')
         await page.keyboard.press('m')
     }else{
@@ -49,21 +50,21 @@ async function play(br,mobile){
     await shot('map')
     if(mobile){await page.setViewportSize({width:851,height:393});await delay(369);await shot('rotated')}
     await click(800,750);await delay(248)
-    if(mobile)await click(66,69);else await page.keyboard.press("q")
-    await delay(195)
-    if(mobile)await click(66,69);else await page.keyboard.press("2")
-    await delay(460)
     await shot('fight')
-    if(mobile)await click(1377,591);else await page.keyboard.press('e')
-    await delay(460)
-    await shot('single')
-    await delay(1233)
-    if(mobile)await click(1467,754);else await page.keyboard.press('Space')
-    await delay(336)
-    await shot('burst')
-    await delay(2757)
+    if(mobile)await click(1455,752)
+    else await page.mouse.click(...point(899,505),{button:'right'})
+    await delay(273)
+    await shot('dash')
+    await delay(1640)
+    await shot('auto')
+    await delay(3980)
     await shot('choice')
-    await click(800,482)
+    if(mobile)await click(800,482)
+    else{
+        await page.keyboard.press('ArrowRight')
+        await delay(137)
+        await page.keyboard.press('Space')
+    }
     await delay(1258)
     await shot('late')
     console.log(label,'status',all,'errors',err.slice(0,14))

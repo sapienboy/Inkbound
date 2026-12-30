@@ -31,6 +31,7 @@ func main():
 	g.automated=true
 	g.force_seed=4
 	root.add_child(g)
+	g.easy=false
 	g.resize()
 	await shot("title")
 	tap("guide")

@@ -15,7 +15,7 @@ PROJECT = ROOT / 'kunlun'
 REVIEW = ROOT / 'review'
 VERSION = re.search(r'^config/version="([0-9.]+)"', (PROJECT/'project.godot').read_text('utf8'), re.M)[1]
 PREFIX = 'Inkbound-v' + VERSION
-RELEASE = ROOT / 'release' / ('v' + VERSION)
+RELEASE = Path(os.environ.get('INKBOUND_BUILD_DIR', ROOT / 'release' / ('v' + VERSION))).resolve()
 
 def invoke(command, log, marker=None, timeout=240):
     log_file = REVIEW / (log + '.log')
@@ -52,7 +52,7 @@ def build():
                            ('court','PASS 43 illustrations'), ('map_labels','PASS chart positions'), ('streak','PASS calligraphy'), ('soundscape','PASS soundscape'),
                            ('swordplay_atlas','PASS 3172 silk'), ('yao_atlas','PASS 33 illustrations'),
                            ('duel_relics','issues=[]'),
-                           ('command_scope','PASS page input'), ('keyboard','PASS desktop'), ('vault','PASS relic vault'),('vault_audio','issues []'),
+                           ('command_scope','PASS page input'), ('easy_play','PASS assisted actions'), ('keyboard','PASS desktop'), ('vault','PASS relic vault'),('vault_audio','issues []'),
                            ('rivers','PASS 94'),('waystone','PASS checkpoint restore'),('menagerie','PASS 60'),
                            ('yao_pacts','PASS 38'), ('district_terrain','District terrain checks passed'),
                            ('footprints','Footfalls OK'),('vault_tactics','Tactical errors []')]:
@@ -61,6 +61,7 @@ def build():
             invoke(base + ['--script','res://tests/run.gd','--quit-after','5','--','--all'], 'runs', 'PASS full runs', timeout=4200)
         if args.test_only:
             return
+        shutil.copyfile(scratch/'Inkbound.ico', RELEASE/'Inkbound.ico')
         if os.name == 'nt':
             from brand_windows import compile_template
             folder = args.templates or Path(os.environ['APPDATA']) / 'Godot/export_templates/4.5.1.stable'
@@ -80,9 +81,17 @@ def build():
         shutil.copyfile(RELEASE / source, dest)
         files.append(dest)
     win = dist / (PREFIX + '-Windows-x64.zip')
-    about = f"一念斩万妖 · Inkbound {VERSION}\r\n解压后运行 Inkbound.exe。WASD 或方向键移动，Shift 瞬步，Q 换招，Tab 或 R 切领招，E 单放，空格齐鸣，I 万宝录，M 地图，Esc 暂停。\r\n每次破境选择神通后自动保存关间进度。离开后从该关起点续战。单放或瞬步断招后可按空格追剑。\r\n"
+    about = (f"一念斩万妖 · Inkbound {VERSION}\r\n"
+             "请先完整解压，再运行 Inkbound.exe。双击“创建桌面快捷方式.vbs”可在当前用户桌面放一枚朱印金剑。请保留游戏文件夹。\r\n"
+             "简易操作默认开启。WASD、方向键或拖动走位，空格或鼠标右键瞬步，满气自动齐鸣。\r\n"
+             "宝匣、心法和神通可用左右键选择，空格确认，也能直接点选。\r\n"
+             "Esc 暂停。关闭“简易操作”后，Shift 瞬步，E 单放或回锋，空格齐鸣或追剑。\r\n"
+             "每次破境选择神通后自动保存关间进度。离开后从该关起点续战。\r\n")
+    shortcut = (ROOT/'tools/shortcut.vbs').read_text('utf8').replace('\n','\r\n')
     with ZipFile(win, 'w', ZIP_DEFLATED, compresslevel=8) as z:
         z.write(RELEASE/'一念斩万妖.exe', 'Inkbound.exe')
+        z.write(RELEASE/'Inkbound.ico','Inkbound.ico')
+        z.writestr('创建桌面快捷方式.vbs', b'\xff\xfe'+shortcut.encode('utf-16-le'))
         z.writestr('入山须知.txt', about.encode('utf-8-sig'))
         z.write(PROJECT/'assets/Godot-notices.txt', 'licenses/Godot-notices.txt')
         z.write(PROJECT/'assets/Earshot-notices.txt', 'licenses/Earshot-notices.txt')

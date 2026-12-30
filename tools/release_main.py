@@ -47,10 +47,26 @@ def edition(path):
         return path.read_text('utf8')
     raise ValueError(path.name)
 
+def check_shortcut(archive):
+    icon = archive.read('Inkbound.ico')
+    sizes = [16, 24, 32, 48, 64, 128, 256]
+    require(struct.unpack_from('<HHH', icon) == (0, 1, len(sizes)), 'Windows 图标目录有误')
+    for i, side in enumerate(sizes):
+        w, h, planes, bits, size, off = struct.unpack_from('<BBxxHHII', icon, 6 + i * 16)
+        require((w or 256, h or 256, planes, bits)==(side, side, 1, 32), 'Windows 图标层级有误')
+        payload = icon[off:off+size]
+        require(len(payload)==size and payload.startswith(bytes.fromhex('89504e470d0a1a0a')) and
+                struct.unpack_from('>II', payload, 16)==(side, side), 'Windows 图标内容有误')
+    script = archive.read('创建桌面快捷方式.vbs').decode('utf-16').replace('\r\n','\n')
+    require(script==(ROOT/'tools/shortcut.vbs').read_text('utf8'), '快捷方式脚本及源文件不一致')
+    for text in ['SpecialFolders("Desktop")','"Inkbound.exe"','"Inkbound.ico"','shortcut.Save']:
+        require(text in script, '缺少快捷方式设置 ' + text)
+
 def check_playable():
     with ZipFile(DIST / (PREFIX + '-Windows-x64.zip')) as archive:
         check_zip(archive)
         check_game(archive.read('Inkbound.exe'))
+        check_shortcut(archive)
         about = archive.read('入山须知.txt').decode('utf-8-sig').splitlines()[0]
         require(about.endswith(' '+VERSION), 'Windows 说明不匹配')
         require(len([n for n in archive.namelist() if n.startswith('licenses/')])==5, '缺少许可')
@@ -86,7 +102,7 @@ def source_pack():
     with ZipFile(source) as archive:
         check_zip(archive)
         require(archive.comment.decode()==git('rev-parse','HEAD'), '源代码提交不一致')
-        for item in ['kunlun/project.godot','kunlun/assets/sprites/atlas.json','kunlun/scripts/game.gd','art/swordplay.blend','art/icons/vault.blend','art/ancients.blend','kunlun/assets/court/insights.png','kunlun/assets/court/boons.png','kunlun/assets/sound/score/rush.ogg','kunlun/assets/Earshot-notices.txt','docs/press/gate.png','docs/press/streak.png','README.md']:
+        for item in ['kunlun/project.godot','kunlun/assets/sprites/atlas.json','kunlun/scripts/game.gd','art/swordplay.blend','art/icons/vault.blend','art/ancients.blend','kunlun/assets/court/insights.png','kunlun/assets/court/boons.png','kunlun/assets/sound/score/rush.ogg','kunlun/assets/Earshot-notices.txt','tools/shortcut.vbs','kunlun/scripts/easy_play.gd','docs/press/gate.png','docs/press/streak.png','docs/press/choice.png','README.md']:
             require(archive.read(PREFIX+'/'+item)==(ROOT/item).read_bytes(), '源码包文件有异 '+item)
     require((DIST / (PREFIX + '-Gameplay.mp4')).stat().st_size > 1000000, '缺少演示视频')
     files=sorted(DIST.glob(PREFIX+'-*'))

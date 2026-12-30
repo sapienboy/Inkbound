@@ -2,6 +2,11 @@ extends Node
 const Waystone=preload("res://scripts/waystone.gd")
 const Gear=preload("res://scripts/loadout.gd")
 const PAGESIZE=15
+const CHOICES={"upgrade":"study","treasure":"take","crossroad":"boon"}
+var easy=true
+var helper=preload("res://scripts/easy_play.gd").new()
+var choice=0
+var show_focus=false
 const Land=preload("res://scripts/valley.gd")
 const Battle=preload("res://scripts/combat.gd")
 const Ink=preload("res://scripts/ink_view.gd")
@@ -70,6 +75,7 @@ func _ready():
 	add_child(sounds)
 	touch=DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	if setting.load("user://kunlun.cfg")==OK:
+		easy=setting.get_value("input","easy",true)
 		quiet=setting.get_value("audio","quiet",false)
 		no_music=setting.get_value("audio","no_music",quiet)
 		low=setting.get_value("display","low",false)
@@ -101,6 +107,7 @@ func _ready():
 
 func save():
 	if automated:return
+	setting.set_value("input","easy",easy)
 	setting.set_value("audio","quiet",quiet)
 	setting.set_value("audio","no_music",no_music)
 	setting.set_value("display","low",low)
@@ -141,12 +148,39 @@ func reset():
 	cursor=Vector2.ZERO
 
 func modal(s:String=""):
+	var back_to_chest=page=="inventory" and s=="treasure"
 	page=s
 	reset()
 	need_refresh=true
-	delay=.147 if s in ["upgrade","treasure","crossroad"] else .0
+	delay=.17 if s in CHOICES else .0
+	if not back_to_chest:
+		choice=0
+		show_focus=easy and not touch
+	if s in CHOICES:choice=clampi(choice,0,maxi(0,choice_count()-1))
 	panel.actions.clear()
 	panel.queue_redraw()
+
+func choice_count()->int:
+	if not battle:return 0
+	if page=="crossroad":return 3
+	if page=="treasure":return battle.kit.reserve.size()
+	if page=="upgrade":return battle.kit.insight.size()
+	return 0
+
+func choose_key(code:int)->bool:
+	if page not in CHOICES:return false
+	var count=choice_count()
+	if not count:return false
+	if code in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
+		choice=posmod(choice+(-1 if code in [KEY_LEFT,KEY_A] else 1),count)
+		show_focus=true
+		panel.queue_redraw()
+	elif code in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]:
+		action(CHOICES[page],choice)
+	elif code in [KEY_1,KEY_2,KEY_3]:
+		if code-KEY_1<count:action(CHOICES[page],code-KEY_1)
+	else:return false
+	return true
 
 func take_notes():
 	if not battle:return
@@ -162,6 +196,7 @@ func keep():
 	if data.is_empty():return
 	data["clock"]=playtime
 	data["first"]=first_choice
+	data["leader_fixed"]=helper.leader_fixed
 	data["old_catalog"]=seen_at_start.duplicate()
 	milestone=data
 	last_snapshot=playtime
@@ -184,6 +219,7 @@ func resume():
 	first_choice=milestone.get("first",true)
 	seen_at_start=milestone.get("old_catalog",library).duplicate()
 	enter_play()
+	helper.reset(milestone.get("leader_fixed",true))
 	panel.streak.recall(generation,battle)
 	return true
 
@@ -200,6 +236,7 @@ func begin(seed_id:int=-1):
 
 func enter_play():
 	generation+=1
+	helper.reset()
 	prev_bag=""
 	new_peak=false
 	selected=-1
@@ -333,12 +370,22 @@ func action(id:String,value:int=-1):
 			no_music=not no_music
 			if no_music:sounds.score.hush(sounds.score.songs)
 			save()
+		"controls":
+			easy=not easy
+			reset()
+			helper.follow_at=-1.
+			helper.next_target_check=.0
+			if easy and battle:
+				battle.set_form(0)
+				helper.seen=-1
+			save()
 		"low":
 			low=not low
 			save()
 		"settings","guide","credits","codex":modal(id)
 		"close","later":
 			if page=="inventory":modal(prev_bag)
+			elif page=="settings" and battle:modal("pause")
 			elif page not in ["crossroad","upgrade","ending"]:modal()
 		"pause":
 			if battle and not battle.ended:modal("pause")
@@ -369,16 +416,22 @@ func action(id:String,value:int=-1):
 				bag_page=floori(tab_order.find(selected)/float(PAGESIZE))
 		"lead":
 			if page=="inventory" and battle.kit.lead(selected):
+				helper.leader_fixed=true
 				battle.notify("领招　·　"+battle.Gear.ACT[selected],.98)
 				modal()
 		"form":
 			if battle and page in ["","inventory"]:battle.set_form(value)
 		"next":
 			if not battle or page!="":return
+			if battle.kit.picked.size()<2:return
+			helper.leader_fixed=true
 			battle.kit.cycle(value)
 			battle.notify("领招　·　"+battle.Gear.ACT[battle.kit.highlighted],.815)
 		"take":
-			if page=="treasure" and battle.claim(value)>=0:modal()
+			if page=="treasure" and battle.claim(value)>=0:
+				helper.last_pick=battle.time
+				if easy:helper.align(battle.kit)
+				modal()
 		"boon":
 			if page=="crossroad" and battle.boon(value):
 				outro=.0
@@ -389,7 +442,9 @@ func action(id:String,value:int=-1):
 				outro=.0
 				modal()
 		"study":
-			if page=="upgrade" and battle.study(value):modal()
+			if page=="upgrade" and battle.study(value):
+				helper.last_pick=battle.time
+				modal()
 		"burst","single":
 			if battle and page in ["","inventory"]:
 				var single=id=="single"
@@ -398,7 +453,9 @@ func action(id:String,value:int=-1):
 				var cast=not answer and battle.burst(single,selected if page=="inventory" and single else -1)
 				var used=single and page=="" and battle.terrain_cut.offer(battle)
 				if cast:
-					if page=="inventory":modal()
+					if page=="inventory":
+						if single:helper.leader_fixed=true
+						modal()
 					if sounds and not quiet:sounds.play("ult"+str(battle.ultimate_id))
 				elif answer:
 					if sounds and not quiet:sounds.play("counteredge")
@@ -434,6 +491,7 @@ func keyboard(e:InputEventKey):
 	if suspended_keys or e.ctrl_pressed or e.alt_pressed or e.meta_pressed:return
 	if not suspended_keys and code in MOVEMENT and battle and not battle.ended and page=="":keys[code]=true
 	if e.echo:return
+	if choose_key(code):return
 	if code==KEY_V:
 		action("sound")
 		return
@@ -451,6 +509,9 @@ func keyboard(e:InputEventKey):
 		elif page=="pause":action("close")
 		elif page=="" and not battle:action("enter")
 		return
+	if page=="" and not battle and code==KEY_SPACE:
+		action("enter")
+		return
 	if code==KEY_J and page in ["","pause","ending","bestiary"]:
 		action("bookback" if page=="bestiary" else "bestiary")
 		return
@@ -466,11 +527,6 @@ func keyboard(e:InputEventKey):
 		return
 	if code in [KEY_M,KEY_G]:
 		action("mapback" if page=="map" else "map")
-		return
-	if code in [KEY_1,KEY_2,KEY_3] and page in ["upgrade","treasure","crossroad"]:
-		if page=="upgrade":action("study",code-KEY_1)
-		elif page=="treasure":action("take",code-KEY_1)
-		elif page=="crossroad":action("boon",code-KEY_1)
 		return
 	if page=="inventory":
 		if code==KEY_E:action("single")
@@ -495,7 +551,7 @@ func keyboard(e:InputEventKey):
 		if not shift_spent:action("next",-1)
 		return
 	if code==KEY_R:action("next",-1)
-	if code==KEY_SPACE:action("burst")
+	if code==KEY_SPACE:action("dash" if easy else "burst")
 	if code==KEY_Q:action("form")
 	if code in [KEY_1,KEY_2,KEY_3,KEY_4]:action("form",code-KEY_1+1)
 	if code==KEY_0:action("form",0)
@@ -537,7 +593,7 @@ func _input(e:InputEvent):
 	elif e is InputEventScreenDrag:
 		if e.index==held:cursor=local_point(e.position)
 	elif e is InputEventMouseButton:
-		if e.button_index==MOUSE_BUTTON_RIGHT and e.pressed and not page:action("burst")
+		if e.button_index==MOUSE_BUTTON_RIGHT and e.pressed and not page:action("dash" if easy else "burst")
 		if e.pressed and page in ["inventory","bestiary"] and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:page_turn(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
 		if e.pressed and battle and not page and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			action("next",-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
@@ -546,6 +602,11 @@ func _input(e:InputEvent):
 			else:release(-2,e.position,e.canceled)
 	elif e is InputEventMouseMotion:
 		panel.hot=local_point(e.position)
+		if page in CHOICES and not touch:
+			var entry=panel.hit(panel.hot)
+			if entry and entry[1]==CHOICES[page]:
+				choice=entry[2]
+				show_focus=true
 		if held==-2:cursor=panel.hot
 		panel.queue_redraw()
 
@@ -583,7 +644,17 @@ func inspect():
 	if battle.kit.gate>=0:modal("crossroad")
 	elif battle.ultimate>.0:return
 	elif battle.kit.draw_insight():modal("upgrade")
-	elif battle.kit.boxes>0 and not first_choice and battle.ultimate<=.001:open_box()
+	elif easy:
+		if helper.can_open(battle):open_box()
+	elif battle.kit.boxes>0 and not first_choice:open_box()
+
+func advance(delta:float,motion:Vector2):
+	battle.tick(delta,motion)
+	if easy:
+		var command=helper.next_action(battle)
+		if command:action(command)
+	if sounds and not quiet:sounds.events(battle)
+	inspect()
 
 func _physics_process(delta:float):
 	if not ready_for_play or automated:return
@@ -610,10 +681,7 @@ func _physics_process(delta:float):
 		battle.freeze=maxf(0.,battle.freeze-delta)
 		battle.shake*=.857
 	else:
-		battle.tick(delta,dir())
-		if sounds and not quiet:
-			sounds.events(battle)
-		inspect()
+		advance(delta,dir())
 	need_refresh=true
 
 func _process(delta:float):

@@ -51,6 +51,7 @@ func run():
 	g.automated=true
 	root.add_child(g)
 	g.resize()
+	g.easy=false
 	g.low=false
 	g.quiet=false
 	g.no_music=false

@@ -6,7 +6,7 @@
 
 | 模块 | 位置 |
 | --- | --- |
-| 键鼠、触摸、菜单、暂停、关间存档 | `game.gd`、`interface.gd`、`folio.gd`、`streak.gd`、`waystone.gd` |
+| 键鼠、触摸、菜单、暂停、关间存档 | `game.gd`、`easy_play.gd`、`interface.gd`、`folio.gd`、`streak.gd`、`waystone.gd` |
 | 关卡时钟、妖潮、场地挑战、岔路 | `campaign.gd`、`journey.gd`、`field_trials.gd`、`blockade.gd`、`pilgrimage.gd` |
 | 妖兽、物理遮挡、命中与断招 | `encounter.gd`、`bestiary.gd`、`yao_pacts.gd`、`valley.gd`、`duel.gd` |
 | 兵招、法宝、合招、借势 | `blade.gd`、`combat.gd`、`loadout.gd`、`vault.gd`、`accord.gd`、`current.gd` |
@@ -24,15 +24,18 @@ python tools/build.py --godot godot
 python tools/release_main.py
 ```
 
-脚本复制一份临时工程，重新导入、运行规则和资源检查，再导出两端。Windows 版在模板副本中嵌入图标和版本资源。模板目录可用 `--templates` 指定。输出在 `release/v0.1.1/dist/`，构建和测试日志在 `review/`。
+脚本复制一份临时工程，重新导入、运行规则和资源检查，再导出两端。Windows 版在模板副本中嵌入图标和版本资源。Windows 压缩包另附 16 至 256 像素的七档图标及 UTF-16 编码的快捷方式脚本。完整解压后运行脚本，只在当前用户桌面创建快捷方式。脚本会保留同名的其他快捷方式。模板目录可用 `--templates` 指定。输出在 `release/v0.1.2/dist/`，构建和测试日志在 `review/`。
 
-Web ZIP 采用单线程模板。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.1.1/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `index.wasm.<内容摘要>.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
+Web ZIP 采用单线程模板。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.1.2/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `index.wasm.<内容摘要>.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
 
 ## 复测
 
 ```powershell
 python tools/build.py --godot godot --test-only
 python tools/build.py --godot godot --test-only --all-runs
+godot --headless --path kunlun --script res://tests/easy_play.gd
+godot --headless --path kunlun --script res://tests/easy_run.gd -- 4
+godot --path kunlun --script res://tests/easy_view.gd
 godot --path kunlun --script res://tests/interface.gd
 godot --path kunlun --script res://tests/album.gd
 godot --path kunlun --script res://tests/realtime.gd -- 9 2200 1920
@@ -43,6 +46,8 @@ godot --path kunlun --script res://tests/barrage.gd --disable-vsync -- 1920 nosa
 - `interface.gd` 走实际交互入口，部分战斗用固定布置加快覆盖。`album.gd` 用固定选项和连斩数检查桌面、手机横屏和竖握旋转。核对控制台的报错和断言，再打开输出图检查字距、点击热区与构图。
 - `realtime.gd` 用正常游戏时钟操作完整流程。参数依次是种子、战斗秒数上限和画面宽度。脚本为读菜单预留时间，禁止覆盖玩家进度。`barrage.gd` 直接布置满阶法宝和密集妖群，记录每帧耗时。
 - 对照战斗策略可运行 `godot --headless --path kunlun --script res://tests/duel_compare.gd -- 4 field`，把末尾换成 `auto` 或 `hold`。三种脚本分别比较主动借势、满气齐鸣和为妖王留气。
+
+`easy_play.gd` 检查操作切换、出招条件和选宝按键。`easy_run.gd` 用简易操作走完六关，`easy_view.gd` 录下窗口、横屏和旋转触屏布局，保存到 `review/easy-ui/`。`interface.gd` 和 `realtime.gd` 保留手动操作对照。
 
 导出后可复测打包版本。浏览器检查需要本地 Node.js、playwright-core、Chrome 兼容浏览器以及 Python Pillow。确保 Node 能在本地找到 playwright-core。Windows 检查通过独立测试窗口发出八个按键。
 
@@ -65,4 +70,4 @@ godot --headless --path kunlun --script res://tests/press_route.gd
 godot --path kunlun --fixed-fps 60 --resolution 1280x720 --script res://tests/film.gd --write-movie "$PWD/review/Inkbound.avi"
 ```
 
-将视频转为 H.264 和 AAC，保存为 `release/v0.1.1/dist/Inkbound-v0.1.1-Gameplay.mp4`。导出检查通过后，在干净的 main 上运行 `python tools/release_main.py --source` 生成完整源码包和校验文件。远端 main 与版本标签更新后，用 `python tools/release_main.py --verify` 再核对。上述脚本不会自行推送或发布。
+将视频转为 H.264 和 AAC，保存为 `release/v0.1.2/dist/Inkbound-v0.1.2-Gameplay.mp4`。导出检查通过后，在干净的 main 上运行 `python tools/release_main.py --source` 生成完整源码包和校验文件。远端 main 与版本标签更新后，用 `python tools/release_main.py --verify` 再核对。上述脚本不会自行推送或发布。

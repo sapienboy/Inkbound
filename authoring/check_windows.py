@@ -1,9 +1,10 @@
 """Exercise the packaged Godot game with isolated Win32 window messages."""
 from pathlib import Path
-import time, tempfile, subprocess, ctypes as ct
+import re,os, time, tempfile, subprocess, ctypes as ct
 from ctypes import wintypes as w
 ROOT=Path(__file__).resolve().parents[1]
-GAME=ROOT/"release"/"v0.1.1"/"一念斩万妖.exe"
+VERSION=re.search(r'^config/version="([0-9.]+)"', (ROOT/'kunlun/project.godot').read_text('utf8'), re.M)[1]
+GAME=Path(os.environ.get("INKBOUND_BUILD_DIR",ROOT/"release"/('v'+VERSION))).resolve()/"一念斩万妖.exe"
 dll=ct.windll.user32
 dll.GetWindowThreadProcessId.argtypes=[w.HWND,ct.POINTER(w.DWORD)]
 dll.PostMessageW.argtypes=[w.HWND,w.UINT,w.WPARAM,w.LPARAM]

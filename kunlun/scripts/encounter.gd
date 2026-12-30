@@ -358,7 +358,7 @@ func tick_loot(dt:float):
 					notify(Gear.NAMES[item]+"　·　"+Gear.USE[item],2.26)
 					fx("gift",p,.671,0.,2.79,item)
 				elif item==-1:
-					notify("收得宝匣　·　点左上角开匣")
+					notify("收得宝匣")
 					fx("find",p,.367)
 
 func form_pack(_dt:float):

@@ -4,7 +4,9 @@ from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
 import hashlib,gzip,base64,json,re,os
 D=Path(__file__).resolve().parents[1]
-R=D/'release'/'v0.1.1'; src=R/'web'
+VERSION=re.search(r'^config/version="([0-9.]+)"', (D/'kunlun/project.godot').read_text('utf8'), re.M)[1]
+R=Path(os.environ.get('INKBOUND_BUILD_DIR',D/'release'/('v'+VERSION))).resolve()
+src=R/'web'
 offline=R/'一念斩万妖.html'
 def digest(b):return hashlib.sha256(b).hexdigest()[:14]
 def write(p,b):
@@ -67,7 +69,7 @@ common=common.replace('</style>',"""#status{background:radial-gradient(ellipse a
 #canvas{width:100vw;height:100vh;touch-action:none}
 </style>""")
 icon=base64.b64encode((D/'kunlun'/'assets'/'seal.svg').read_bytes()).decode()
-common=common.replace('<title>','<meta name="application-name" content="Inkbound 0.1.1"><link rel="icon" href="data:image/svg+xml;base64,'+icon+'"><title>',1)
+common=common.replace('<title>','<meta name="application-name" content="Inkbound '+VERSION+'"><link rel="icon" href="data:image/svg+xml;base64,'+icon+'"><title>',1)
 keyfocus=(D/'authoring'/'keyfocus.js').read_text('utf8')
 assert '<script src="index.js"></script>' in common
 common=common.replace('<script src="index.js"></script>','<script>'+keyfocus+'</script><script src="index.js"></script>')

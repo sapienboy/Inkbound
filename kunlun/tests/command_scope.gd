@@ -28,6 +28,7 @@ func run():
 	g=Game.new()
 	g.automated=true
 	root.add_child(g)
+	g.easy=false
 	g.quiet=true
 	g.no_music=true
 	setup()

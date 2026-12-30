@@ -102,6 +102,7 @@ func film():
 	g=Game.new()
 	g.automated=true
 	root.add_child(g)
+	g.easy=true
 	g.touch=false
 	g.low=false
 	g.no_music=false
@@ -121,26 +122,36 @@ func film():
 	g.sounds.play("stamp")
 	var b=g.battle
 	note("bridge")
-	for j in 268:
-		if j==67:step_move(Vector2.DOWN)
-		if j==111:g.action("form",2)
-		if j==158:g.action("single")
-		if j==227:g.action("form",0)
-		live(Vector2.DOWN if b.p.y<19.51 else Vector2.RIGHT*.09,false)
-		await record()
-	for j in 600:
-		if b.kit.boxes and b.ultimate<=0.:break
-		live(pilot.roam(b),false)
-	assert(b.kit.boxes>0)
-	g.action("box")
-	assert(g.page=="treasure")
+	# The opening demonstrates the shipping defaults. A movement vector,
+	# one dodge and the ordinary choice controls are the only inputs.
+	for j in 1100:
+		if g.page!="":break
+		if b.freeze>0.:
+			b.freeze=maxf(.0,b.freeze-DT)
+			b.shake*=.857
+		else:
+			if j==67:step_move(Vector2.DOWN)
+			var direction=Vector2.DOWN if b.p.y<19.51 else Vector2.RIGHT*.09
+			g.advance(DT,direction if j<270 else pilot.roam(b))
+		if j<363 and g.page=="":await record()
+	assert(g.page in g.CHOICES)
+	print("FIRST CHOICE ",g.page)
 	note("chest")
 	for j in 121:
-		if j==39:g.panel.hot=Vector2(418,416)
+		g.delay=maxf(.0,g.delay-DT)
+		if j==42:g.choose_key(KEY_RIGHT)
 		await record()
-	g.delay=.0
-	g.action("take",0)
+	g.choose_key(KEY_SPACE)
+	assert(g.page=="")
+	g.action("pause")
+	note("controls")
+	for j in 117:
+		if j==27:g.panel.hot=Vector2(536,653)
+		if j==65:g.action("controls")
+		await record()
+	assert(not g.easy)
 	g.panel.hot=Vector2(-100,-100)
+	g.action("close")
 	gate(0)
 	b=g.battle
 	for i in 2800:
@@ -215,6 +226,7 @@ func film():
 	print("CHORUS ",seen.size()," of ",b.kit.picked.size()," HP ",b.hp)
 	assert(seen.size()==42)
 	g.home()
+	g.easy=true
 	note("end")
 	for j in 117:
 		fade=minf(1.,(117.-j)/54.)
