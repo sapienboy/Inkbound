@@ -23,6 +23,9 @@ window/size/resizable=true
 window/dpi/allow_hidpi=true
 window/handheld/orientation=4
 
+[editor]
+import/use_multiple_threads=false
+
 [physics]
 common/physics_ticks_per_second=60
 

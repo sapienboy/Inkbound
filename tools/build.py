@@ -47,7 +47,8 @@ def build():
         scratch.mkdir()
         shutil.copytree(PROJECT, project, ignore=shutil.ignore_patterns('.godot', '*~', '*.tmp'))
         base = [args.godot, '--headless', '--path', project]
-        invoke(base + ['--import'], 'import')
+        # Sprite sheets are imported serially. Allow time on slower disks.
+        invoke(base + ['--import'], 'import', timeout=720)
         for name, mark in [('land','LAND OK'), ('edges','PASS 576 full draws'), ('combat','PASS 18 normal'), ('flow','PASS timeline'), ('cels','edge contact 0'), ('seal','Seal '),
                            ('court','PASS 43 illustrations'), ('map_labels','PASS chart positions'), ('streak','PASS calligraphy'), ('soundscape','PASS soundscape'),
                            ('swordplay_atlas','PASS 3172 silk'), ('yao_atlas','PASS 33 illustrations'),
