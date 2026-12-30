@@ -1,7 +1,7 @@
 'use strict'
 // Verify the real WebGL drawing buffer, not just the CSS dimensions.
 // The screenshots in review/hd/browser/ include the two render-target sizes.
-const {chromium}=require('playwright-core')
+const {launch,syncPaint}=require('./qa_chrome.cjs')
 const path=require('node:path'), fs=require('node:fs'), assert=require('node:assert/strict')
 const {pathToFileURL}=require('node:url')
 const root=path.resolve(__dirname,'..')
@@ -13,11 +13,14 @@ fs.mkdirSync(out,{recursive:true})
 async function check(br,w,h,dpr,name,mobile=false){
  const page=await br.newPage({viewport:{width:w,height:h},deviceScaleFactor:dpr,isMobile:mobile,hasTouch:mobile})
  const errors=[]
- page.on('console',m=>{if(/SCRIPT ERROR|SHADER ERROR|ERROR:|WebGL: INVALID|Missing required/.test(m.text()))errors.push(m.text().slice(0,200))})
+ page.on('console',m=>{if(/SCRIPT ERROR|SHADER ERROR|ERROR:|Error calling method|WebGL: INVALID|Missing required|TypeError:/.test(m.text()))errors.push(m.text().slice(0,200))})
  page.on('pageerror',m=>errors.push(m.message.slice(0,200)))
  page.on('requestfailed',q=>errors.push(q.url().slice(-70)))
  const delay=ms=>page.waitForTimeout(ms)
- const shoot=label=>page.screenshot({path:path.join(out,name+'-'+label+'.png'),timeout:26000})
+ const shoot=async label=>{
+   await syncPaint(page)
+   return page.screenshot({path:path.join(out,name+'-'+label+'.png'),timeout:26000})
+ }
  function at(x,y){
    const {width,height}=page.viewportSize()
    const rotate=height>width
@@ -66,8 +69,7 @@ async function check(br,w,h,dpr,name,mobile=false){
      await page.keyboard.up('w')
    }
    await shoot('battle')
-   // A new offer can interrupt the fight between two samples.
-   // Exercise the inventory and pause via their own controls as well.
+   // Stored rewards should never interrupt the inventory or pause buttons.
    if(mobile){
      await tap(1540,52)
      await shoot('menu')
@@ -89,7 +91,7 @@ async function check(br,w,h,dpr,name,mobile=false){
 }
 
 ;(async()=>{
- const br=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--autoplay-policy=no-user-gesture-required']})
+ const br=await launch()
  try{
    if(process.env.URL){
      await check(br,1920,1080,1,'1080')

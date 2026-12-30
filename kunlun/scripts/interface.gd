@@ -180,14 +180,16 @@ func title():
 		var lit=keybox(start,"newrun")
 		ink_band(start,VERMILION if lit else Color(INK,.861))
 		stamp(582.,546.,"另起一局",30,SHELL)
-	text(110.,696.,"I N K B O U N D     /     "+str(ProjectSettings.get_setting("application/config/version"))+"  HD",19,Color(DIM,.879))
+	text(110.,696.,"I N K B O U N D     /     "+str(ProjectSettings.get_setting("application/config/version"))+"  HD    ·    破阵",19,Color(DIM,.879))
 	var x=89.
-	for it in [["guide","招式与操作"],["bestiary","妖谱"],["settings","设置"],["credits","制作"]]:
-		var width=186. if it[0]=="guide" else 127.
+	var menu=[["guide","招式与操作"],["bestiary","妖谱"],["settings","设置"],["credits","制作"]]
+	if g.native_exit:menu.append(["exit","退出游戏"])
+	for it in menu:
+		var width=186. if it[0]=="guide" else 172. if it[0]=="exit" else 127.
 		var h=keybox(Rect2(x,767.,width,89.),it[0])
-		stamp(x+width*.5,810.,it[1],30,GOLD if h else PAPER)
+		draw_label(Vector2(x+width*.5,810.),it[1],30,GOLD if h else PAPER,true,FONT,Color(DEEP,.9),width-11.)
 		x+=width
-		if it[0]!="credits":stroke_line(x,798,x,823,Color(GOLD,.65),1.)
+		if it!=menu.back():stroke_line(x,798,x,823,Color(GOLD,.65),1.)
 
 const LANDSCAPE=preload("res://assets/court/landscape.png")
 
@@ -295,8 +297,9 @@ func easy_controls():
 	var extra=ready and b.follow_step>.0
 	var trim=PALE if ready else BLUE
 	var ratio=clampf(1.-b.dash_cd/b.max_dash,.0,1.)
-	var caption="再踏" if extra else "瞬步"
-	var c=VERMILION if hover_dash or extra else INK
+	var counter=ready and b.pack.opportunity>=0
+	var caption="破阵" if counter else "再踏" if extra else "瞬步"
+	var c=VERMILION if hover_dash or extra or counter else INK
 	disc(p,r,Color(c,.954 if ready else .773),Color(trim,.56))
 	if ratio>.002:
 		draw_arc(p,r-1.,-.5*PI,-.5*PI+ratio*TAU,62,GOLD if ready else BLUE,3.24,true)
@@ -324,7 +327,7 @@ func shortcuts(busy:bool):
 	var cut=b.terrain_cut
 	var raised=cut.ready>0
 	var available=not busy and b.energy>=k.cost
-	var pay=("%.1f"%b.dash_cd if b.dash_cd>0. else "再踏" if b.follow_step>0. else "瞬步")
+	var pay=("%.1f"%b.dash_cd if b.dash_cd>0. else "破阵" if b.pack.opportunity>=0 else "再踏" if b.follow_step>0. else "瞬步")
 	var name=cut.TITLES[cut.ready] if raised else Gear.SHORT[k.highlighted]
 	var can_pay="免气" if raised and not available else str(k.cost)+"气"
 	var single=clampf(cut.ready_for/cut.HOLD if raised else .0 if busy else b.energy/k.cost,.0,1.)
@@ -372,7 +375,7 @@ func vitals():
 	stamp(56.,47.,Gear.FORMS[b.actual_form if b.form==0 else b.form],36,SHELL,.0,BRUSH)
 	var vitals_over=keybox(Rect2(102.,13.,213.,70.),"attributes")
 	if vitals_over:draw_label(Vector2(211.,94.),"属性  C",21,SHELL,true,FONT,INK)
-	text(102.,36.,Gear.REALMS[k.rank-1]+" "+str(k.grade)+"级",21,PALE,116.)
+	text(102.,36.,Gear.REALMS[k.rank-1]+" "+str(k.grade)+"级",21,PALE,102.)
 	stamp(250.,36.,str(ceili(b.hp))+" / "+str(b.max_hp),20,SHELL,93.)
 	solid(103.,52.,188.,8.,Color("526267"))
 	var size=188.*b.hp/b.max_hp
@@ -384,20 +387,25 @@ func vitals():
 		gems(Vector2(306.,56.),b.protections)
 		if b.byway.reserve_hit:draw_circle(Vector2(306.,37.),4.81,BLUE)
 	if cmd:draw_label(Vector2(52.,103.),"换招" if g.easy else "Q 换招",21,SHELL,true,FONT,INK)
-	var grab=keybox(Rect2(15,94,176,76),"bag")
 	var waiting=k.boxes>0
-	var plate=Rect2(25,104,135 if waiting or grab else 104,49)
-	ink_band(plate,Color(VERMILION,.946) if waiting or grab else Color(DEEP,.748))
-	if k.picked:badge(Vector2(51.,128.),k.highlighted,47.)
-	elif g.easy and not waiting:stamp(plate.get_center().x,127.,"万宝录",24,PALE,92.,BRUSH)
-	else:stamp(51.,127.,"剑",29,PALE,.0,BRUSH)
-	var tip="开匣 "+str(k.boxes) if waiting else "法宝" if grab else str(k.picked.size()) if touch or g.easy else "B"
-	if g.easy and not k.picked and not waiting:tip=""
-	elif touch and not waiting and not grab and not k.picked:tip="法宝"
-	stamp(109. if waiting or grab else 94.,127.,tip,22 if waiting else 21,SHELL,77.)
-	if waiting:draw_circle(Vector2(151.,105.),4.3,GOLD)
-	if cmd or grab:
-		draw_label(Vector2(249.,128.),"%d 斩   探境 %d/7"%[b.kills,k.visits.size()],22,SHELL,true,FONT,INK)
+	var grab=keybox(Rect2(14,93,161,73),"bag")
+	var plate=Rect2(24,101,144 if waiting or grab else 111,49)
+	ink_band(plate,Color(VERMILION,.951) if waiting or grab else Color(DEEP,.786))
+	if waiting:
+		stamp(96.,125.,("" if touch else "B  ")+"开匣 ×"+str(k.boxes),23,SHELL,132.)
+		inlay(Vector2(155.,102.),4.3,GOLD)
+	else:
+		if k.picked:
+			badge(Vector2(52.,125.),k.highlighted,46.)
+			stamp(103.,125.,"法宝" if grab else str(k.picked.size()),21,SHELL,59.)
+		else:stamp(plate.get_center().x,125.,"万宝录",24,PALE,95.,BRUSH)
+	if k.pending>0:
+		var over=keybox(Rect2(176.,93.,163.,73.),"insight")
+		ink_band(Rect2(182.,101.,144.,49.),Color(INK if over else Color("195760"),.965))
+		stamp(254.,125.,("" if touch else "H  ")+"心法 ×"+str(k.pending),23,SHELL,132.)
+		inlay(Vector2(314.,102.),4.3,BLUE)
+	elif cmd or grab:
+		draw_label(Vector2(294.,125.),"%d 斩   探境 %d/7"%[b.kills,k.visits.size()],22,SHELL,true,FONT,INK)
 	streak.show(self,Vector2(32.,239.))
 	if b.pair_left>.0 and k.picked:
 		var idx=Gear.Sets.of(k.highlighted)
@@ -442,6 +450,14 @@ func topbar():
 		action="断招　·　追剑" if g.easy else "点追剑" if touch else "空格  ·  追剑"
 		pct=(b.stagger_until-b.time)/(b.STAGGER+.392)
 	elif b.staggered:action="破绽已开"
+	elif b.pack.opportunity>=0:
+		action="点瞬步破阵" if touch else "空格瞬步　·　破阵反斩" if g.easy else "Shift 瞬步　·　破阵反斩"
+	elif b.pack.reward_left>.0:
+		action="破阵反斩　·　灵砂 +1" if b.pack.counters%b.pack.PAY==0 else "破阵反斩　·　%d / %d"%[b.pack.counters%b.pack.PAY,b.pack.PAY]
+	elif b.pack.caption>.0 and b.pack.mode>=0:
+		action=b.pack.NAMES[b.pack.mode]+"　·　"+b.pack.HINT[b.pack.mode]
+	elif b.realm_flash>.0:
+		action=k.realm_title+"　·　"+(Gear.GIFTS[k.rank-1] if k.extra_realms()==0 else "全招增伤 +5%")
 	elif b.message_left>.013:
 		var dup=b.trial>=0 and b.message.begins_with(b.EVENTS[b.trial])
 		dup=dup or b.byway.active and (b.message.begins_with("接战帖") or b.message.begins_with("守灵泉"))
@@ -470,6 +486,8 @@ func topbar():
 		if n>1:
 			stamp(r.end.x-49.,850.,progress,20,PALE,76.)
 			solid(r.position.x+20.,871.,262.*(b.chain_index+1.-b.ultimate/1.64)/n,2.,GOLD)
+	elif k.boxes>0 and k.discovered==1 and b.time<17.:
+		draw_label(Vector2(800,855),"点左上角开匣　·　稍后再选也会保留" if touch else "按 B 开匣　·　按 H 选心法　·　可稍后再选",24,PALE,true,FONT,INK)
 	elif b.time<4.68:
 		var hint="拖动移动　点左上角换招　满气放绝式" if touch else "WASD 移动　Shift 瞬步　Q 换招　E 单放　空格齐鸣"
 		if g.easy:hint="拖动走位　·　右下瞬步" if touch else "WASD 或方向键走位　·　空格瞬步"
@@ -600,22 +618,28 @@ func battlefield():
 		solid(q.x-42,q.y,84.,9.,INK)
 		solid(q.x-40,q.y+2,80.*v.hp/v.max_hp,5.,GOLD if v.armor_until>b.time else EMBER)
 		if v.armor_until>b.time:solid(q.x-36.,q.y+11.,72.*(v.armor_until-b.time)/1.367,3.,PALE)
-	var cloud={}
+	var occupied=[]
 	var labels=0
+	var limit=3 if g.effect_mode==2 or b.pack.opportunity>=0 else 7
 	# Keep the player's wounds at full size. A dense mob gets one number
 	# per small screen region, so overlapping kills stay readable.
 	for i in range(b.texts.size()-1,-1,-1):
 		var e=b.texts[i]
-		if not e.hero and (g.low or labels>=7 or (not e.big and labels>=4)):continue
+		if not e.hero and (g.low or labels>=limit or (not e.big and labels>=4)):continue
 		var q=stage_ref.project(e.p,e.z)
 		q.y-=49.*sqrt(e.age/.58)
 		if e.hero:
 			var name=["扑咬","飞羽","近袭","冲锋","震地"][e.kind]
 			draw_label(q-Vector2(0,16),name+" -"+str(e.num),34,VERMILION,true,FONT,SHELL)
 		elif q.y>126 and q.y<812 and q.x>90 and q.x<1530 and q.distance_to(hero)>114. and not(q.x<305 and q.y<321):
-			var cell=Vector2i((q/Vector2(112.,59.)).floor())
-			if cloud.has(cell):continue
-			cloud[cell]=true
+			var rect=Rect2(q-Vector2(51.,22.),Vector2(102.,44.))
+			var crowded=false
+			for another in occupied:
+				if rect.intersects(another):
+					crowded=true
+					break
+			if crowded:continue
+			occupied.append(rect)
 			labels+=1
 			var fade=clampf(2.87-5.*e.age,0.,1.)
 			draw_label(q,str(e.num),33 if e.big else 24,Color(PALE if e.big else SHELL,fade),true,FONT,Color(DEEP,.781*fade))
@@ -708,7 +732,7 @@ func easy_guide():
 	var cards=[
 		["走位","在战场空白处拖动。" if touch else "WASD、方向键或按住左键移动。","剑、枪、掌、符随敌变招。"],
 		["瞬步","点右下角瞬步。" if touch else "按空格或点右键，向前闪避。","掠过冰面、竹林和水面会自动回锋。"],
-		["选宝","宝匣三选一。灵砂可换一批，也能指定升阶。" if touch else "左右键选，空格确认。开匣时 R 换一批，F 指定升阶。","所有法宝都会参战。集齐同组两件，设为领招可合击。"]]
+		["选宝","点左上角开匣或选心法。宝匣可换一批或指定升阶。" if touch else "B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。","所有法宝都会参战。集齐同组两件，设为领招可合击。"]]
 	for i in 3:
 		var y=q.y+235.+i*104.
 		var x=415.
@@ -717,8 +741,8 @@ func easy_guide():
 		text(501.,y-20.,cards[i][1],29,INK,777.)
 		text(501.,y+21.,cards[i][2],24,SLATE,779.)
 		if i!=2:stroke_line(339.,y+52.,1261.,y+52.,Color(DARK_GOLD,.329))
-	stamp(800.,q.y+510.,"妖王露出破绽时自动追剑。设置或暂停页可切换手动操作。",24,GRAY,942.)
-	var hint="点血条查属性。地图上点金印找精英，靠近后可自行挑战。" if touch else "C 查属性　·　B 开匣　·　M 看图　·　到金印处按 F 挑战精英"
+	stamp(800.,q.y+510.,"红线合拢时瞬步破阵，每三次得一粒灵砂。妖王露出破绽时自动追剑。",24,GRAY,942.)
+	var hint="点血条查属性。地图上点金印找精英，靠近后可自行挑战。" if touch else "C 查属性和境界　·　B 开匣　·　H 选心法　·　M 看图　·　到金印处按 F 挑战精英"
 	stamp(800.,q.y+550.,hint,24,VERMILION,1012.)
 	row([["see" if b else "close","返回法宝" if b else "返回",true]],q.y+585.,225.)
 
@@ -731,11 +755,26 @@ func choice_hover(rect:Rect2,id:String,i:int)->bool:
 func choice_tip()->String:
 	return "左右选择　·　空格确认" if g.easy else "点选或按 1 至 3"
 
+# Leave the main pause controls in place as the two counters empty.
+# The two seals share their colours and shortcuts with the live HUD.
+func paused_reward(x:float,chest:bool,count:int):
+	if count<=0:return
+	var rect=Rect2(x-118.,147.,236.,74.)
+	var over=keybox(rect,"box" if chest else "insight")
+	var paint=VERMILION if chest else Color("195760")
+	var shortcut="" if touch else "B  " if chest else "H  "
+	var label=shortcut+("开匣" if chest else "心法")+" ×"+str(count)
+	bevel(Rect2(rect.position+Vector2(0,4),rect.size),Color(DEEP,.16),Color.TRANSPARENT,9.)
+	bevel(rect,INK if over else paint,INK,9.,1.4)
+	bevel(rect.grow(-5.),Color.TRANSPARENT,Color(GOLD,.85 if over else .57),6.,1.35)
+	stamp(x,184.,label,28,SHELL,202.)
+
 func tiles(gear:bool):
 	var k=b.kit
 	var q=board("开匣" if gear else "领悟",1264,732)
 	var setlist=k.reserve if gear else k.insight
-	var summary="%s · 第 %d 级　　选一门心法，立即生效"%[Gear.REALMS[k.rank-1],k.grade]
+	var back="返回暂停" if g.reward_return=="pause" else "稍后再选"
+	var summary="%s · 第 %d 级　　待选心法 × %d　　选一门，立即生效"%[k.realm_title,k.grade,k.pending]
 	if gear:
 		summary="宝匣 × %d　　灵砂 × %d　　同名升阶，最高五阶"%[k.boxes,k.dust]
 		if not touch:summary+="　　← → 选择　空格确认"
@@ -754,10 +793,13 @@ func tiles(gear:bool):
 			var level=k.level[id]
 			var desc=Gear.USE[id] if level==0 else Gear.SECOND[id] if level==1 else Gear.LAST[id] if level==2 else Gear.LATE[level-3]
 			stamp(cx,p.y+107.,Gear.NAMES[id],43,INK,297.,BRUSH)
+			var period=b.relic_period(id)*(.8 if level==3 else 1.)
+			if not k.picked and k.rank>=7:period*=.85
+			stamp(cx,r.position.y+359.,Gear.ROLES[id]+"　·　冷却 %.2f 秒"%period,20,SLATE,289.)
 			var near=k.links(id)
 			var next="升至"+Gear.GRADES[level+1] if level>0 else (("三宝齐 · " if near==2 else "合招 · ")+Gear.Sets.NAMES[Gear.Sets.of(id)] if near>=1 else "绝式 · "+Gear.ACT[id])
 			stamp(cx,p.y+157.,next,25,VERMILION,308.)
-			wrap_text(cx,p.y+207.,desc,11,27,INK,38.)
+			wrap_text(cx,p.y+201.,desc,11,25,INK,31.)
 		else:
 			var entry=Gear.INSIGHTS[id]
 			talent(p,id,false,146. if over else 136.)
@@ -771,11 +813,15 @@ func tiles(gear:bool):
 			wrap_text(cx,p.y+200.,entry[1],11,26,INK,34.)
 	if gear:
 		var y=q.y+605.
-		option(Rect2(233.,y,202.,71.),"later","稍后再选",false,-1,true,25)
+		option(Rect2(233.,y,202.,71.),"later",back,false,-1,true,25)
 		option(Rect2(453.,y,315.,71.),"reroll",("R  " if not touch else "")+"换一批 · 1 灵砂",true,-1,k.can_refresh(),25)
 		option(Rect2(785.,y,342.,71.),"forge",("F  " if not touch else "")+"指定升阶 · 2 灵砂",false,-1,k.ready_to_refine(),25)
 		option(Rect2(1146.,y,216.,71.),"see","查看法宝",false,-1,true,25)
-	else:stamp(800,q.y+638,"点选一项" if touch else choice_tip(),27,INK)
+	else:
+		var controls=[["later",back]]
+		if k.boxes:controls.append(["box","开匣 × %d"%k.boxes])
+		row(controls,q.y+608.,226.,69.)
+		if not touch:stamp(1134.,q.y+641.,choice_tip(),22,SLATE,221.)
 
 func bag():
 	pass
@@ -947,7 +993,7 @@ func verdict():
 		stamp(x,275.,"斩　妖" if side<0 else "战斗时间",25,GRAY)
 		stamp(x,322.,str(b.kills) if side<0 else time_text(b.time),45,INK,268.)
 	stamp(800.,406.,"历次最高 %d 连斩　·　斩妖纪录 %d"%[maxi(g.best_chain,b.max_chain),maxi(g.best,b.kills)],24,GRAY,841.)
-	stamp(800.,464.,"%s · 第 %d 级　　降伏妖王 %d　　试炼 %d / %d　　反斩 %d 次　　追剑 %d 次"%[Gear.REALMS[k.rank-1],k.grade,b.victories,b.optional,b.attempted,b.ripostes,b.pursuits],28,INK,1020.)
+	stamp(800.,464.,"%s · 第 %d 级　　降伏妖王 %d　　试炼 %d / %d　　反斩 %d 次　　追剑 %d 次"%[k.realm_title,k.grade,b.victories,b.optional,b.attempted,b.ripostes,b.pursuits],28,INK,1020.)
 	var r=Rect2(437.,505.,726.,86.)
 	bevel(r,Color("f1e2c6c7"),Color(DARK_GOLD,.443),13.)
 	if lead<Gear.BARE:badge(Vector2(493.,549.),lead,73.)
@@ -960,7 +1006,8 @@ func verdict():
 	stamp(800,632,msg,27,SLATE,840.)
 	var buttons=[["statistics","本局战绩"],["retry","同局再战",not b.won],["fresh","另起一局"],["home","回到山门"]]
 	if b.won:buttons.push_front(["endless","再战无尽",true])
-	row(buttons,683.,195.)
+	if g.native_exit:buttons.append(["exit","退出游戏"])
+	row(buttons,683.,181. if buttons.size()>5 else 195.)
 
 func draw_page():
 	var q
@@ -978,7 +1025,7 @@ func draw_page():
 			var entries=[
 				["移动 · 瞬步","WASD、方向键或拖动走位。Shift 瞬步，迎招闪避可反斩，回 18 气。"],
 				["换招 · Q","自动随敌变招。按 1 剑、2 枪、3 掌、4 符，或按 0 恢复随势。"],
-				["万宝录 · I","同组两件，设为领招可合击。B 开匣，R 换一批，F 指定升阶。"],
+				["万宝录 · I","B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。"],
 				["单放 · E","按 E 施展领招绝式。Tab 切到下一件，R 切回上一件，也可滚轮换宝。"],
 				["借势 · E","瞬步掠过水面、林地、桥面后按 E 回锋。气够时同时单放。"],
 				["齐鸣 · 空格","满气按空格或右键，所有法宝接力放绝式。瞬步与换招照常可用。"],
@@ -1011,8 +1058,11 @@ func draw_page():
 			if not OS.has_feature("web") and Engine.max_fps==0:driver+="　·　帧率不限"
 			stamp(800.,485.,driver,21,GRAY,790.)
 			stroke_line(437.,508.,1163.,508.,Color(DARK_GOLD,.376))
-			row([["sound",toggle("音效",not g.quiet)],["music",toggle("音乐",not g.no_music)],["low",toggle("低动效",g.low)]],535.,217.,71.)
-			stamp(800.,646.,"低动效会减轻震动、闪光和飘雪。",24,SLATE)
+			var style=["清晰","华丽","精简"][g.effect_mode]
+			row([["sound",toggle("音效",not g.quiet)],["music",toggle("音乐",not g.no_music)],["effects","特效　"+style,true],["low",toggle("低动效",g.low)]],535.,211.,71.)
+			var tip=["突出兵招和当前绝式，遇险时淡去旁侧刀光","保留更多法宝轨迹和火花，敌招预警仍在最前","收起多余的剑影与碎光，保留出招、命中和预警"][g.effect_mode]
+			stamp(800.,633.,tip,24,SLATE,893.)
+			stamp(800.,668.,"低动效另可减轻震动、闪光和飘雪。",21,GRAY,807.)
 			row([["close","返回暂停" if b else "返回",true]],697.,242.,70.)
 		"credits":
 			q=board("制作",1035,592)
@@ -1025,14 +1075,27 @@ func draw_page():
 		"pause":
 			q=board("暂停",1176.,684.)
 			var k=b.kit
-			stamp(800,274,"%s · 第 %d 级　　%s　　斩妖 %d　　最高连斩 %d"%[Gear.REALMS[k.rank-1],k.grade,time_text(b.time),b.kills,b.max_chain],34)
+			paused_reward(466.,true,k.boxes)
+			paused_reward(1134.,false,k.pending)
+			stamp(800,274,"%s · 第 %d 级　　%s　　斩妖 %d　　最高连斩 %d"%[k.realm_title,k.grade,time_text(b.time),b.kills,b.max_chain],34)
 			stamp(800,348,k.worn_text(),32,VERMILION,1049.)
 			var words=k.learned_text()
 			if words.length()>41:words=words.left(40)+"…"
 			stamp(800,405,"心法　"+words,25,GRAY,1065.)
 			stamp(800,457,b.chapter_text+"　·　妖潮 %d 重　·　已降伏 %d 王　·　试炼 %d / %d"%[b.furor,b.victories,b.optional,b.attempted],25,SLATE)
 			row([["close","继续",true],["see","万宝录"],["attributes","属性" if touch else "属性 C"],["statistics","战绩"],["bestiary","妖谱"],["map","地图"]],504.,158.)
-			row([["controls","简易操作　开" if g.easy else "简易操作　关"],["settings","设置"],["quitrun","退出本局"]],619.,237.,73.)
+			var items=[["controls","简易操作　开" if g.easy else "简易操作　关"],["settings","设置"],["quitrun","回到山门"]]
+			if g.native_exit:items.append(["exit","退出游戏" if touch else "退出游戏  Q"])
+			row(items,619.,224.,73.)
+		"exit_game":
+			board("退出游戏",964.,478.)
+			var line="确认关闭游戏？"
+			if b and not b.ended:
+				if g.milestone.is_empty():line="尚无关间存档，关闭后本局结束。"
+				elif not g.camp_ok:line="本关存档写入失败，关闭后可能失去进度。"
+				else:line="下次可从"+b.chapter_text+"的关口继续，本关进度会重置。"
+			stamp(800.,429.,line,30,INK,814.)
+			row([["cancel_exit","返回" if touch else "返回  Esc",true],["confirm_exit","确认退出" if touch else "确认退出  回车"]],525.,269.,74.)
 		"retire":
 			q=board("退出本局",856.,494.)
 			stamp(800,436,("离开后可从"+b.chapter_text+"的关口继续，本关进度会重置。") if not g.milestone.is_empty() else "尚无关间存档，退出后本局结束。",29,INK,733.)

@@ -95,5 +95,11 @@ void fragment(){
         float amount=.234+.466*texture(rice,uv*.92+vec2(.0,arrival*.41)).r;
         out_rgb=mix(out_rgb,vec3(.793,.783,.714),amount*edge_t);
     }
+    // Give the coloured edge of an attack some headroom on snow and ice.
+    // Do not dim the HUD, enemy tells, or the full-contrast highlights.
+    if(!closeup){
+        float mid=smoothstep(.16,.51,y)*(1.-smoothstep(.68,.96,y));
+        out_rgb*=1.-.094*mid*(1.-vermilion);
+    }
     COLOR=vec4(out_rgb,1.);
 }

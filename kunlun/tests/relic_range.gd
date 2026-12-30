@@ -11,12 +11,14 @@ const WINDOW=264
 const FORMATIONS=["near","far","pack","row"]
 var world=Land.new()
 var issues=[]
+# --moving holds numeric cultivation strength constant at band four.
+var moving="--moving" in OS.get_cmdline_user_args()
 func bench(id:int,level:int,shape:int,mode:int,seed_value:int):
 	var b=Battle.new(world,seed_value)
 	b.mobs.clear()
 	b.known=1
 	for i in level:b.kit.learn_item(id)
-	b.kit.rank=5 if level==3 else 1
+	b.kit.rank=5 if moving or level==3 else 1
 	b.hp=50.
 	b.energy=100.
 	var n=[1,1,22,12][shape]
@@ -39,9 +41,11 @@ func bench(id:int,level:int,shape:int,mode:int,seed_value:int):
 	var stun=0.
 	var chill=0.
 	var shield=0.
-	var frames=WINDOW if mode>0 else FRAMES
+	var frames=WINDOW if mode>0 else (720 if moving else FRAMES)
 	for f in frames:
 		b.time+=DT
+		if moving:
+			for v in b.active:v.pos=v.pos.rotated(-.007 if shape==2 else .004)
 		b.fade_ink(DT)
 		b.sounds.clear()
 		b.ranged(DT)
@@ -61,18 +65,18 @@ func bench(id:int,level:int,shape:int,mode:int,seed_value:int):
 			if v.hp<=0:issues.append("dummy lost")
 	return [b.total_damage[id],b.counts[id],stun,chill,shield,b.hp-50.,b.energy-(60. if mode==1 else 100.)]
 func _initialize():
-	var out=ProjectSettings.globalize_path("res://../review/relic-range.csv")
+	var out=ProjectSettings.globalize_path("res://../review/relic-moving.csv" if moving else "res://../review/relic-range.csv")
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var file=FileAccess.open(out,FileAccess.WRITE)
 	file.store_line("id,name,level,fixture,dps,casts,stun_target_s,chill_target_s,cover_s,heal,ult_damage,ult_stun_s,ult_chill_s,ult_cover_s,ult_heal,ult_qi")
 	for id in Gear.BARE:
-		for tier in [1,3]:
+		for tier in ([1,3,5] if moving else [1,3]):
 			for fixture in 4:
 				var normal=bench(id,tier,fixture,0,964)
 				var ult=bench(id,tier,fixture,1,964)
 				# The ice orbit is always on. Subtract its baseline during the ult window.
 				var blank=bench(id,tier,fixture,2,964) if id==5 else [0,0,0.,0.,0.,0.,0.]
-				var line=[id,Gear.NAMES[id],tier,FORMATIONS[fixture],snappedf(normal[0]/(DT*FRAMES),.01),normal[1]]
+				var line=[id,Gear.NAMES[id],tier,FORMATIONS[fixture],snappedf(normal[0]/(DT*(720 if moving else FRAMES)),.01),normal[1]]
 				for k in range(2,6):line.append(snappedf(normal[k],.01))
 				line.append(ult[0]-blank[0])
 				for k in range(2,7):line.append(snappedf(ult[k]-blank[k],.01))

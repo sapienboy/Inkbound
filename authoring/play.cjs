@@ -1,9 +1,37 @@
 'use strict'
-const {chromium}=require('playwright-core')
+const {launch,syncPaint}=require('./qa_chrome.cjs')
+const {spawnSync}=require('node:child_process')
 const fs=require("node:fs"),path=require('node:path'),assert=require('node:assert/strict')
 const version=fs.readFileSync(path.resolve(__dirname,'../kunlun/project.godot'),'utf8').match(/^config\/version="([0-9.]+)"/m)[1]
-const here=path.resolve(__dirname,'../review')
+const here=process.env.INKBOUND_CHECK_DIR||path.resolve(__dirname,'../review')
 fs.mkdirSync(here,{recursive:true})
+// Compare the printed names on the three cards after deferring the offer.
+// Read the physical screen only. Test at 16:9 and a letterboxed phone ratio.
+function inspect(file){
+ const source=`
+from PIL import Image
+from hashlib import sha256
+import sys,json
+im=Image.open(sys.argv[1]).convert('RGB')
+w,h=im.size
+s=min(w/1600.,h/900.)
+def rgb(x,y):
+    return im.getpixel((round(w/2+s*(x-800)),round(h/2+s*(y-450))))
+def pixels(x1,y1,x2,y2,step):
+    return [rgb(x,y) for y in range(y1,y2,step) for x in range(x1,x2,step)]
+red=sum(r>115 and r>g*1.72 and b<95 for r,g,b in pixels(36,107,151,146,3))
+paper=sum(r>210 and g>194 and b>166 for r,g,b in pixels(260,291,1340,634,12))
+names=[]
+if paper>1550:
+    for x in (412,800,1188):
+        ink=bytes(int(r<90 and g<121 and b<135) for r,g,b in pixels(x-130,429,x+130,493,2))
+        names.append(sha256(ink).hexdigest()[:12] if sum(ink)>12 else '')
+print(json.dumps(dict(waiting=red>198,cards=names,paper=paper>1550)))
+`
+ const p=spawnSync('python',['-c',source,file],{encoding:'utf8',windowsHide:true})
+ assert.equal(p.status,0,p.stderr)
+ return JSON.parse(p.stdout)
+}
 async function play(br,mobile){
  const label=process.env.OFFLINE?'offline':mobile?'phone':'web'
  const page=await br.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:720},hasTouch:mobile,isMobile:mobile,acceptDownloads:false})
@@ -18,7 +46,12 @@ async function play(br,mobile){
  page.on('pageerror',e=>err.push(e.message))
  page.on('requestfailed',e=>err.push('Failed request '+e.url().slice(-58)))
  page.on('response',r=>all.push([r.status(),r.url().split('/').at(-1)]))
- const shot=async name=>page.screenshot({path:path.join(here,label+'-'+name+'.png'),timeout:15000})
+ const shot=async name=>{
+    await syncPaint(page)
+    const file=path.join(here,label+'-'+name+'.png')
+    await page.screenshot({path:file,timeout:30000})
+    return file
+ }
  const delay=t=>page.waitForTimeout(t)
  function point(x,y){
     const {width:w,height:h}=page.viewportSize(),rot=h>w
@@ -57,16 +90,49 @@ async function play(br,mobile){
     await shot('dash')
     await delay(1640)
     await shot('auto')
-    await delay(3980)
-    await shot('choice')
+    // Chests never interrupt play. Wait for its red HUD seal, then compare
+    // the actual choice, defer it, return to play and reopen the same chest.
+    let hud
+    for(let i=0;i<32;i++){
+        await delay(434)
+        hud=inspect(await shot('stored'))
+        assert.ok(!hud.paper,label+' unexpected automatic popup')
+        if(hud.waiting)break
+    }
+    assert.ok(hud.waiting,label+' missing stored chest')
+    const open=async()=>{if(mobile)await click(96,124);else await page.keyboard.press('b');await delay(425)}
+    await open()
+    const first=inspect(await shot('choice'))
+    assert.ok(first.paper&&first.cards.every(Boolean)&&new Set(first.cards).size===3,label+' first offer '+JSON.stringify(first))
+    if(mobile)await click(331,726)
+    else await page.keyboard.press('Escape')
+    await delay(340)
+    const deferred=inspect(await shot('deferred'))
+    assert.ok(deferred.waiting&&!deferred.paper,label+' deferral failed')
+    // The second visit is via the pause seal. Accepting must return to
+    // pause, even if it was the last reward. The HUD must not steal taps.
+    if(mobile)await click(1543,51)
+    else await page.keyboard.press('Escape')
+    await delay(430)
+    assert.ok(inspect(await shot('bank')).paper,label+' pause after deferral')
+    await click(466,184)
+    await delay(425)
+    assert.deepEqual(inspect(await shot('reopened')).cards,first.cards,label+' changed candidates')
     if(mobile)await click(800,482)
     else{
         await page.keyboard.press('ArrowRight')
         await delay(137)
         await page.keyboard.press('Space')
     }
-    await delay(1258)
-    await shot('late')
+    await delay(490)
+    const paid=inspect(await shot('paid'))
+    assert.ok(paid.paper,label+' claimed reward unpaused the game')
+    if(mobile)await click(355,541)
+    else await page.keyboard.press('Escape')
+    await delay(844)
+    const result=inspect(await shot('late'))
+    assert.ok(!result.waiting&&!result.paper,label+' confirm did not consume exactly one chest')
+    console.log(label,'PASS active fight, deferred offer, pause seal, same three names, paused claim and resume')
     console.log(label,'status',all,'errors',err.slice(0,14))
     assert.deepEqual(err,[])
  }finally{
@@ -75,7 +141,7 @@ async function play(br,mobile){
  }
 }
 ;(async()=>{
- const br=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required']})
+ const br=await launch()
  try{await play(br,false);if(!process.env.OFFLINE)await play(br,true)}
  finally{await br.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

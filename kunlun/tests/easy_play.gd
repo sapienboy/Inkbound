@@ -86,6 +86,8 @@ func run():
 	start()
 	b.kit.boxes=1
 	g.inspect()
+	assert(g.page=="" and b.kit.boxes==1)
+	key(KEY_B)
 	assert(g.page=="treasure")
 	key(KEY_SPACE)
 	assert(g.page=="treasure" and b.kit.boxes==1)
@@ -99,6 +101,8 @@ func run():
 	b.kit.boxes=1
 	b.time+=3.
 	g.inspect()
+	assert(g.page=="" and b.kit.boxes==1)
+	key(KEY_B)
 	assert(g.page=="treasure")
 	var kept=b.kit.reserve.duplicate()
 	g.action("later")
@@ -109,6 +113,8 @@ func run():
 	key(KEY_1)
 	b.kit.pending=1
 	g.inspect()
+	assert(g.page=="" and b.kit.pending==1)
+	key(KEY_H)
 	assert(g.page=="upgrade")
 	g.delay=.0
 	key(KEY_LEFT)

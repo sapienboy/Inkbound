@@ -65,10 +65,10 @@ func opening(start:Vector2,distance:float,angle:float,clearance:float)->Vector2:
 	for i in 24:
 		var u=angle+i*2.4
 		var dest=start+Vector2.from_angle(u)*(distance if i<12 else distance*.728)
-		if absf(dest.x)>68.:continue
-		if absf(dest.y)>68. or world.block(dest,clearance):continue
+		if absf(dest.x)>world.LIMIT-2.:continue
+		if absf(dest.y)>world.LIMIT-2. or world.block(dest,clearance):continue
 		if world.cast(start,dest,minf(clearance,.384))>.999:return dest
-	return world.free_point((start+start.direction_to(Vector2.ZERO)*distance).clampf(-67.,67.),clearance)
+	return world.free_point((start+start.direction_to(Vector2.ZERO)*distance).clampf(-world.LIMIT+3.,world.LIMIT-3.),clearance)
 
 func leaves(n:int,base:float,gap:float):
 	for j in n:

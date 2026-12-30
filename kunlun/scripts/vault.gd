@@ -27,7 +27,7 @@ const FOX=40
 const COMPASS=41
 # Metal, water, wood, fire, earth. The last of these gives birth to metal.
 const ELEMENT=[0,3,0,0,3,1,0,1,4,0,2,2,3,0,4,1,0,2,0,1,3,3,0,1,1,4,2,3,0,4,2,4,2,4,1,3,2,1,2,4,3]
-const CYCLE=[1.74,2.07,2.76,2.34,3.57,2.07,2.13,1.68,2.52,2.36,1.82,2.42,2.59,3.24,3.03,2.83,1.45,1.94,2.82,1.87,2.45,2.38,2.25,2.33]
+const CYCLE=[1.57,1.77,2.84,2.56,3.16,1.82,1.85,1.46,1.99,2.13,1.83,2.29,2.31,2.78,2.75,2.69,1.46,2.12,2.43,1.76,2.11,2.36,2.17,2.01]
 class Cast:
 	var id:int
 	var tier:int
@@ -143,7 +143,7 @@ func answer_target(b,id:int,here:Vector2,reach:float):
 
 func cast(b,id:int,big:bool):
 	var tier:int=b.kit.level[id]
-	var strong=(1.+b.kit.rank*.093+clampi(tier-1,0,2)*.139)*(1.87 if big else 1.)
+	var strong=(1.+b.kit.mastery*.093+clampi(tier-1,0,2)*.139)*(1.87 if big else 1.)
 	var area:float=b.kit.stat.area
 	var here:Vector2=b.p
 	var reach_limit=10.4 if id==WINE else 14.49 if id==LOT else 16.8
@@ -382,7 +382,7 @@ func track(b):
 			boots_dash=false
 			wind_steps+=1
 			var axis=Vector2.from_angle(boot_angle)
-			var power=1.+b.kit.rank*.094
+			var power=1.+b.kit.mastery*.094
 			cut_wind(b,here,axis,power,b.kit.level[BOOTS],false,.0)
 			if b.flash_step>0. and b.kit.level[BOOTS]>=3:
 				cut_wind(b,here,-axis.rotated(.331),power,3,false,.045)
@@ -457,7 +457,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 					v.plated=false
 					interrupt(b,v,.411)
 					crushed+=1
-				var thrust=(51. if big else 32.)+(34. if stop else .0)
+				var thrust=(57. if big else 37.)+(52. if stop else .0)
 				b.strike(v,thrust*force,a,id,big,1.09)
 				if stop and (perfect or big):
 					var reach_break=3.476 if big else 2.752
@@ -467,7 +467,12 @@ func resolve(b,q:Cast,dt:float)->bool:
 		SPIKE,HOOK:
 			var v=q.target
 			if q.phase==0:
-				if not valid(v):return true
+				if not valid(v):
+					v=select(b,q.base,14.,id)
+					if not v:return true
+					q.target=v
+					q.direction=q.base.direction_to(v.pos)
+					a=q.direction.angle()
 				q.end=v.pos
 				q.pos=q.base.lerp(q.end,minf(1.,q.age/.156))
 				if q.age<.156:return false
@@ -475,7 +480,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 				if tip.distance_squared_to(q.end)>.0081:
 					trace(b,q,"shatter",tip,tip,.937)
 					return true
-				b.strike(v,23.*force,a,id,big,.0)
+				b.strike(v,(36. if id==SPIKE else 27.)*force,a,id,big,.0)
 				q.phase=1
 				q.pos=q.end
 				if id==SPIKE:
@@ -486,19 +491,19 @@ func resolve(b,q:Cast,dt:float)->bool:
 				else:
 					if interrupt(b,v,.32):drag(b,v,q.base+q.direction*1.641,6.842)
 					q.hits.append(v.id)
-				if not v.alive and not big:return true
+				if not v.alive and not big and not perfect:return true
 			if v.alive:
 				var prev=q.pos
 				q.pos=v.pos
-				if id==HOOK and big and v.kind<b.KING and prev.distance_squared_to(q.pos)>.001:
+				if id==HOOK and (big or q.tier>=2) and v.kind<b.KING and prev.distance_squared_to(q.pos)>.001:
 					b.sweep_segment(prev,q.pos,.99,25.*force,id,true,.88,q.hits)
 			if q.age<.465 and v.alive:return false
 			if id==SPIKE:
 				var hard=q.charge<.988 and b.world.cast(q.pos,q.pos+q.direction*1.081,v.radius,.37)<.999
-				if hard or big or perfect:
+				if hard or big or perfect or v.kind>=b.ELITE:
 					var size=r*(1.729 if hard else 1.076)
 					trace(b,q,"shatter",q.pos,q.pos,size,.423)
-					b.blast(id,q.pos,(84. if hard else 28.)*force,size,big,.132)
+					b.blast(id,q.pos,(109. if hard else 35.)*force,size,big,.132)
 					if perfect:
 						for other in b.active:
 							if other.alive and other.kind!=b.KING and other.pos.distance_squared_to(q.pos)<size*size:
@@ -554,7 +559,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 				var from=q.points[q.phase]
 				var end=q.points[q.phase+1]
 				q.phase+=1
-				b.sweep_segment(from,end,r,(32.+25.*q.charge)*force,id,big,.821,q.hits)
+				b.sweep_segment(from,end,r,(36.+41.*q.charge)*force,id,big,.821,q.hits)
 				trace(b,q,"stroke",from,end,r,.378)
 			if elapsed:
 				if perfect and n>1:
@@ -576,7 +581,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 				v=b.boss
 			if not v:return true
 			var cut=1.-float(v.hp)/v.max_hp
-			var power=(26.+cut*46.)*force
+			var power=(37.+cut*59.)*force*(1.+q.charge)
 			if v.kind>=b.ELITE:power*=(2.173+1.431*cut if big else 1.462)
 			if v.kind<b.ELITE and cut>=(.61 if q.tier>=2 else .76):
 				power=maxf(power,v.hp*6./maxf(.101,b.power))
@@ -584,6 +589,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 			trace(b,q,"execution",v.pos,v.pos,1.+cut,.307)
 			q.hits.append(v)
 			b.strike(v,power,(v.pos-q.base).angle(),id,big,1.79)
+			if perfect and not v.alive:q.charge=minf(1.,q.charge+.35)
 			q.next=q.age+.124
 			q.ticks+=1
 			return (v.alive and not big) or q.ticks>=q.mode
@@ -604,7 +610,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 			if q.age>=q.next and q.ticks<q.mode:
 				q.next=q.age+.308
 				q.ticks+=1
-				var bite=16.67 if big else 13.721
+				var bite=(23. if big else 19.)*(1.4 if q.tier>=2 and v.kind>=b.ELITE else 1.)
 				b.strike(v,bite*(1.+2.43*q.charge)*force,(v.pos-q.base).angle(),id,big,.066)
 				q.charge=.0
 				if q.ticks==2 and not q.linked:
@@ -626,7 +632,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 			if q.age>=q.next:
 				q.next=q.age+.166
 				q.ticks+=1
-				var heat=(6.16+q.ticks*1.947)*force
+				var heat=(6.42+q.ticks*2.12)*force*(1.21 if v.kind>=b.ELITE else 1.)
 				if perfect:b.sweep_segment(q.base,q.end,r,heat,id,big,.069)
 				elif q.end.distance_squared_to(v.pos)<.01:b.strike(v,heat,(v.pos-q.base).angle(),id,big,.079)
 			return q.ticks>=q.mode or elapsed
@@ -660,7 +666,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 		DEER,BOOTS:
 			var from=q.pos
 			q.pos=q.base.lerp(q.end,u)
-			var damage=(27.+3.227*q.charge) if id==DEER else 27.
+			var damage=(37.+4.68*q.charge) if id==DEER else 38.
 			b.sweep_segment(from,q.pos,r,damage*force,id,big,1.562,q.hits)
 			if id==DEER and perfect:
 				var n=ceili(5.*u)
@@ -683,7 +689,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 					if absf(delta.dot(q.direction))>1.+v.radius or absf(delta.cross(q.direction))>r+v.radius:continue
 					q.hits.append(v)
 					if perfect:interrupt(b,v,.419)
-					b.strike(v,38.*force,a,id,big,5.411)
+					b.strike(v,54.*force,a,id,big,5.411)
 					trace(b,q,"impact",v.pos,v.pos,1.4,.234)
 			if elapsed:
 				var tip=b.stop_at(q.base,q.base+q.direction*(8.213 if big else 5.117))
@@ -727,7 +733,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 					if perfect:interrupt(b,v,.661)
 					walked=prev.distance_to(v.pos)
 					if walked>.39:trace(b,q,"rewind",prev,v.pos,.87,.216)
-				b.strike(v,(31.+walked*6.5)*force,(v.pos-q.base).angle(),id,big,.0)
+				b.strike(v,(34.+walked*9.)*force,(v.pos-q.base).angle(),id,big,.0)
 			return true
 		FISH:
 			var v=locked(b,q,q.base)
@@ -795,8 +801,9 @@ func resolve(b,q:Cast,dt:float)->bool:
 					v.set("vigor_until",.0)
 					dispelled+=1
 					trace(b,q,"thread",q.base,v.pos,.86,.241)
-				b.strike(v,(43. if remove else 16.)*force,yaw,id,big,1.672)
+				b.strike(v,(73. if remove else 21.)*force,yaw,id,big,1.672)
 			for i in range(b.missiles.size()-1,-1,-1):
+				if b.missiles.is_empty():break # Reflected silk can finish a guardian.
 				var feather=b.missiles[i]
 				var delta=feather.p-q.base
 				if delta.length_squared()>r*r or absf(angle_difference(a,delta.angle()))>q.charge:continue
@@ -806,7 +813,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 					var victim=b.nearest(feather.p,12.)
 					if victim:
 						trace(b,q,"thread",feather.p,victim.pos,.86,.241)
-						b.strike(victim,37.*force,(victim.pos-feather.p).angle(),id,big,.84)
+						b.strike(victim,59.*force,(victim.pos-feather.p).angle(),id,big,.84)
 			return true
 		RIDGE:
 			if q.age<q.next:return false

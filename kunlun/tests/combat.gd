@@ -110,9 +110,27 @@ func support():
 	b.resolve_threats(STEP)
 	assert(b.reflected==1 and b.missiles.is_empty() and b.hp==hp)
 	b.kit.learn_item(12)
+	# Isolate the cast from an independently triggered ordinary lotus.
+	b.known=b.kit.picked.size()
+	b.reloads[12]=200.
 	b.relic_cast(12,true)
 	for i in 72:b.tick(STEP)
-	assert(b.lotus_health>=8. and b.hp>hp)
+	assert(b.lotus_health==4. and b.hp==hp+4.)
+	var chain=dummy()
+	targets(chain)
+	chain.kit.learn_item(12)
+	chain.known=1
+	chain.reloads[12]=200.
+	chain.in_volley=true
+	chain.relic_cast(12,true)
+	chain.in_volley=false
+	for i in 72:chain.tick(STEP)
+	assert(chain.lotus_health==2.)
+	var miss=dummy()
+	miss.kit.learn_item(12)
+	miss.relic_cast(12,true)
+	for i in 72:miss.tick(STEP)
+	assert(miss.lotus_health==0. and miss.hp==64.)
 	print("Echo, parry, lotus healing PASS")
 func _initialize():
 	for level in [1,2,3,4,5]:

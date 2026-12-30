@@ -6,8 +6,8 @@ const BEASTS_PER_PAGE=6
 const BOOK=[28,29,1,3,4,8,18,2,5,6,7,16,17,19,20,21,22,23,30,9,10,11,12,24,25,26,27,34,35,36,31,13,32,14,15,33]
 const OLD_NAMES=["魇狼","烬羽","赤角","夜啼鸦后","吞月狼王","镇山君"]
 const OLD_TIPS=[
- "扑咬先压低身子。趁它伏地时横移，或把它领到石柱背后。",
- "飞羽会瞄准你的去路。虚线出现时变向，别顺着它走。",
+ "头顶红签的狼会夹扑。横移出线，或等红线变金时瞬步反斩。",
+ "虚线一出就变向。带红签的飞鸦会齐射，等飞羽逼近再瞬步。",
  "冲起来便难改方向。侧身让过，再追着它停步的地方反击。",
  "一扇飞羽过后，会招来鸦群。贴近她的侧面，留意脚下的落印。",
  "先扑两次，再震地。第一次横移，用瞬步躲第二次。",
@@ -68,7 +68,7 @@ func bonus(scale:float)->String:
 func attributes():
 	var k=b.kit
 	board("人物属性",1388.,811.)
-	stamp(800.,196.,"%s  ·  %d 级　　　修为 %d / %d　　　宝匣 %d　　　灵砂 %d"%[Gear.REALMS[k.rank-1],k.grade,k.xp,k.need,k.boxes,k.dust],28,SLATE,1170.)
+	stamp(800.,196.,"%s  ·  %d 级　　　修为 %d / %d　　　宝匣 %d　　　灵砂 %d"%[k.realm_title,k.grade,k.xp,k.need,k.boxes,k.dust],28,SLATE,1170.)
 	stroke_line(169.,227.,1431.,227.,Color(DARK_GOLD,.44))
 	ink_band(Rect2(156.,454.,1285.,296.),Color("fff5e0",.63))
 	var hp_bonus=b.max_hp-100
@@ -106,7 +106,7 @@ func attributes():
 		stamp(1235.,529.,"常招冷却 %.2f 秒　余 %.2f 秒"%[b.relic_period(id),maxf(.0,b.reloads[id])],23,INK,370.)
 		var n=k.links(id)
 		stamp(x,577.,Gear.Sets.NAMES[Gear.Sets.of(id)]+"　%d / 3　同组增伤 %s"%[n,bonus(Gear.LINK_FORCE[n])],23,SLATE,457.)
-		stamp(x,620.,"再收一件同组法宝可合招" if n<2 else "合招间隔 %.2f 秒　余 %.2f 秒"%[b.COMBO_CD[n],maxf(.0,b.pair_charge)],23,INK,440.)
+		stamp(x,620.,"再收一件同组法宝可合招" if n<2 else "合招间隔 %.2f 秒　余 %.2f 秒"%[b.joint_period(n),maxf(.0,b.pair_charge)],23,INK,440.)
 	else:
 		stamp(x,510.,"尚未收取法宝",30,VERMILION,410.)
 		stamp(x,572.,"收得首匣后，自选一件领招。",24,SLATE,424.)
@@ -117,7 +117,28 @@ func attributes():
 		stamp(x,676.,"灵宝　"+"　".join(names),22,VERMILION,448.)
 	else:stamp(x,676.,"外圈金印可寻灵宝",23,GRAY,438.)
 	if hp_bonus<100:stamp(x,715.,"每四级气血上限 +4，灵砂 +1",22,SLATE,454.)
-	row([["attributes_back","返回" if g.prev_attributes else "继续",true]],751.,251.,67.)
+	row([["attributes_back","返回" if g.prev_attributes else "继续",true],["realms","境界与招式"]],751.,252.,67.)
+
+func realms():
+	var k=b.kit
+	board("修行境界",1412.,822.)
+	stamp(800.,182.,k.realm_title+"　·　"+k.advance_text(),27,VERMILION,1242.)
+	for i in Gear.REALMS.size():
+		var col=floori(i/5.)
+		var line=i%5
+		var x=150.+col*444.
+		var y=242.+line*99.
+		var current=i==k.rank-1
+		var learned=i<k.rank
+		if current:ink_band(Rect2(x-12.,y-24.,415.,88.),Color(GOLD,.319))
+		if line<4:stroke_line(x,y+71.,x+388.,y+71.,Color(DARK_GOLD,.259))
+		var c=VERMILION if learned else GRAY
+		inlay(Vector2(x+10.,y),7.2 if current else 4.4,c if learned else Color(GRAY,.41))
+		text(x+32.,y,Gear.REALMS[i],32,c,127.)
+		text(x+146.,y,"当前" if current else "已成" if learned else "%d 级"%Gear.THRESHOLDS[i],22,c,180.)
+		text(x+4.,y+40.,Gear.GIFTS[i],22,INK if learned else GRAY,385.)
+	stamp(800.,739.,"境界招式自动生效　·　每次破境补满气，护身一秒　·　混元后每六级再破一重",22,SLATE,1172.)
+	row([["realm_back","返回属性",true]],773.,232.,60.)
 
 func bag():
 	var k=b.kit
@@ -167,7 +188,7 @@ func bag():
 	stamp(center,253.,Gear.USE[id],25,INK,562.)
 	stamp(center,291.,"二阶　"+Gear.SECOND[id],23,VERMILION if tier>=2 else GRAY,556.)
 	stamp(center,324.,"三阶　"+Gear.LAST[id],23,VERMILION if tier>=3 else GRAY,556.)
-	stamp(center,359.,"四阶　冷却缩短两成　　五阶　增伤三成，成组后每四招合击",21,VERMILION if tier>=4 else GRAY,583.)
+	stamp(center,359.,"四阶减两成冷却　·　五阶增伤三成，四招合击，同组三秒一次",21,VERMILION if tier>=4 else GRAY,583.)
 	stamp(center,403.,"绝式　"+Gear.ACT[id],31,VERMILION,544.)
 	wrap_text(center,443.,Gear.RELEASE[id],21,24,INK,31.)
 	var group=Gear.Sets.of(id)
@@ -198,16 +219,16 @@ func bag():
 		option(Rect2(503.,765.,223.,68.),"close","返回宝匣",false,-1,true,26)
 		option(Rect2(749.,765.,389.,68.),"refine","确认升阶" if touch else "确认升阶  ·  回车",true,-1,can,26)
 		return
-	stamp(472.,638.,"领招两件合击 %.1f 秒　·　三件 %.2f 秒　·　同组均获增伤"%[b.COMBO_CD[2],b.COMBO_CD[3]],23,GRAY,697.)
+	stamp(472.,638.,"领招两件合击 %.2f 秒　·　三件 %.2f 秒　·　同组均获增伤"%[b.joint_period(2),b.joint_period(3)],23,GRAY,697.)
 	for i in 5:
 		option(Rect2(120+i*142.,668.,132.,61.),"form",Gear.FORM_TITLES[i],b.form==i,i,true,23)
 	option(Rect2(905.,691.,261.,69.),"lead","尚未收取" if tier==0 else "设为领招" if k.highlighted!=id else "已领招",false,-1,tier>0 and k.highlighted!=id,27)
-	var can=tier>0 and b.energy+.001>=k.cost and b.ultimate<=.0 and not k.pending
+	var can=tier>0 and b.energy+.001>=k.cost and b.ultimate<=.0
 	option(Rect2(1184.,691.,269.,69.),"single","单放 · %d 气"%k.cost,can,-1,can,27)
 	var back="返回暂停" if g.prev_bag=="pause" else "返回开匣" if g.prev_bag=="treasure" else "继续"
 	var buttons=[["close",back,true],["attributes","属性"],["statistics","战绩"],["codex","操作说明"]]
 	if k.boxes:buttons.append(["box","开匣 ×%d"%k.boxes])
-	if b.energy>=99.99 and b.ultimate<=.0 and not k.pending:buttons.append(["burst","万宝齐鸣"])
+	if b.energy>=99.99 and b.ultimate<=.0:buttons.append(["burst","万宝齐鸣"])
 	row(buttons,764.,207.,68.)
 
 func compact(n:int)->String:
@@ -306,6 +327,7 @@ func draw_page():
 	if page=="bestiary":catalogue()
 	elif page=="statistics":report()
 	elif page=="attributes":attributes()
+	elif page=="realms":realms()
 	elif page=="restart":
 		board("另起一局",913.,483.)
 		stamp(800.,427.,"重新入山会覆盖上一关的存档。",31,INK,777.)

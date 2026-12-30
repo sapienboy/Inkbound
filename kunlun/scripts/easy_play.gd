@@ -7,14 +7,12 @@ var leader_fixed=false
 var seen=-1
 var follow_at=-1.
 var next_target_check=.0
-var last_pick=-10.
 
 func reset(keep_lead:bool=false):
 	leader_fixed=keep_lead
 	seen=-1
 	follow_at=-1.
 	next_target_check=.0
-	last_pick=-10.
 
 func align(kit):
 	if leader_fixed or kit.picked.size()==seen:return
@@ -27,10 +25,6 @@ func align(kit):
 		if Gear.Sets.active_members(kit.level,id).size()>1:
 			kit.lead(id)
 			return
-
-func can_open(b)->bool:
-	var k=b.kit
-	return k.boxes>0 and k.reserve.is_empty() and not b.boss and b.ridge.choice<0 and b.dash<=.0 and b.time-last_pick>=2.5 and not b.terrain_cut.pending and not b.terrain_cut.ready and not b.byway.active and b.blockade.mode<0 and b.trial<0 and b.remaining>3.
 
 func target_near(b)->bool:
 	if b.time<next_target_check:return false
@@ -53,7 +47,7 @@ func next_action(b)->String:
 		if b.time>=follow_at or b.stagger_until-b.time<.08:return "burst"
 		return ""
 	follow_at=-1.
-	if b.ultimate>.0 or k.pending or b.dash>.0:return ""
+	if b.ultimate>.0 or b.dash>.0:return ""
 	if b.breach_live:
 		# Save a real single cast for a visible, reachable opening.
 		if not b.break_invoked and b.energy>=k.cost and b.breach_window>.11 and b.p.distance_squared_to(b.boss.pos)<=144.:

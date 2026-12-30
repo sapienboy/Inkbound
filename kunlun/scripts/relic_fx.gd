@@ -324,12 +324,12 @@ func motif(e,u:float):
 			var v=(end-start).normalized()
 			var goal=start.lerp(end,.53+.47*smoothstep(.0,.317,u))
 			var sense=v.orthogonal()
-			var base=start+v*24.
-			cut(base,goal,4.73 if e.big else 3.756,SPARKS[6],q)
+			var base=start+v*minf(17.,start.distance_to(goal)*.21)
+			cut(base,goal,5.76 if e.big else 4.31,[INK,GOLD,PALE],q)
 			for j in [-1.,1.]:
 				var apex=goal-21.*v+7.*j*sense
 				tri(goal,goal-15.*v,apex,fade(GOLD,q))
-				splinter(base+sense*8.*j,goal-sense*1.4*j,.825,fade(HOT,q))
+				splinter(base+sense*8.*j,goal-sense*1.4*j,1.01,fade(GOLD,q))
 			glint(goal,14.33,PALE,q,v.angle())
 		else:
 			cut(start.lerp(end,u*.359),end,(2.311 if name=="crosscut" else 1.717),SPARKS[e.id],q*.943)
@@ -428,15 +428,15 @@ func itinerary():
 var masters=preload("res://scripts/masterstrokes.gd").new()
 var answers=preload("res://scripts/reversal_art.gd").new()
 func ornaments():
-	var busy=b.kit.picked.size()>=8
+	var busy=simple or b.kit.picked.size()>=8
 	var lead=b.ultimate_id if b.ultimate>0. else b.kit.highlighted
 	vault_layer(lead,busy)
 	var extras=0
 	for x in b.runes:
 		if dense and x.id!=lead:
-			if extras>=(4 if packed_scene else 6):continue
+			if extras>=(2 if simple else 4 if packed_scene else 6):continue
 			extras+=1
-		amount=.939 if x.id==lead else .427 if dense else .753
+		amount=.939 if x.id==lead else secondary*(.427 if dense else .753)
 		relic_rune(x)
 	if b.shade>0.:
 		amount=.924 if lead==16 else .387 if dense else .619
@@ -444,11 +444,11 @@ func ornaments():
 			ellipse(project(b.p,.372),pp*(5.321 if b.shade_big else 3.58),d,fade(GOLD,.961),1.47)
 		else:umbrella()
 	for q in b.circles:
-		amount=.842 if lead==17 else .292 if dense else .562
+		amount=.842 if lead==17 else secondary*(.292 if dense else .562)
 		resonance(q)
 	if b.linked:
 		var prior=null
-		amount=.935 if lead==13 else .338 if dense else .735
+		amount=.935 if lead==13 else secondary*(.338 if dense else .735)
 		for enemy in b.linked:
 			if not enemy.alive:continue
 			var v=project(enemy.pos,.847)
@@ -458,19 +458,19 @@ func ornaments():
 	var kinds={}
 	for q in b.paths:
 		if dense and lead!=q.id:
-			if traced>=(5 if packed_scene else 8) or kinds.get(q.id,0)>=(2 if packed_scene else 3):continue
+			if traced>=(2 if simple else 5 if packed_scene else 8) or kinds.get(q.id,0)>=(2 if packed_scene else 3):continue
 			kinds[q.id]=kinds.get(q.id,0)+1
 			traced+=1
 		amount=1. if lead==q.id else .463 if dense else .812 if not busy or q.big else .627
-		if small and lead!=q.id:amount*=.78
+		if lead!=q.id:amount*=secondary*(.78 if small else 1.)
 		moving(q)
 	var keep=0
 	for e in ornament_events:
 		var front=e.id==lead or e.id==b.BARE or e.name in ["palm","tag","pierce"]
 		if dense and not front:
-			if keep>=(4 if packed_scene else 6) or e.age>e.life*.771:continue
+			if keep>=(2 if simple else 4 if packed_scene else 6) or e.age>e.life*.771:continue
 			keep+=1
-		amount=1. if front else .462 if dense else .813 if e.big or not busy else .584
+		amount=1. if front else secondary*(.462 if dense else .813 if e.big or not busy else .584)
 		motif(e,clampf((e.age-lag)/e.life,.0,1.))
 	amount=1.
 	masters.show(self)

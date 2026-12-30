@@ -5,6 +5,7 @@ const Stage=preload("res://scripts/stage.gd")
 const Effects=preload("res://scripts/relic_fx.gd")
 var stage=Stage.new()
 var fx=Effects.new()
+var alerts=preload("res://scripts/threat_ink.gd").new()
 var lens=ShaderMaterial.new()
 var landscape=SubViewport.new()
 var art=SubViewport.new()
@@ -65,6 +66,10 @@ func setup(world,small=false,field:=Vector2i.ZERO,brush:=Vector2i.ZERO,live:bool
 	focus.shader=preload("res://shaders/front.gdshader")
 	effects.material=focus
 	add_child(effects)
+	# Hostile lines stay crisp on the physical canvas even when the hero is masked.
+	alerts.name="ThreatInk"
+	alerts.scale=size/Video.BRUSH
+	add_child(alerts)
 	fit(field,brush)
 
 func show_frame(game,menu_time:float,low:bool=false,outro:float=0.,alpha:float=1.):
@@ -89,6 +94,8 @@ func show_frame(game,menu_time:float,low:bool=false,outro:float=0.,alpha:float=1
 	focus.set_shader_parameter("show_actor",.0 if is_menu else 1.)
 	if game:focus.set_shader_parameter("clear_at",stage.project(game.p,1.43+sin(game.ultimate/1.64*PI)*.472)/size)
 	fx.set_frame(stage,game,reduced)
+	alerts.precision=fx.precision
+	alerts.set_frame(stage,game,reduced)
 	landscape.render_target_update_mode=SubViewport.UPDATE_ONCE
 	art.render_target_update_mode=SubViewport.UPDATE_ONCE
 	last_title=is_menu

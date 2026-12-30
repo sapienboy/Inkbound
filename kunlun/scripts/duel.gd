@@ -127,12 +127,12 @@ func pursue()->bool:
 	shield=maxf(shield,.369)
 	energy=minf(100.,energy+18.)
 	pause_hit(.63,.04)
-	var force=boss.max_hp*.051/maxf(.51,power)+94.+kit.rank*5.
+	var force=boss.max_hp*.051/maxf(.51,power)+94.+kit.mastery*5.
 	strike(boss,force,angle,BARE,true,1.52)
 	for v in active:
 		if v==boss or not v.alive or v.pos.distance_squared_to(at)>19.01:continue
 		if world.cast(at,v.pos,.056,world.terrain(at)+1.17)<.999:continue
-		strike(v,89.+kit.rank*22.,(v.pos-at).angle(),BARE,true,2.12)
+		strike(v,89.+kit.mastery*22.,(v.pos-at).angle(),BARE,true,2.12)
 	if not boss_enraged or staggered:notify("追剑　·　蓄气 +18",.94)
 	return true
 

@@ -39,6 +39,7 @@ func rest_weapons():
 
 func transition():
 	ridge.transition()
+	pack.clear()
 	# Called outside all attack and creature loops.
 	mobs.clear()
 	active.clear()
@@ -117,7 +118,7 @@ func defeat_guardian(_v:Creature):
 	shield=maxf(shield,1.)
 	if chapter<5:
 		kit.gate=chapter
-		prize(-1,false,"破关　")
+		if kit.found()==-1:notify("破关　·　宝匣 +1")
 	elif chapter==5:won=true
 	else:advance_request=true
 
@@ -261,7 +262,8 @@ func band():
 	next_wave=time+maxf(8.32,14.27-q*1.35)
 	var count=mini(9,3+floori(q*1.151))
 	var angle=travel+.19+rng.randf_range(-.483,.483)
-	for i in count:
+	var hunters=pack.start(self,pack.plan(self),count)
+	for i in range(count-hunters):
 		if mobs.size()>=CAP:break
 		var a=angle+TAU*i/count if kind in [0,3,5] else angle+(PI if i%2 else .0)+.253*(i-count*.5)
 		var loc=p+Vector2.from_angle(a)*(9.27+.32*i)
@@ -279,7 +281,7 @@ func band():
 			8:v=special_foe(9,loc) if i==0 else special_foe(local[i%local.size()],loc)
 			_:v=special_foe(local[i%local.size()],loc)
 		v.champion=true
-		v.cooldown=.549+i*.173
+		v.cooldown=.549+i*.173+(.71 if hunters else .0)
 		elite_entry(v)
 		if v.kind<ELITE:
 			v.hp=roundi(v.max_hp*(1.52+.19*q))
@@ -291,7 +293,7 @@ func band():
 			v.speed*=1.08
 	if last_intent!=kind:
 		last_intent=kind
-		if message_left<=.0:notify(wave_name,1.315)
+		if not hunters and message_left<=.0:notify(wave_name,1.315)
 
 func form_pack(dt:float):
 	clearing=maxf(0.,clearing-dt)
@@ -331,12 +333,14 @@ func form_pack(dt:float):
 			else:
 				var bird_rate=.376 if style==2 else .128 if style in [3,4,5] else .184
 				unit=create(CROW if rng.randf()<bird_rate else FANG,spot)
-			if time>35. and unit.id%13==1:
+			if time>35. and unit.id%11==1:
 				var armor_ramp=smoothstep(35.,87.,time)
 				unit.armor=minf(.487,.137+q*.067)*armor_ramp
 				if unit.kind==FANG and armor_ramp>.47:unit.plated=true
 				unit.size*=1.155
-				unit.hp=roundi(unit.hp*(1.+.68*armor_ramp))
+				unit.hp=roundi(unit.hp*(1.+.94*armor_ramp))
+				unit.cooldown=minf(unit.cooldown,.39)
+				unit.speed*=1.+.134*armor_ramp
 				unit.max_hp=unit.hp
 		next_pack+=Road.spacing(time,Road.flow(chapter,chap_time),mobs.size())
 	if not boss and time>=next_wave:

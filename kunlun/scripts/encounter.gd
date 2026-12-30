@@ -20,6 +20,10 @@ class Creature:
 	var kind:int
 	var species=0
 	var ridge=-1
+	var hunt=-1
+	var brace=.0
+	var bite_damage=9
+	var bite_reach=1.064
 	var vigor_until=.0
 	var cast_life=.0
 	var action_time=-10.
@@ -67,6 +71,7 @@ class Creature:
 		get:return eye_level if eye_level>0. else EYES[kind]
 
 var ridge=preload("res://scripts/ridge.gd").new()
+var pack=preload("res://scripts/hunting_pack.gd").new()
 var rng=RandomNumberGenerator.new()
 var world:Land
 var kit:Gear
@@ -113,8 +118,8 @@ var message=""
 var message_left=.0
 var next_pack=.0
 var next_elite=13.
-var next_fang=1.1
-var next_bird=.78
+var next_fang=3.87
+var next_bird=2.61
 var seen_birds=0
 var seen_fangs=0
 var serial=0
@@ -198,10 +203,10 @@ func create(kind:int,at:Vector2)->Creature:
 	unit.id=serial
 	unit.kind=kind
 	var q=ferocity
-	unit.hp=[10+roundi(q*27.+q*q*8.65),8+roundi(q*19.+q*q*5.39),165+roundi(467.*q+202.*q*q),5500][kind]
+	unit.hp=[12+roundi(q*36.+q*q*12.65),10+roundi(q*26.+q*q*8.42),165+roundi(476.*q+214.*q*q),5500][kind]
 	unit.max_hp=unit.hp
 	unit.size=[rng.randf_range(.804,1.076),rng.randf_range(.682,.892),1.58,1.296][kind]
-	unit.speed=[rng.randf_range(1.84,2.876),3.493,2.314,1.916][kind]
+	unit.speed=[rng.randf_range(2.19,3.137),3.694,2.314,1.916][kind]
 	unit.radius=[unit.size*.368,.292,.654,1.281][kind]
 	unit.pos=world.free_point(at,unit.radius,1.27 if kind==CROW else 0.)
 	unit.yaw=(p-unit.pos).angle()
@@ -272,6 +277,15 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 	if not v or not v.alive or ended:return
 	if v.ward>0.:return
 	var guard=v.armor
+	# A braced wolf still takes damage. Heavy hand strikes, control or an
+	# anti-armour weapon can break the stance before the red line fills.
+	if v.brace>time:
+		if (id==BARE and strong) or id in [18,19,24] or v.stun>.0:
+			v.brace=.0
+			fx("block",v.pos,.217,angle,1.12,id,true,Vector2.ZERO,v.eye)
+		else:
+			guard=maxf(guard,.42+.28*smoothstep(75.,990.,time))
+			kick*=.12
 	if v.plated:
 		if id==BARE or v.delta<28.1:
 			v.plated=false
@@ -399,11 +413,18 @@ func intercept(_feather,_dest:Vector2)->bool:
 func guardian_attack(_v:Creature,_d:float):
 	pass
 
+func rush_radius(v:Creature,span:float)->float:
+	if v.kind==KING:return 1.817
+	if v.kind==ELITE:return 1.16
+	return span+.36
+
 func telegraph(v:Creature,target:Vector2,r:float,duration:float,n:int,source:int):
 	var w={"owner":v,"p":target,"start":v.pos,"r":r,"life":duration,"age":.0,"damage":n,"kind":source,"number":1}
 	if source==FEATHER and time>9. and seen_birds%2==0:w.number=3
 	if source==FEATHER and (v.champion or v.kind==KING):w.number=5 if v.kind==KING else 3
 	if source!=SLAM:
+		if source==BITE or source==RUSH:
+			target=v.pos+(target-v.pos).limit_length(33.*(.36 if source==RUSH else .436))
 		var q=world.cast(v.pos,target,.093 if source==FEATHER else v.radius,1.1 if source==FEATHER else 0.)
 		w.p=v.pos.lerp(target,q)
 	warnings.append(w)
@@ -427,21 +448,21 @@ func warn_attacks(v:Creature,d:float):
 				v.cooldown=maxf(1.67,2.83-ferocity*.312)
 				telegraph(v,p+(p-v.pos).normalized()*1.53,.865,.611,14,RUSH)
 		CROW:
-			if d>4.48 and d<12.36 and (time>=next_bird or v.champion):
+			if d>3.78 and d<13.47 and (time>=next_bird or v.champion):
 				if world.cast(v.pos,p,.108,1.22)>.99:
-					next_bird=time+(1.487 if boss else maxf(.883,1.494-ferocity*.196))
+					next_bird=time+(1.487 if boss else maxf(.804,1.24-ferocity*.145)+.73*(1.-smoothstep(12.,66.,time)))
 					seen_birds+=1
 					v.cooldown=maxf(1.69,3.09-ferocity*.372)
-					var lead=minf(1.24,.332+d/11.9) if seen_birds%3==1 and time>5 else .0
+					var lead=minf(1.41,.396+d/11.9) if seen_birds%3!=0 and time>16. else .0
 					telegraph(v,p+momentum*lead,.25,.43,6,FEATHER)
 				else:v.cooldown=.367
 		FANG:
-			if d>3.39 and d<9.52 and (time>=next_fang or v.champion):
+			if d>2.68 and d<10.49 and (time>=next_fang or v.champion):
 				if world.cast(v.pos,p,v.radius)>.999:
-					next_fang=time+(1.17 if boss else maxf(.622,1.259-ferocity*.179))
+					next_fang=time+(1.17 if boss else maxf(.531,1.086-ferocity*.164)+.81*(1.-smoothstep(12.,66.,time)))
 					seen_fangs+=1
 					v.cooldown=maxf(1.42,3.08-ferocity*.51)
-					var aim=p+momentum*(.699 if seen_fangs%2==0 else .0)
+					var aim=p+momentum*(.737 if seen_fangs%3!=0 else .0)
 					telegraph(v,aim+(aim-v.pos).normalized()*.891,.556,.41,9,BITE)
 				else:v.cooldown=.312
 
@@ -454,13 +475,18 @@ func resolve_threats(dt:float):
 		warnings.remove_at(i)
 		if not v.alive or v.stun>0.:continue
 		var aim=(w.p-v.pos).angle()
+		if v.hunt>=0 and v.brace>0.:
+			pack.sent+=1
+			v.brace=.0
 		if w.kind==FEATHER:
 			for a in w.number:
 				var angle=aim+(a-(w.number-1)*.5)*.195
-				missiles.append({"skin":(10+v.aspect if v.kind==KING and v.aspect>=3 else v.species),"p":v.pos,"vec":Vector2.from_angle(angle)*(10.986+minf(3.,ferocity*.893)),"z":1.56+world.terrain(v.pos),"angle":angle,"age":0.,"damage":w.damage})
+				missiles.append({"skin":(10+v.aspect if v.kind==KING and v.aspect>=3 else v.species),"p":v.pos,"vec":Vector2.from_angle(angle)*(10.986+minf(3.,ferocity*.893)),"z":1.56+world.terrain(v.pos),"angle":angle,"age":0.,"damage":w.damage,"hunt":v.hunt})
 			v.lock=.235
 			sounds.append("feather")
 		elif w.kind==RUSH or w.kind==BITE:
+			v.bite_damage=w.damage
+			v.bite_reach=rush_radius(v,w.r)
 			v.duration=.36 if w.kind==RUSH else .436
 			v.leap=v.duration
 			v.jump_speed=minf(33.,v.pos.distance_to(w.p)/v.duration)
@@ -531,7 +557,7 @@ func move_one(v:Creature,dt:float):
 		v.leap=.0
 		v.lift=.0
 	elif rush:
-		speed=v.jump_speed
+		speed=v.jump_speed*minf(1.,v.leap/dt) if dt>0. else .0
 		v.leap=maxf(.0,v.leap-dt)
 		v.lift=.491*sin(PI*v.leap/v.duration)
 	elif v.lock>0.:
@@ -550,6 +576,9 @@ func move_one(v:Creature,dt:float):
 		if v.chill>0. and v.kind<KING:speed*=.69 if v.plated else .351
 		if v.recoil>.037 and v.kind<KING:speed*=.29
 	var heading=Vector2.from_angle(v.yaw)
+	if v.brace>time and v.winding>0.:
+		speed=.0
+		v.velocity=Vector2.ZERO
 	var delta=(heading*speed+v.velocity)*dt
 	v.velocity*=exp(-5.34*dt)
 	var altitude=1.31+world.terrain(v.pos) if v.kind==CROW else .0
@@ -565,12 +594,12 @@ func move_one(v:Creature,dt:float):
 			var side=heading.orthogonal()
 			if side.dot(v.pos-start)<0.:side=-side
 			v.pos=world.walk(v.pos,side*speed*dt*.712,v.radius,altitude)
-	var reach=[1.064 if rush else .79,.691,1.16,1.817 if rush else 1.357][v.kind]
+	var reach=[v.bite_reach if rush else .79,.691,1.16,1.817 if rush else 1.357][v.kind]
 	var contact=rush or (time>=v.touch_after and (v.kind!=KING or v.winding<=0. and v.lock<=0. and v.ward<=0.))
 	if contact and v.stun<=0. and v.pos.distance_squared_to(p)<reach*reach and world.cast(v.pos,p,.037,.608)>.99:
 		if not rush:v.touch_after=time+(1.466 if v.kind==KING else .733)
 		var cause=(BITE if v.kind==FANG else RUSH) if rush else CLAW
-		hit_player([9 if rush else 6,7,14,17 if rush else 11][v.kind],diff.angle(),cause)
+		hit_player(v.bite_damage if rush and v.kind==FANG else [6,7,14,17 if rush else 11][v.kind],diff.angle(),cause)
 		if rush and dash<=0.:
 			v.leap=.0
 			v.lift=.0
@@ -594,7 +623,7 @@ func advance_hostiles(dt:float):
 					var d2=vec.length_squared()
 					if d2>r*r or d2<.000001:continue
 					pressure+=vec*(r/sqrt(d2)-1.)
-		if v.kind!=KING and v.ridge<0 and pressure.length_squared()>.000005:
+		if v.kind!=KING and v.ridge<0 and v.brace<=time and pressure.length_squared()>.000005:
 			v.pos=world.walk(v.pos,pressure.limit_length(1.84)*(dt*7.1),v.radius,1.33 if v.kind==CROW else .0)
 		if not bins.has(cell):bins[cell]=[]
 		bins[cell].append(v)

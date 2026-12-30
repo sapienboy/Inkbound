@@ -33,6 +33,12 @@ var gpu=preload("res://scripts/gpu_brush.gd").new()
 var view
 var b
 var small:=false
+var effect_mode:=0
+var secondary:=1.
+var urgent:=false
+var simple:=false
+var lavish:=false
+var last_mode=-1
 var t:=.0
 var pp:=20.
 var precision:=1.
@@ -54,6 +60,7 @@ var mark_events=[]
 var ornament_events=[]
 var contact_events=[]
 var surface_events=[]
+var foreground=[]
 var selected_hits={}
 var cached_frame=-1.
 var cached_serial=-1
@@ -72,6 +79,9 @@ var packed_scene:=false
 
 func _ready():
 	gpu.setup(self)
+	prepare_strokes()
+
+func prepare_strokes():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	var g=Gradient.new()
 	g.colors=PackedColorArray([Color(1,1,1,1),Color(1,1,1,.52),Color(1,1,1,.118),Color(1,1,1,.0)])
@@ -102,10 +112,15 @@ func set_frame(hill,game,reduced:bool=false):
 	snap_scale=pp*precision
 	to_paper=1./precision
 	small=reduced
-	dense=b!=null and (b.events.size()>64 or b.kit.picked.size()>=12 or b.mobs.size()>=92)
-	# Ownership changes only when collecting a relic, so secondary
-	# detail and the weather layer stay steady through an entire attack.
-	packed_scene=b!=null and b.kit.picked.size()>=16
+	simple=effect_mode==2
+	lavish=effect_mode==1 and not reduced
+	urgent=b!=null and b.pack.opportunity>=0
+	# Keep the risk cue independent of the number of acquired items.
+	# All three settings run the same combat simulation.
+	dense=b!=null and (simple or b.events.size()>(102 if lavish else 64) or b.kit.picked.size()>=(21 if lavish else 12) or b.mobs.size()>=(121 if lavish else 92))
+	packed_scene=b!=null and (simple or b.kit.picked.size()>=(26 if lavish else 16))
+	secondary=.47 if simple else 1.24 if lavish else .87
+	if urgent:secondary*=.56 if not lavish else .8
 	gpu.frame(self)
 	queue_redraw()
 
@@ -202,7 +217,7 @@ func flame_tip(p:Vector2,tail:Vector2,r:float,k:float,phase:float):
 	if k>.47:splinter(p,p+tail*.379,r*.204,fade(WHITE,k*.943))
 
 func weapon_arc(e,u:float):
-	var fire=e.id==4
+	var fire=e.id==4 or e.get("fire_edge",false)
 	# Continuous travel between the hand-painted key profiles.
 	var stamp=clampf(u*(STROKE.size()-1),.0,STROKE.size()-1.)
 	var head=mini(int(stamp),STROKE.size()-2)
@@ -214,7 +229,7 @@ func weapon_arc(e,u:float):
 	var base=project(e.p,e.z)
 	var radius=e.r*pp
 	var span=3.55 if e.big else 2.81
-	var strength=(.104 if not e.big else .148)*radius*key[2]
+	var strength=(.115 if not e.big else .162)*radius*key[2]
 	if fire:strength*=1.247
 	var path=PackedVector2Array()
 	var inner=PackedVector2Array()
@@ -223,10 +238,10 @@ func weapon_arc(e,u:float):
 	var width=PackedVector2Array()
 	var warm=PackedVector2Array()
 	var fibers=PackedVector2Array()
-	var luxury=not small and not dense and (e.big or e.id==b.BARE or fire)
+	var luxury=not small and not simple and (e.id==b.BARE or not dense and (e.big or fire))
 	var phase=u*9.
-	var steps=24 if small else 32 if dense else 52
-	var tint=SPARKS[e.id]
+	var steps=24 if small else 32 if dense and not luxury else 52
+	var tint=SPARKS[4] if fire else [INK,JADE,PALE if e.big else MINT] if e.id==b.BARE else SPARKS[e.id]
 	for i in range(steps+1):
 		var f=float(i)/steps
 		var frac=lerpf(key[0],key[1],f)
@@ -240,7 +255,7 @@ func weapon_arc(e,u:float):
 		var width_at=h*(.24+.83*f)*strength
 		var scar=(.214*randj(i+e.n*7.)-.09)*width_at
 		var broken=sin(36.*frac+u*8.)*.35+.31*randj(21.*f+e.n)
-		var cutoff=broken*width_at if fire else scar
+		var cutoff=broken*width_at if fire else scar+(.11*width_at*sin(27.*frac+2.*u))
 		path.append(v)
 		outer.append(v+normal*(width_at*.238+scar*.3))
 		warm.append(v-normal*width_at*(.49+broken*.23))
@@ -261,7 +276,7 @@ func weapon_arc(e,u:float):
 	strip(core,width,fade(GOLD if fire else tint[2],alpha))
 	strip(core,outer,fade(WHITE,alpha))
 	if not small:
-		draw_polyline(path,fade(WHITE,alpha),1.35)
+		draw_polyline(path,fade(WHITE,alpha),1.68 if e.id==b.BARE else 1.25)
 		for i in range(2,steps-4,3):
 			var start=width[i]+(width[i]-inner[i])*.311
 			splinter(start,start+width[i+3]-width[i],.68,fade(ORANGE if fire else tint[2],alpha*.826))
@@ -270,6 +285,21 @@ func weapon_arc(e,u:float):
 		# Dry brush filaments taper away from the cutting edge. The white
 		# seam leads, then breaks into drifting flecks on the recovery.
 		var rim=PALE if fire else tint[2]
+		# White fibres on the exposed side. Short, intermittent bristle
+		# marks break the interior into streaks instead of a flat colour band.
+		if e.id==b.BARE and strength>.9:
+			for j in range(5,steps-5,3):
+				var along=path[j+1]-path[j-1]
+				var cut=inner[j].lerp(path[j],.16+.47*randj(j+e.n))
+				var end=inner[j+3].lerp(path[j+3],.11+.38*randj(j+e.n))
+				var ink=INK if j%2 else MINT
+				splinter(cut,end,maxf(.37,1.22*key[2]),fade(ink,alpha*.74),.27)
+				if j%2:
+					var wake=inner[j]+(inner[j]-core[j])*(.271+.27*randj(j))
+					splinter(wake,wake+along*.32,.79,fade(GOLD,alpha))
+			var spark=path[steps-9]
+			var tangent=(path[steps-8]-path[steps-10]).normalized()
+			splinter(spark-tangent*9.,spark+tangent*24.,2.2,fade(WHITE,alpha))
 		for piece in [[4,12],[16,31],[33,43]]:
 			var brush=fibers.slice(piece[0],piece[1])
 			draw_polyline(brush,fade(tint[0],alpha*.75),1.19,false)
@@ -326,8 +356,8 @@ func electric(e,u:float):
 	var path=PackedVector2Array([start])
 	var dir=end-start
 	var width=(1.468 if branch else 4.625 if strong else 2.13)*(1.-u*.79)
-	var k=(1.-u)**.823
-	var offset=floorf(minf(.383,u)*6.)
+	var k=1.-smoothstep(.126,.908,u)
+	var offset=0. if small else floorf(minf(.267,u)*4.)
 	for i in range(1,seg):
 		var f=float(i)/seg
 		var jitter=1. if i%2==0 else .48
@@ -360,10 +390,10 @@ func dash_line(e,u:float):
 	if vec.length_squared()<1.:return
 	var begin=start+vec*u*.381
 	var goal=start+vec*(.762+.238*smoothstep(.0,.24,u))
-	var k=(1.-u)**.885
-	var wide=11.52 if e.name=="sunder" else 4.336 if e.big else 2.686
+	var k=1.-smoothstep(.143,.92,u)
+	var wide=12.74 if e.name=="sunder" else 6.1 if e.name=="dash" else 5.1 if e.big else 3.23
 	var w=wide*(.802+.351*sin(u*PI))
-	var colors=SPARKS[e.id]
+	var colors=[INK,JADE,PALE] if e.id==b.BARE else [INK,LILAC,WHITE] if e.id==2 else SPARKS[e.id]
 	var n=vec.orthogonal().normalized()
 	if not small:
 		splinter(begin,goal,w*2.17,fade(colors[0],k*.46),.492)
@@ -380,6 +410,29 @@ func dash_line(e,u:float):
 				var pt=start+vec*(float(i)/24.)
 				var sp=n*((randj(i*6.992)-.51)*67.*u)
 				splinter(pt+sp,pt+sp+vec.normalized()*15.,1.18,fade(WHITE,k))
+
+func break_seal(e,u:float):
+	# Two halves of a broken seal shear apart from the landing point.
+	var at=project(e.p,.52)
+	var k=1.-smoothstep(.21,.97,u)
+	var span=pp*e.r*(.31+.86*(1.-pow(1.-u,3.)))
+	for side in [-1.,1.]:
+		var a= -e.a+PI*.5*side
+		var az=a+u*.49
+		var start=az-.92
+		var end=az+1.34-.61*u
+		ellipse(at,span,d,fade(INK,.94*k),4.2,start,end)
+		ellipse(at,span,d,fade(GOLD,k),2.57,start,end)
+		ellipse(at,span-1.,d,fade(WHITE,k),1.12,start,end)
+		if small:continue
+		for i in 7:
+			var dir=Vector2(cos(start+.27*i),sin(start+.27*i)*d)
+			var root=at+dir*(span+2.+3.*randj(i))
+			var tip=root+dir*(3.+u*(13.+11.*randj(e.n+i)))
+			splinter(root,tip,2.63,fade(INK,k))
+			splinter(root,tip,1.29,fade(MINT,k))
+		var lead=at+Vector2(cos(end),sin(end)*d)*span
+		glint(lead,9.5,PALE,k,az)
 
 func pulse(e,u:float):
 	var p=project(e.p)
@@ -419,7 +472,7 @@ func choose_impacts()->Dictionary:
 	# Only project hits that can still win a slot, starting with the hero.
 	var crowded=b.events.size()>46 or b.mobs.size()>75 or b.kit.picked.size()>7
 	var scale_px:=28. if crowded or small else 19.
-	var limit:=5 if small else 10 if crowded else 16
+	var limit:=5 if small or simple else 14 if lavish else 9 if crowded else 16
 	var selected={}
 	var cells={}
 	var order=[[],[],[],[],[]]
@@ -430,6 +483,7 @@ func choose_impacts()->Dictionary:
 	cast_events.clear()
 	mark_events.clear()
 	surface_events.clear()
+	foreground.clear()
 	ornament_events.clear()
 	contact_events.clear()
 	for e:Dictionary in b.events:
@@ -441,7 +495,7 @@ func choose_impacts()->Dictionary:
 			"hit","kill","block","hurt","ice":
 				var form:int=mode if e.id==b.BARE or (mode==1 and e.id==4) else 0
 				if form>0:forms[e.n]=form
-				var priority:=4 if key=="hurt" else 3 if key=="block" and e.big else 2 if form>0 else 1 if key=="kill" else 0
+				var priority:=4 if key=="hurt" else 3 if key=="block" and e.big else 2 if form>0 or e.id==lead and e.big else 1 if key=="kill" or e.id==lead else 0
 				order[priority].append(e)
 				if key=="hit" and e.id==lead:mark_events.append(e)
 				continue
@@ -452,6 +506,7 @@ func choose_impacts()->Dictionary:
 			_:mode=0
 		if key=="craft":mark_events.append(e)
 		elif key=="ultimate":cast_events.append(e)
+		elif key=="dash" or e.id==b.BARE and key in ["slash","sunder","ghost","counter"]:foreground.append(e)
 		elif FLASH_NAMES.has(key):ornament_events.append(e)
 		else:surface_events.append(e)
 	mark_events.reverse()
@@ -520,10 +575,10 @@ func contact(e,u:float,form:int=0):
 	var dir=Vector2(cos(e.a),-sin(e.a)*d).normalized()
 	var side=dir.orthogonal()
 	var crowd=b.events.size()>46 or b.mobs.size()>75
-	var k=(1.-u)**1.19
+	var k=1.-smoothstep(.067,.871,u)
 	if k*amount<.034 and e.name!="hurt":return
 	var travel=1.-pow(1.-u,2.718)
-	var radius=(18.7 if e.big else 12.6)*(.78 if crowd else 1.)*(.771 if small else 1.)
+	var radius=(19.4 if e.big else 12.9)*(.78 if crowd and not form else 1.)*(.771 if small else 1.)
 	var count=2 if small else 3 if crowd else 5 if e.big else 4
 	if e.name=="hit" or (e.name=="kill" and form>0 and u<.57):
 		strike_mark(p,dir,form,k if e.name=="hit" else k*(1.-smoothstep(.19,.57,u)),radius,u,e.big)
@@ -567,7 +622,7 @@ func scarlet(e,u:float):
 func fire_field():
 	var n=b.fire.size()
 	var many=n>12
-	var hbudget=10 if dense and b.ultimate_id!=4 else 25
+	var hbudget=4 if simple else 10 if dense and b.ultimate_id!=4 else 25
 	for i in range(n-1,-1,-1):
 		if hbudget<=0:break
 		var f=b.fire[i]
@@ -577,14 +632,20 @@ func fire_field():
 		var w=f.r*pp
 		var k=clampf(minf(f.age*8.,(f.life-f.age)*3.),0.,1.)
 		var phase=fposmod(f.age+f.a,1./1.721)
-		var nfire=1 if small or (packed_scene and b.ultimate_id!=4) or dense and many else 2 if dense else (3 if many else 6)
+		var nfire=1 if small or simple or (packed_scene and b.ultimate_id!=4) or dense and many else 2 if dense else (3 if many else 6)
 		if not many and not dense:
 			glow(base,w*1.34,w*.691,ORANGE,k*.197)
 		# The field radius and age come from the same patch as the damage.
 		gpu.add(base,6,w,phase,fposmod(f.a,TAU),k*amount*(.72 if many else 1.),roundi(f.a*119.),nfire*2)
 
 func blades():
+	var shown=0
 	for proj in b.swords:
+		var primary=proj.credit==b.BARE or b.ultimate>.0 and proj.credit==b.ultimate_id
+		if not primary:
+			if shown>=(3 if simple else 6 if urgent else 12 if packed_scene and not lavish else 24):continue
+			shown+=1
+		amount=1. if primary else minf(1.,secondary)
 		var pos:Vector2=proj.prev.lerp(proj.pos,view.motion.weight)
 		var delta:Vector2=proj.pos-proj.prev
 		var y=project(pos,proj.z-b.world.terrain(pos))
@@ -593,75 +654,22 @@ func blades():
 		var trail=project(proj.p,proj.start_z-b.world.terrain(proj.p))
 		var v=y-trail
 		trail=y-v.limit_length(66.)
-		var w=3.1 if proj.big else 1.636
+		var w=3.24 if proj.big else 1.92
 		splinter(trail,tip,w+.96,fade(LAGOON,.643),.613)
 		splinter(trail,tip,w,fade(JADE,.91),.637)
 		splinter(trail,tip,w*.61,fade(WHITE,.966),.748)
-		if not small:glow(tip,9.,9.,MINT,.81)
+		if not small:glow(tip,9.,9.,MINT,.67 if dense else .81)
+	amount=1. if b.ultimate>.0 and b.ultimate_id==5 else minf(1.,secondary)
 	for s in b.shards:
 		var tip=project(s.p,s.z)
 		if not visible_point(tip,22.):continue
-		var v=Vector2(cos(s.a),-sin(s.a)*d)*13.54
+		var v=Vector2(cos(s.a),-sin(s.a)*d)*(9.6 if dense and b.ultimate_id!=5 else 13.54)
 		splinter(tip-v,tip+v,4.391,fade(LAGOON,.883))
 		splinter(tip-v*.862,tip+v,3.054,fade(ICE,1.))
 		splinter(tip-v*.621,tip+v,1.352,fade(WHITE,1.))
 		splinter(tip-v*.42,tip+v.orthogonal()*1.31,1.352,fade(ICE,.81))
-		if not small:glow(tip,12.,12.,ICE,.383)
-
-func warnings():
-	preload("res://scripts/wild_marks.gd").draw(self)
-	for e in b.warnings:
-		if not e.owner.alive:continue
-		var center=project(e.p)
-		var u=clampf(e.age/e.life,0.,1.)
-		var r=e.r*pp
-		if e.kind==b.SLAM:
-			glow(center,r,r*d,RED,.177+.195*u)
-			ellipse(center,r,d,fade(BERRY,.961),3.68)
-			ellipse(center,r,d,fade(HOT,.978),1.992)
-			for j in 4:
-				var angle=j*PI*.5+.227
-				ellipse(center,r,d,fade(PALE,.896),1.092,angle,angle+.264,5)
-			ellipse(center,r*u,d,fade(RED,1.),1.978)
-			if u>.76:ellipse(center,r,d,fade(PALE,smoothstep(.76,.997,u)*.91),1.)
-			for i in 8:
-				var dir=Vector2(cos(i*PI/4.),sin(i*PI/4.)*d)
-				splinter(center+dir*r,center+dir*r*.72,2.31,fade(BERRY,.947))
-				splinter(center+dir*r*.982,center+dir*r*.776,1.161,fade(ORANGE,.994))
-		elif e.kind==b.FEATHER:
-			var pos=view.beasts.anchors.get(e.owner.id,project(e.start,1.56))
-			var size=.677 if e.owner.species>0 else 1.
-			glint(pos,(9.+u*6.)*size,HOT,.961,0.)
-			ellipse(pos,(9.+3.*(1.-u))*size,1.,HOT,1.,0.,TAU,18)
-			var dir=(e.p-e.start)
-			for i in e.number:
-				var target=e.start+dir.rotated((i-(e.number-1)*.5)*.195)
-				var to=project(target,1.56+view.world.terrain(e.start)-view.world.terrain(target))
-				if pos.distance_squared_to(to)<2.:continue
-				draw_dashed_line(pos,to,fade(BERRY,.971),2.936,5.)
-				draw_dashed_line(pos,to,fade(ORANGE.lerp(PALE,smoothstep(.37,.97,u)),.876+.118*u),1.081,5.)
-		else:
-			var pos=project(e.start)
-			var delta=center-pos
-			if delta.length_squared()<5.:continue
-			var perp=delta.orthogonal().normalized()*r
-			var dir=delta.normalized()
-			var goal=center-dir*minf(delta.length()*.29,12.)
-			draw_primitive(PackedVector2Array([pos-perp*.46,pos+perp*.46,goal+perp*.46,goal-perp*.46]),PackedColorArray([fade(RED,.316+u*.17)]),PackedVector2Array())
-			draw_primitive(PackedVector2Array([goal+perp,center,goal-perp]),PackedColorArray([fade(RED,.646)]),PackedVector2Array())
-			var edge=PackedVector2Array([pos-perp*.461,goal-perp*.461,goal-perp,center,goal+perp,goal+perp*.461,pos+perp*.461])
-			draw_polyline(edge,fade(BERRY,.953),2.681)
-			draw_polyline(edge,fade(HOT,.786+.202*u),1.096)
-			draw_line(pos,pos.lerp(goal,u),fade(ORANGE,.976),1.656)
-	for m in b.missiles:
-		var end=project(m.p,m.z-view.world.terrain(m.p))
-		var dir=Vector2(cos(m.angle),-sin(m.angle)*d)
-		if preload("res://scripts/wild_marks.gd").missile(self,m,end,dir):continue
-		glow(end,14.,14.,HOT,.81)
-		splinter(end-dir*32.,end+dir*6.,5.13,BERRY,.72)
-		splinter(end-dir*28.,end+dir*5.,3.78,HOT,.72)
-		splinter(end-dir*17.,end+dir*4.,1.82,WHITE,.83)
-		ellipse(end,4.8,1.,PALE,1.2,0.,TAU,12)
+		if not small and not simple:glow(tip,12.,12.,ICE,.383)
+	amount=1.
 
 var winds=preload("res://scripts/four_winds.gd").new()
 func climate():
@@ -689,12 +697,13 @@ func ornaments():
 # the order, and prepare only the visible contacts once per simulation tick.
 func index_events():
 	var lead=b.ultimate_id if b.ultimate>.0 else b.kit.highlighted
-	if cached_frame==b.time and cached_battle==b.get_instance_id() and cached_serial==b.fx_serial and cached_total==b.events.size() and last_lead==lead:return
+	if cached_frame==b.time and cached_battle==b.get_instance_id() and cached_serial==b.fx_serial and cached_total==b.events.size() and last_lead==lead and last_mode==effect_mode:return
 	cached_battle=b.get_instance_id()
 	cached_frame=b.time
 	cached_serial=b.fx_serial
 	cached_total=b.events.size()
 	last_lead=lead
+	last_mode=effect_mode
 	selected_hits=choose_impacts()
 
 func _draw():
@@ -709,7 +718,7 @@ func _draw():
 	var at=project(b.p)
 	if b.shield>.0:
 		ellipse(at,.93*pp,d,fade(WHITE,clampf(b.shield*4.,0.,1.)),1.42)
-	amount=.83 if b.ultimate_id==4 and b.ultimate>0. else .64 if b.kit.picked.size()<7 else .44
+	amount=.83 if b.ultimate_id==4 and b.ultimate>0. else secondary*(.64 if b.kit.picked.size()<7 else .44)
 	fire_field()
 	amount=1.
 	if b.ultimate>.0:
@@ -728,18 +737,20 @@ func _draw():
 	index_events()
 	var impacts=selected_hits
 	var rings=0
-	var busy=b.kit.picked.size()>7
+	var busy=simple or b.kit.picked.size()>7
 	var embers=0
 	var sparks=0
-	var offhand=0
 	var support_sweeps=0
 	var trail_count=0
 	var prominent=b.ultimate_id if b.ultimate>0. else b.kit.highlighted
+	var main_sparks=0
+	var main_rings=0
+	var main_trails=0
 	for e in surface_events:
 		var u=clampf((e.age-lag)/e.life,.0,1.)
 		var id=e.id
 		var main=id==b.BARE or id==prominent
-		amount=1. if main else (.48 if e.big else .319) if dense else .713 if e.big or not busy else .492
+		amount=1. if main else secondary*((.48 if e.big else .319) if dense else .713 if e.big or not busy else .492)
 		match e.name:
 			"slash":
 				if dense and not main:
@@ -747,36 +758,52 @@ func _draw():
 					support_sweeps+=1
 				weapon_arc(e,u)
 			"bolt","arc":
-				if sparks<(4 if small else 7 if dense else 15):
-					if not dense or main or (offhand<3 and u<.78):
-						electric(e,u)
-						if not main:offhand+=1
-				sparks+=1
+				if main:
+					if main_sparks>=(3 if small or simple else 5 if urgent else 10):continue
+					main_sparks+=1
+				else:
+					if sparks>=(1 if simple else 2 if small or dense else 6) or u>.77:continue
+					sparks+=1
+				electric(e,u)
 			"ring","gift","summon","charge","quake","vanish":
-				if e.name in ["gift","quake","vanish","summon"] or rings<(2 if small else 4 if busy else 10):
-					pulse(e,u)
-					rings+=1
+				if e.name in ["ring","charge"]:
+					if main:
+						if main_rings>=(2 if small else 4):continue
+						main_rings+=1
+					else:
+						if rings>=(1 if small else 2 if busy else 5):continue
+						rings+=1
+				pulse(e,u)
 			"dash","ghost","scar","sunder":
+				if main:
+					if main_trails>=(2 if simple else 3 if urgent and not lavish else 6 if not lavish else 10):continue
+					main_trails+=1
+					if urgent and not lavish:amount=.76
 				if dense and not main and e.name!="dash":
-					if u>.648 or trail_count>=3:continue
+					if u>.648 or trail_count>=(1 if simple or urgent else 3):continue
 					trail_count+=1
 				dash_line(e,u)
 			"flame":
-				if embers<(3 if small else 4 if dense and not main else 10):scarlet(e,u)
+				if embers<(2 if simple else 3 if small else 4 if dense and not main else 10):scarlet(e,u)
 				embers+=1
 	amount=1.
 	ornaments()
+	# Silhouettes of the actual hero's hand and counter come last. Never
+	# spend this budget on a secondary shadow from the relic pool.
+	amount=1.
+	for e in foreground:
+		var phase=clampf((e.age-lag)/e.life,.0,1.)
+		if e.name=="slash":weapon_arc(e,phase)
+		elif e.name=="counter":break_seal(e,phase)
+		else:dash_line(e,phase)
 	# A spear or seal can cross the target in the same frame. Keep the
 	# contact scar above the stroke but below the danger indicators.
 	for e in contact_events:
 		var main=e.id==b.BARE or e.id==prominent
-		amount=1. if main else (.48 if e.big else .319) if dense else .713 if e.big or not busy else .492
+		amount=1. if main else secondary*((.48 if e.big else .319) if dense else .713 if e.big or not busy else .492)
 		contact(e,clampf((e.age-lag)/e.life,.0,1.),impacts[e.n])
 	amount=1.
 	for pickup in b.chests:chest(pickup)
 	field.trail(self)
-	field.danger(self)
 	RidgeArt.extras(self)
-	warnings()
-	RidgeArt.danger(self)
 	gpu.finish()

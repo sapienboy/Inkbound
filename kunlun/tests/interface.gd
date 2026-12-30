@@ -53,15 +53,19 @@ func main():
 	if b.energy>=100.:b.burst()
 	for j in range(29):b.tick(1./60.)
 	await shot("fire")
-	for i in range(1090):
+	for i in range(2440):
 		if b.kit.pending and b.ultimate<=0.:
-			g.inspect()
+			g.open_study()
 			await shot("upgrade")
 			g.delay=.0
 			tap("study",0)
-		if b.kit.boxes and b.ultimate<=0.:
+		if b.kit.boxes and b.ultimate<=0. and b.kit.picked:
 			g.open_box()
 			break
+		if b.kit.boxes and not b.kit.picked:
+			key(KEY_B)
+			g.delay=.0
+			key(KEY_1)
 		b.tick(1./60.)
 	await shot("chest")
 	g.delay=0.
@@ -123,7 +127,7 @@ func main():
 	assert(b.ultimate<=0.)
 	for i in 42:assert(b.bursts[i]>0)
 	if b.kit.pending:
-		g.inspect()
+		g.open_study()
 		await shot("upgrade")
 		g.delay=0.
 		tap("study",0)

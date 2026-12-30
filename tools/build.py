@@ -55,13 +55,14 @@ def build():
                            ('duel_relics','issues=[]'),
                            ('command_scope','PASS page input'), ('easy_play','PASS assisted actions'), ('keyboard','PASS desktop'),
                            ('hd_motion','PASS live rig'), ('sight','PASS sight'),
-                           ('frontier','PASS frontier'), ('growth','PASS progression'), ('ridge_trial','PASS ridge voluntary'),
+                           ('frontier','PASS frontier'), ('growth','PASS progression'), ('hunt_rhythm','PASS hunting patterns'),
+                           ('stored_rewards','Confirmed desktop shutdown'), ('ridge_trial','PASS ridge voluntary'),
                            ('ridge_fight','RIDGE trials 27 issues 0'), ('ridge_journey','PASS walked all three'),
                            ('impact_review','Pile-up'), ('vault','PASS relic vault'),('vault_audio','issues []'),
                            ('rivers','PASS 94'),('waystone','PASS checkpoint restore'),('menagerie','PASS 60'),
                            ('yao_pacts','PASS 38'), ('district_terrain','District terrain checks passed'),
                            ('footprints','Footfalls OK'),('vault_tactics','Tactical errors []')]:
-            invoke(base + ['--script', f'res://tests/{name}.gd', '--quit-after','4'], name, mark)
+            invoke(base + ['--script', f'res://tests/{name}.gd', '--quit-after','2000' if name=='stored_rewards' else '4'], name, mark)
         if args.all_runs:
             invoke(base + ['--script','res://tests/run.gd','--quit-after','5','--','--all'], 'runs', 'PASS full runs', timeout=4200)
         if args.test_only:
@@ -95,13 +96,14 @@ def package():
              "支持 1920 × 1080 和 2560 × 1440。桌面特效按 2560 × 1440 渲染。游戏本身不锁帧，实际表现取决于设备和驱动。\r\n"
              "请先完整解压，再运行 Inkbound.exe。双击“创建桌面快捷方式.vbs”可在当前用户桌面放一枚朱印金剑。请保留游戏文件夹。\r\n"
              "简易操作默认开启。WASD、方向键或拖动走位，空格或鼠标右键瞬步，满气自动齐鸣。\r\n"
-             "宝匣、心法和神通可用左右键选择，空格确认，也能直接点选。\r\n"
-             "C 或点血条查人物属性、招式范围和冷却。B 开宝匣，I 翻万宝录。每件法宝最多五阶。\r\n"
+             "升级不中断战斗。B 开匣，H 选心法。按左右键挑选，空格确认，Esc 收起。也可在暂停页分次选完，再继续战斗。\r\n"
+             "红签狼群和飞鸦会合围。出现破阵提示时瞬步反斩，每成功三次可得一粒灵砂。\r\n"
+             "C 或点血条查人物属性、境界、招式范围和冷却。I 翻万宝录。每件法宝最多五阶。\r\n"
              "开匣时 R 花一粒灵砂重抽，F 花两粒灵砂将本匣换成指定升阶。每升四级加四点气血上限和一粒灵砂。\r\n"
              "M 看地图，点金色菱形去驿台取灵砂。点金印找精英，到场按 F 或点挑战，走出金圈即可撤离。\r\n"
              "受伤后找妖物掉落的灵芝。挑战精英后记得靠近宝物拾取，三件可同时生效。\r\n"
-             "Esc 暂停。关闭“简易操作”后，Shift 瞬步，E 单放或回锋，空格齐鸣或追剑。\r\n"
-             "每次破境选择神通后自动保存关间进度。离开后从该关起点续战。\r\n")
+             "Esc 暂停，Q 选择退出游戏，回车确认，Esc 取消。关闭“简易操作”后，Shift 瞬步，E 单放或回锋，空格齐鸣或追剑。\r\n"
+             "击败妖王并选完神通后自动保存，退出后从下一关的起点续战。\r\n")
     shortcut = (ROOT/'tools/shortcut.vbs').read_text('utf8').replace('\n','\r\n')
     with ZipFile(win, 'w', ZIP_DEFLATED, compresslevel=8) as z:
         z.write(RELEASE/'一念斩万妖.exe', 'Inkbound.exe')

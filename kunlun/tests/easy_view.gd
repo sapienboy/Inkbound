@@ -100,9 +100,11 @@ func run():
 		tap("close")
 		assert(g.easy)
 		for j in 830:
-			if g.page!="":break
+			if g.battle.kit.boxes:break
 			g.advance(1./60.,Vector2.ZERO)
-		assert(g.page in ["treasure","upgrade"])
+		assert(g.page=="" and g.battle.kit.boxes>0)
+		key(KEY_B)
+		assert(g.page=="treasure")
 		key(KEY_RIGHT)
 		await shot("choice")
 		g.delay=.0

@@ -118,7 +118,7 @@ func invoke(b):
 			var n=0
 			for v in b.shortlist(tip,13.):
 				if b.stop_at(tip,v.pos).distance_squared_to(v.pos)>.04:continue
-				b.blade(tip,v,1.69+b.world.terrain(tip),69.+b.kit.rank*12.,true,-1.19+n*2.38,.226,false,b.BARE)
+				b.blade(tip,v,1.69+b.world.terrain(tip),69.+b.kit.mastery*12.,true,-1.19+n*2.38,.226,false,b.BARE)
 				n+=1
 				if n==2:break
 	if b.ultimate<=0. and not b.swing and not perfect:b.act("back",.318,back.angle())
@@ -143,7 +143,7 @@ func connect_lightning(b,x,weight:float):
 		if map.zone_at(b.chapter,pivot) not in [Layout.SHALLOW,Layout.RIVER] and i>=2:break
 
 func impact(b,x):
-	var damage=(48.+9.*b.kit.rank+6.6*b.chapter)*x.power
+	var damage=(48.+9.*b.kit.mastery+6.6*b.chapter)*x.power
 	var n=x.seen.size()
 	b.sweep_segment(x.a,x.z,x.width,damage,b.BARE,true,1.12,x.seen)
 	if x.branch==0:

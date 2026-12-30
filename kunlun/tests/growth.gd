@@ -29,7 +29,8 @@ func health():
 	var elite=b.create(b.ELITE,Vector2.RIGHT*2.)
 	b.strike(elite,999999.,.0)
 	assert(b.hp==37. and b.elite_kills==1)
-	k.add_xp(2,100.)
+	assert(k.need==Gear.xp_for(1))
+	k.add_xp(k.need-k.xp,100.)
 	k.add_xp(k.need,100.)
 	assert(k.grade==3)
 	k.xp=k.need-1

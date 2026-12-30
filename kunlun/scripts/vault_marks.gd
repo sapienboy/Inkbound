@@ -13,14 +13,14 @@ func vault_layer(lead:int,busy:bool):
 	var seen_hits=0
 	var pairs=0
 	var trails=0
-	var max_spells=(5 if small else 6 if packed_scene else 8) if busy else 22
-	var max_marks=(6 if small else 7 if packed_scene else 10) if busy else 42
+	var max_spells=3 if simple else (5 if small else 9 if lavish else 6 if packed_scene else 8) if busy else 22
+	var max_marks=3 if simple else (6 if small else 13 if lavish else 7 if packed_scene else 10) if busy else 42
 	amount=1.
 	ink_room=0 if small else 2 if busy else 14
 	lead_room=0 if small else 11 if busy else 28
 	for e in cast_events:
 		leading=e.id==lead
-		amount=1. if leading else .43 if busy else .68
+		amount=1. if leading else secondary*(.43 if busy else .68)
 		rising(e,lead)
 	# A formation of fish and a row of thrown petals should leave room for
 	# the next weapon. All collectible blossoms and protective walls remain.
@@ -43,6 +43,7 @@ func vault_layer(lead:int,busy:bool):
 		leading=focus
 		spare=small or busy and not focus
 		amount=.958 if focus or pickup else .767 if not busy else .443 if q.big or defend else .376
+		if not focus and not pickup and not defend:amount*=secondary
 		if busy and not focus and not pickup:
 			amount*=lerpf(.413,1.,clear_actor(project(q.pos,.944),7.))
 		if small:amount*=.865
@@ -63,7 +64,7 @@ func vault_layer(lead:int,busy:bool):
 		if not visible_point(project(e.p),241.) and not visible_point(project(e.q),241.):continue
 		leading=focus
 		spare=small or busy and not focus
-		amount=1. if focus else .82 if not busy else .348 if e.big else .271
+		amount=1. if focus else secondary*(.82 if not busy else .348 if e.big else .271)
 		if busy and not focus:
 			amount*=1.-smoothstep(.244,.882,e.age/e.life)
 			if amount<.048:continue

@@ -24,9 +24,14 @@ static func snapshot(b)->Dictionary:
 	var data={"schema":FORMAT,"seed":b.seed_value,"rng_state":b.rng.state,"roll_state":b.kit.roll.state,
 		"study_state":b.kit.study.state,"battle":{},"kit":{}}
 	data["ridge"]=b.ridge.encode()
+	data["hunt_counters"]=b.pack.counters
 	data["forge"]={"dust":b.kit.dust,"drops":b.drops.state}
 	for key in FIGHT:data.battle[key]=b.get(key)
 	for key in GEAR:data.kit[key]=b.kit.get(key)
+	# Keep the original six-band field readable by the 0.1.2 loader.
+	# New clients derive every cultivation technique directly from grade.
+	data.kit.rank=b.kit.mastery
+	data["cultivation"]=1
 	return data.duplicate(true)
 
 static func ids(values:Array,maximum:int)->bool:
@@ -63,7 +68,7 @@ static func restore(world,data):
 		var free=world.free_point(c.p,.343)
 		if free.distance_squared_to(c.p)>.49 or world.block(free,.342):return null
 		c.p=free
-	if s.level.size()!=k.BARE or s.rank<1 or s.rank>k.REALMS.size() or s.grade<1 or s.need<1:return null
+	if s.level.size()!=k.BARE or typeof(s.rank)!=TYPE_INT or s.rank<1 or s.rank>k.REALMS.size() or s.grade<1 or s.need<1:return null
 	if typeof(s.grade)!=TYPE_INT or c.hp>k.life_at(s.grade):return null
 	if not ids(s.level,k.MAX_TIER+1) or not ids(s.picked,k.BARE) or not ids(s.reserve,k.BARE):return null
 	if s.focus!=-1 and s.focus not in s.picked:return null
@@ -73,6 +78,10 @@ static func restore(world,data):
 	if s.level.reduce(func(a,q):return a+q,0)!=s.taken:return null
 	if typeof(s.boxes)!=TYPE_INT or s.boxes<0 or s.boxes+s.taken>k.MAX_TIER*k.BARE:return null
 	if s.reserve.size()>3 or (s.reserve and not s.boxes):return null
+	if typeof(s.pending)!=TYPE_INT or s.pending<0 or s.pending>32:return null
+	if s.insight.size()>3 or (s.insight and not s.pending):return null
+	for id in s.insight:
+		if s.insight.count(id)>1 or s.learned.count(id)>=k.INSIGHTS[id][4]:return null
 	for id in s.reserve:
 		if s.reserve.count(id)!=1 or s.level[id]>=k.MAX_TIER:return null
 	if data.has("forge"):
@@ -98,8 +107,21 @@ static func restore(world,data):
 		if c[key].size()!=b.get(key).size():return null
 	b.transition()
 	if not b.ridge.restore(data.get("ridge")):return null
+	# The former 19-second chest schedule would strand a late saved run
+	# without another chest for the remaining chapters. Keep earned items.
+	if not data.has("cultivation"):c.loot_index=b.Road.next_drop(c.time)
+	var counters=data.get("hunt_counters",0)
+	if typeof(counters)!=TYPE_INT or counters<0 or counters>c.wave_id:return null
+	b.pack.counters=counters
 	for key in FIGHT:b.set(key,c[key])
 	for key in GEAR:k.set(key,s[key])
+	# An old checkpoint may have topped out at 渡劫. Keep the actual level,
+	# fraction of the next level, claimed rewards and both unclaimed drafts.
+	k.rank=k.rank_at(k.grade)
+	var need=k.xp_for(k.grade)
+	if k.need!=need:
+		k.xp=clampi(floori(float(k.xp)*need/maxi(1,k.need)),0,need-1)
+		k.need=need
 	b.rng.state=data.rng_state
 	k.roll.state=data.roll_state
 	k.study.state=data.study_state

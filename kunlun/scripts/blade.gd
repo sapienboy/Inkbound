@@ -1,7 +1,7 @@
 extends "res://scripts/journey.gd"
 ## All weapon geometry is evaluated here. Visual effects consume the resulting paths, not the reverse.
 const Sets=preload("res://scripts/accord.gd")
-const OPENING_CYCLE=[1.17,1.524,1.246,1.885,1.111,1.609]
+const OPENING_CYCLE=[1.36,1.86,1.54,1.97,1.67,1.92]
 const BASE_BEAT=[.0,.364,.371,.516,.478]
 const REACH=[12.63,5.61,8.77,4.12,12.63]
 const COMBO_CD=[0.,.0,5.8,3.52]
@@ -15,9 +15,12 @@ var chain_index=0
 var follow_step=.0
 var last_step=.0
 var pair_charge=.0
+var echo_ready={}
+const ECHO_GAP=3.
 var pair_casts=0
 var pair_left=.0
 var pair_caption=""
+var realm_flash=.0
 var last_pain=0
 var max_dash:float:
 	get:return 1.21 if kit.stat.step>0 else 1.71
@@ -60,17 +63,54 @@ func interval(kind:int,heavy:bool=false)->float:
 
 func technique_span(kind:int,heavy:bool=false)->float:
 	match kind:
-		1:return kit.stat.area*(5.52+.15*kit.rank+(.83 if heavy else 0.))
+		1:return kit.stat.area*(5.52+.15*kit.mastery+(.83 if heavy else 0.))
 		2:return kit.stat.area*(11.62 if heavy else 8.98)
 		3:return kit.stat.area*(5.34 if heavy else 4.04)
 		4:return kit.stat.area*(2.58 if heavy else 1.671)
 	return .0
 
 func target_range(kind:int)->float:
-	return minf(sqrt(180.),(REACH[kind]+kit.rank*.132)*kit.stat.area)
+	return minf(sqrt(180.),(REACH[kind]+kit.mastery*.132)*kit.stat.area)
 
 func relic_period(id:int)->float:
 	return OPENING_CYCLE[id]*kit.delay_scale(id)
+
+func joint_period(count:int)->float:
+	return COMBO_CD[count]*(.8 if kit.rank>=11 else 1.)
+
+func realm_swords(n:int):
+	var targets=shortlist(p,13.8)
+	for i in mini(n,targets.size()):
+		var angle=TAU*i/n+facing
+		var away=Vector2.from_angle(angle)
+		var start=p+away*1.3
+		blade(start,targets[i],2.93+world.terrain(start),43.+5.*kit.mastery,true,1.37 if i%2 else -1.37,.29+.038*i,false,BARE)
+
+func horizon(a:float):
+	var end=stop_at(p,p+Vector2.from_angle(a)*15.)
+	if end.distance_squared_to(p)<.36:return
+	fx("sunder",p,.42,a,p.distance_to(end),BARE,true,end,1.17)
+	sweep_segment(p,end,2.32*kit.stat.area,137.,BARE,true,1.92)
+	pause_hit(.31,.024)
+
+func realm_technique(a:float,heavy:bool):
+	if kit.rank<2:return
+	if heavy:
+		restore_ultimate(2.)
+		if kit.rank>=8:
+			var dir=Vector2.from_angle(a)
+			for i in range(missiles.size()-1,-1,-1):
+				var m=missiles[i]
+				var rel=m.p-p
+				if rel.length_squared()>9. or rel.dot(dir)<0.:continue
+				fx("block",m.p,.182,m.angle,.84,BARE,false,Vector2.ZERO,1.06)
+				missiles.remove_at(i)
+	var total=attacks[0]+attacks[1]+attacks[2]+attacks[3]
+	if kit.rank>=3 and total%6==0:realm_swords(1)
+	if kit.rank>=13 and total%9==0:
+		for side in [-1.,1.]:
+			var mid=p+Vector2.from_angle(a)*3.7+Vector2.from_angle(a).orthogonal()*side
+			schedule("ghost",mid,.138+.043*side,57.,5.45,BARE,true,a+.53*side)
 
 func joint(id:int,count:int)->bool:
 	if count<2:return false
@@ -80,20 +120,28 @@ func joint(id:int,count:int)->bool:
 	ink_source=old
 	if not success:return false
 	pair_casts+=1
+	if kit.rank>=5:
+		var pool=shortlist(p,13.7)
+		if pool:schedule("bolt",pool[0].pos,.239,31.,1.81,id,true,.0,1)
 	pair_caption=Sets.NAMES[Sets.of(id)]
 	pair_left=1.42
 	return true
 
 func strike_relic_extra(id:int,target:Vector2):
-	if kit.level[id]>=5 and counts[id]%4==0:joint(id,kit.links(id))
+	if kit.level[id]>=5 and counts[id]%4==0:
+		# Extra strikes have a separate rhythm for each trio. A full set used
+		# to fire the same animation three times on top of the leader's cast.
+		var group=Sets.of(id)
+		if time>=echo_ready.get(group,.0) and joint(id,kit.links(id)):
+			echo_ready[group]=time+ECHO_GAP
 	var extra=kit.extra()
 	if extra>0:
 		var dir=(target-p).angle()
 		for i in extra:
 			var aim=stop_at(p,target+Vector2.from_angle(dir+float(i)*.243)*1.2)
-			schedule("glow",aim,.157+i*.087,12.+kit.rank*3.,1.496,id,false,dir)
+			schedule("glow",aim,.157+i*.087,12.+kit.mastery*3.,1.496,id,false,dir)
 			fx("glow",p,.157+i*.087,dir,.46,id,false,aim,1.1)
-	if kit.stat.echo>0. and counts[id]%3==0:schedule("pulse",target,.153,22.+kit.rank*3.,2.86,id,false)
+	if kit.stat.echo>0. and counts[id]%3==0:schedule("pulse",target,.153,22.+kit.mastery*3.,2.86,id,false)
 
 func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick:float=1.):
 	if not v or not v.alive or ended:return
@@ -107,7 +155,7 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 		if kit.stat.rime>0. and v.chill>0. and time>=shard_cd:
 			shard_cd=time+.318
 			fx("ice",v.pos,.237,angle,2.12,5)
-			schedule("pulse",v.pos,.147,17.+kit.rank*4.16,2.41,BARE,false)
+			schedule("pulse",v.pos,.147,17.+kit.mastery*4.16,2.41,BARE,false)
 	elif id==BARE and kit.stat.frost>0 and actual_form in [2,4]:
 		v.chill=maxf(v.chill,1.2)
 
@@ -158,18 +206,24 @@ func move_player(dt:float,input:Vector2):
 		if length<.16:
 			dash=0.
 			fx("block",p,.24,dash_angle,.78,BARE,false,Vector2.ZERO,.38)
+		if dash<=0. and kit.rank>=6:impulse(p,2.93,21.,BARE)
 		if dash<=0. and riposte:
 			riposte=false
 			flash_step=.593
 			ripostes+=1
+			pack.riposte(self)
 			trial_evade()
 			energy=minf(100.,energy+18.)
 			dash_cd=minf(.594,dash_cd)
 			var away=(evade_from-p).normalized()
 			if away==Vector2.ZERO:away=-Vector2.from_angle(dash_angle)
 			var edge=stop_at(p,p+away*8.918)
-			var hits=sweep_segment(p,edge,2.229*kit.stat.area,64.+kit.rank*7.,BARE,true,2.566)
+			var hits=sweep_segment(p,edge,2.229*kit.stat.area,64.+kit.mastery*7.,BARE,true,2.566)
 			if hits and kit.stat.leech>0:heal(4.)
+			if kit.rank>=4:schedule("ghost",p.lerp(edge,.43),.098,54.,4.73,BARE,true,away.angle()+PI*.44)
+			if kit.rank>=9:
+				for i in 3:schedule("bolt",p.lerp(edge,.23+.29*i),.176+i*.118,39.,2.36,BARE,true,.0,1)
+			if kit.rank>=12 and kit.picked:reloads[kit.highlighted]=.0
 			if 10 in kit.boons:
 				for j in [-1.,1.]:
 					var angle=away.rotated(j*.277)
@@ -196,7 +250,7 @@ func move_player(dt:float,input:Vector2):
 		marks.append({"p":foot,"a":travel,"age":.0,"k":0.,"radius":.153})
 	kit.tick(dt,length)
 	if kit.stat.heal>.0 and time-wounds_at>=6.:heal(kit.stat.heal*dt)
-	restore_ultimate(dt*(3.86+kit.rank*.318))
+	restore_ultimate(dt*(3.86+kit.mastery*.318))
 	if aim_site<=0 or aim_site in kit.visits:
 		aim_site=world.closest(p,kit.visits)
 	if site>0 and site in kit.visits:site=-1
@@ -211,14 +265,14 @@ func move_player(dt:float,input:Vector2):
 	if site<=0 and int(time*6.)!=int((time-dt)*6.):aim_site=world.closest(p,kit.visits)
 
 func imminent()->bool:
-	if wild_imminent() or trial_imminent():return true
+	if pack.opportunity>=0 or wild_imminent() or trial_imminent():return true
 	if blockade.wait>0. and blockade.wait<.207 and blockade.danger(p):return true
 	for w in warnings:
 		if not w.owner.alive or w.life-w.age>.21:continue
 		if w.kind==SLAM:
 			if w.p.distance_to(p)<=w.r+.181:return true
 		elif w.kind==RUSH or w.kind==BITE:
-			if Geometry2D.get_closest_point_to_segment(p,w.owner.pos,w.p).distance_to(p)<w.r+.341:return true
+			if Geometry2D.get_closest_point_to_segment(p,w.owner.pos,w.p).distance_to(p)<rush_radius(w.owner,w.r):return true
 	for m in missiles:
 		var end=m.p+m.vec*.211
 		if Geometry2D.get_closest_point_to_segment(p,m.p,end).distance_to(p)<.609 and world.cast(m.p,p,.11,m.z)>=1.:return true
@@ -227,9 +281,10 @@ func imminent()->bool:
 	return false
 
 func step(dir:Vector2)->bool:
-	if dash_cd>0. or ended or kit.gate>=0 or (kit.pending>0 and ultimate<=0.):return false
+	if dash_cd>0. or ended or kit.gate>=0:return false
 	var parry=deflect_dash()
-	riposte=parry or imminent()
+	pack.answer=pack.find_counter(self)
+	riposte=parry or pack.answer>=0 or imminent()
 	evade_from=p
 	dash_angle=dir.angle() if dir.length_squared()>.001 else travel
 	dash=.193
@@ -237,23 +292,23 @@ func step(dir:Vector2)->bool:
 	dash_cd=max_dash
 	var target=p+Vector2.from_angle(dash_angle)*4.19
 	var end=p.lerp(target,world.cast(p,target,.342))
-	fx("dash",p,.241,dash_angle,1.,2,false,end,1.)
+	fx("dash",p,.283,dash_angle,1.,BARE,false,end,1.)
 	if 9 in kit.boons:
 		if follow_step>0.:follow_step=.0
 		else:
 			follow_step=.836
 			dash_cd=.221
 	last_step=time
-	if 6 in kit.boons:schedule("sunder",(p+end)*.5,.5,52.+kit.rank*5.,p.distance_to(end)*.5+1.,BARE,true,dash_angle)
+	if 6 in kit.boons:schedule("sunder",(p+end)*.5,.5,52.+kit.mastery*5.,p.distance_to(end)*.5+1.,BARE,true,dash_angle)
 	if kit.stat.chase>0.:
 		var near=shortlist(p,10.62)
-		if near:blade(p,near[0],2.02+world.terrain(p),39.+kit.rank*4.,true,1.21,.296,false,BARE)
+		if near:blade(p,near[0],2.02+world.terrain(p),39.+kit.mastery*4.,true,1.21,.296,false,BARE)
 	if 2 in kit.picked:slash(p,dash_angle,4.93,23.,true,2)
 	if 4 in kit.picked:ignite(p,1.53,1.873,.881)
 	if kit.stat.step>0.:impulse(p,4.62,18.,BARE)
 	if 0 in kit.boons:
 		for i in 3:
-			schedule("ghost",end,.193+.127*i,31.+kit.rank*3.,5.7*kit.stat.area,BARE,true,dash_angle+i*PI/3.)
+			schedule("ghost",end,.193+.127*i,31.+kit.mastery*3.,5.7*kit.stat.area,BARE,true,dash_angle+i*PI/3.)
 	if ridge.owns(1):ridge.dodge(self)
 	terrain_cut.begin(self)
 	act("dash",.216,dash_angle,2)
@@ -281,8 +336,9 @@ func schedule(kind:String,at:Vector2,delay:float,damage:float,radius:float,id:in
 	queued.append(item)
 	return item
 
-func slash(at:Vector2,a:float,r:float,dmg:float,big:bool,id:int=BARE,side:int=1):
-	var e=fx("slash",at,.309 if big else .232,a,r,id,big,Vector2.ZERO,1.02)
+func slash(at:Vector2,a:float,r:float,dmg:float,big:bool,id:int=BARE,side:int=1,fire_edge:bool=false):
+	var e=fx("slash",at,.336 if big else .254,a,r,id,big,Vector2.ZERO,1.02)
+	e.fire_edge=fire_edge
 	e.side=side
 	var hits=0
 	for q:Creature in active:
@@ -328,7 +384,7 @@ func technique():
 	var heavy=swing.big
 	var kind=swing.mode
 	var hits=0
-	var rank=kit.rank
+	var rank=kit.mastery
 	var area=kit.stat.area
 	var force=1.07+.183*rank+minf(1.35,kit.grade*.016)
 	var dir=Vector2.from_angle(a)
@@ -345,7 +401,9 @@ func technique():
 		1:
 			var fire_cut=heavy and 4 in kit.picked
 			var size=technique_span(1,heavy)
-			slash(p,a,size,(29. if heavy else 17.)*force,heavy,4 if fire_cut else BARE,swing.side)
+			# The fire belongs to the flask, but the heavy sword strike is still
+			# a hand technique. A tier-one item must not weaken it by 32%.
+			slash(p,a,size,(29. if heavy else 17.)*force,heavy,BARE,swing.side,fire_cut)
 			if fire_cut:
 				for n in 4:ignite(p+Vector2.from_angle(a-1.+n*.666)*size*.735,1.86,1.663,.819)
 		2:
@@ -353,7 +411,7 @@ func technique():
 				var angle=a+(i-1)*.241 if heavy else a
 				var at=p+dir.orthogonal()*(i-1)*.195 if heavy else p
 				var end=stop_at(at,at+Vector2.from_angle(angle)*technique_span(2,heavy))
-				fx("pierce",at,.263 if heavy else .192,angle,.91 if heavy else .61,6,heavy,end,1.04)
+				fx("pierce",at,.291 if heavy else .222,angle,.91 if heavy else .61,6,heavy,end,1.04)
 				hits+=sweep_segment(at,end,(.74 if heavy else .511)*area,(26. if heavy else 20.)*force,BARE,heavy,1.51)
 			if hits>1:pause_hit(.23 if heavy else .119,.023 if heavy else 0.)
 		3:
@@ -393,6 +451,7 @@ func technique():
 		for i in 3:
 			var aim=targets[i%targets.size()].pos if targets else p+dir*4.
 			schedule("bolt",aim,.099+.123*i,38.,2.216,BARE,true,a,2)
+	realm_technique(a,heavy)
 	swing=null
 
 func melee(dt:float):
@@ -511,6 +570,14 @@ func impulse(at:Vector2,r:float,dmg:float,id:int,big:bool=false,inward:bool=fals
 
 func ignite(at:Vector2,r:float,duration:float,weight:float,credit:int=4):
 	if ink_source>=0:credit=ink_source
+	# A fresh flame refreshes the same patch, without stacking a pile of explosions.
+	for f in fire:
+		if f.credit==credit and f.p.distance_squared_to(at)<pow(minf(r,f.r)*.52,2.):
+			f.life=maxf(duration,f.life-f.age)
+			f.age=.0
+			f.r=maxf(f.r,r)
+			f.dmg=maxf(weight,f.dmg)
+			return
 	fire.append({"p":at,"r":r,"age":0.,"life":duration,"dmg":weight,"a":time+at.x+at.y,"burst":credit==4 and kit.level[4]>=3,"credit":credit})
 	if fire.size()>34:fire.pop_front()
 	if not sounds.has("ember"):sounds.append("ember")
@@ -520,7 +587,7 @@ func orbit(dt:float):
 	var level=mini(3,kit.level[5])
 	var big=ultimate>0. and ultimate_id==5
 	if kit.picked.has(5) or big:
-		var n=3+2*(level-1)+mini(kit.rank,3)+(9 if big else 0)
+		var n=3+2*(level-1)+mini(kit.mastery,3)+(9 if big else 0)
 		var r=(7.18-4.286*cos((1.64-ultimate)*3.831) if big else 3.152)*kit.stat.area
 		for i in n:
 			var a=i*TAU/n+time*(6.48 if big else 3.534)
@@ -529,13 +596,13 @@ func orbit(dt:float):
 			for v:Creature in active:
 				if not v.alive or v.ice_tick>time:continue
 				if v.pos.distance_squared_to(at)>(4.6 if v.kind==KING else 1.375):continue
-				v.ice_tick=time+(.124 if big else .272)
-				v.chill=1.6
-				strike(v,(39. if big else 14.+kit.rank*2.8)*.863,a,5,false,.526)
+				v.ice_tick=time+(.184 if big else .427)
+				v.chill=1.17
+				strike(v,(32. if big else 12.+kit.mastery*2.12)*.81,a,5,false,.39)
 				if level>=3:
 					fx("ice",v.pos,.288,a,1.85,5)
 					for other:Creature in active:
-						if other!=v and other.alive and other.pos.distance_squared_to(v.pos)<3.42:
+						if other!=v and other.alive and other.ice_tick<=time and other.pos.distance_squared_to(v.pos)<3.42:
 							strike(other,12.,(other.pos-v.pos).angle(),5,false,.29)
 	for i in range(fire.size()-1,-1,-1):
 		var f=fire[i]
@@ -544,8 +611,8 @@ func orbit(dt:float):
 			if not v.alive or v.fire_tick>time:continue
 			var r=f.r+(.942 if v.kind==KING else .14)
 			if v.pos.distance_squared_to(f.p)>r*r:continue
-			v.fire_tick=time+.231
-			strike(v,(12.8+2.84*kit.rank)*f.dmg,(v.pos-f.p).angle(),f.credit,false,.174)
+			v.fire_tick=time+.36
+			strike(v,(10.4+2.1*kit.mastery)*f.dmg,(v.pos-f.p).angle(),f.credit,false,.174)
 		if f.age>f.life:
 			if f.burst:impulse(f.p,f.r*.87,17.8*f.dmg,f.credit,false)
 			fire.remove_at(i)
@@ -562,7 +629,7 @@ func ranged(dt:float):
 	for id in kit.picked:
 		if id>=6 or reloads[id]>0.:continue
 		if time-last_relic<.033:continue
-		var rank=kit.rank
+		var rank=kit.mastery
 		var bonus=kit.level[id]-1
 		var area=kit.stat.area
 		var weight=.82
@@ -586,16 +653,16 @@ func ranged(dt:float):
 					var target=selected[i%selected.size()]
 					blade(from,target,1.67+absf(offset)*.17+world.terrain(p),(13.+rank*1.76)*weight,i==0 and rank>=2,.223*offset,.182+.016*i+minf(.119,p.distance_to(target.pos)*.008),bonus>=2)
 			1:
-				var n=1+floori(rank*.5)
+				var n=1+floori(rank/3.)
 				for i in n:
 					var target=selected[(i*4)%selected.size()].pos
-					var radius=area*(1.78+.296*rank)
-					var links=rank+(2 if bonus>0 else 0)+1
+					var radius=area*(1.72+.212*rank)
+					var links=mini(5,rank+1)+(2 if bonus>0 else 0)
 					var item=schedule("bolt",target,.187+.086*i,(19.+rank*4.95)*weight,radius,id,i==0 and beat%3==0,a,links)
 					fx("charge",target,item.left,a,radius,1)
 					if bonus>=2:schedule("bolt",target,.663+.086*i,(13.+rank*3.92)*weight,radius*.82,id,false,a,links-1)
 			2:
-				var n=2+floori(rank*.92)+mini(bonus,1)
+				var n=2+floori(rank*.65)+mini(bonus,1)
 				for i in n:
 					var target=selected[(i*2)%selected.size()].pos
 					var yaw=(target-p).angle()+.584*sin(i*4.47+beat)
@@ -607,7 +674,7 @@ func ranged(dt:float):
 				schedule("pulse",p,.21,(24.+rank*4.7)*weight,reach,3,true)
 				if bonus>=2:schedule("pulse",p,.531,21.*weight,reach*1.056,3,false)
 			4:
-				var size=(2.431+rank*.17)*area
+				var size=(2.15+rank*.144)*area
 				var duration=1.927+mini(1,bonus)
 				ignite(p,size,duration,weight)
 				ignite(aim,size*1.23,duration,weight)
@@ -658,7 +725,7 @@ func deliver(dt:float):
 							d2=dist
 					if not best:break
 					fx("arc",start,.156,q.a,.523,1,false,best.pos,best.eye)
-					strike(best,q.dmg*.863,(best.pos-start).angle(),q.id,false,.659)
+					strike(best,q.dmg*.79*pow(.84,j),(best.pos-start).angle(),q.id,false,.659)
 					struck.append(best.id)
 					start=best.pos
 			"pulse":
@@ -678,7 +745,7 @@ func deliver(dt:float):
 
 func burst(single:bool=false,selected:int=-1)->bool:
 	var price=kit.cost if single else 100
-	if ended or energy+.001<price or ultimate>0. or kit.pending>0 or kit.gate>=0:return false
+	if ended or energy+.001<price or ultimate>0. or kit.gate>=0:return false
 	if selected>=0 and not kit.lead(selected):return false
 	energy=maxf(.0,energy-price)
 	volley=[kit.highlighted] if single else kit.order()
@@ -713,6 +780,7 @@ func start_ultimate():
 	var pick=shortlist(p,15.69)
 	prioritize(p,pick)
 	primary_angle=(pick[0].pos-p).angle() if pick.size()>0 else travel
+	if chain_index==0 and in_volley and kit.rank>=14:horizon(primary_angle)
 	if not swing and dash<=0.:
 		act("cast" if ultimate_id not in [2,4,9,BARE] else "break",.618 if chain_index==0 else .268,primary_angle)
 	if chain_index==0 and not breach_live:notify("万宝齐鸣" if volley.size()>1 else Gear.ACT[ultimate_id],.939)
@@ -726,7 +794,7 @@ func more_relics(_dt:float):
 
 func special(dt:float):
 	if ultimate<=0.:return
-	var fast=1. if volley.size()==1 else clampf(1.031+.287*volley.size(),1.,6.78)
+	var fast=1. if volley.size()==1 else clampf(1.17+.22*volley.size(),1.,5.26)
 	if not in_volley and chain_index==0 and volley.size()==2 and second_break_id>=0 and time-respond_at<=.92:fast=3.81
 	ultimate=maxf(0.,ultimate-dt*fast)
 	var age=1.64-ultimate
@@ -744,6 +812,7 @@ func special(dt:float):
 			start_ultimate()
 		else:
 			if in_volley and 12 in kit.boons:final_forms()
+			if in_volley and kit.rank>=10:realm_swords(5)
 			in_volley=false
 			if volley.size()>1:pause_hit(.288,.039)
 
@@ -803,10 +872,10 @@ func ancestral_art(age:float,index:int,area:float):
 				pause_hit(.491,.056)
 			if index>=1 and index<=5:
 				var radius=2.64*index*area
-				for i in range(-4,5):
-					var a=primary_angle+i*.358
+				for i in range(-2,3):
+					var a=primary_angle+i*.502
 					var at=origin+Vector2.from_angle(a)*radius
-					schedule("flame",at,.01*absf(i),36.,3.15,4,true,a)
+					schedule("flame",at,.025*absf(i),32.,2.89,4,true,a)
 				if index==4:act("back",.43,primary_angle+PI)
 			if index==6:slash(origin,primary_angle+PI,8.92*area,72.,true,4,-1)
 		5:
@@ -837,13 +906,16 @@ func fade_ink(dt:float):
 	shake*=exp(-dt*10.67)
 
 func tick(dt:float,input:Vector2=Vector2.ZERO):
-	if ended or kit.gate>=0 or (kit.pending>0 and ultimate<=0.):return
+	if ended or kit.gate>=0:return
 	time+=dt
 	sounds.clear()
 	fade_ink(dt)
+	pack.tick(dt)
 	chain_duration=maxf(0.,chain_duration-dt)
 	if chain_duration<=0.:chain=0
 	var rank=kit.rank
+	var turns=kit.extra_realms()
+	var slain=kills
 	move_player(dt,input)
 	ridge.tick(self,dt)
 	terrain_cut.moved(self)
@@ -861,11 +933,15 @@ func tick(dt:float,input:Vector2=Vector2.ZERO):
 	deliver(dt)
 	tick_loot(dt)
 	field_supplies(dt)
+	pack.opportunity=pack.find_counter(self) if dash_cd<=.0 else -1
 	travel_on()
-	if kit.rank!=rank and not won:
+	if not ended and kit.gate<0 and kit.rank>=15 and floori(kills/200.)>floori(slain/200.):
+		horizon(facing)
+	if (kit.rank!=rank or turns!=kit.extra_realms()) and not ended:
 		energy=100.
 		shield=maxf(1.,shield)
-		notify("踏入"+Gear.REALMS[kit.rank-1]+"　·　绝式已满",1.875)
+		realm_flash=2.61
+		notify("踏入"+kit.realm_title+"　·　绝式已满",1.875)
 		fx("gift",p,.756,facing,4.38,kit.highlighted,true)
 
 func claim(which:int,refine_choice:bool=false)->int:
@@ -886,15 +962,18 @@ func study(which:int):
 
 func repel_missiles(reflect:bool):
 	for i in range(missiles.size()-1,-1,-1):
+		# A reflected shot can kill the guardian, clearing the rest of the
+		# volley immediately. Consume the current feather before striking.
+		if missiles.is_empty():break
 		var shot=missiles[i]
 		if shot.p.distance_squared_to(p)>37.661:continue
+		missiles.remove_at(i)
 		fx("block",shot.p,.244,shot.angle,.87,16,true,Vector2.ZERO,1.141)
 		if reflect:
 			var from=shot.p
 			var to=stop_at(from,from-shot.vec.normalized()*9.22)
 			fx("pierce",from,.183,shot.angle+PI,.7,16,true,to,1.171)
-			sweep_segment(from,to,.615,39.+kit.rank*3.74,BARE,true)
-		missiles.remove_at(i)
+			sweep_segment(from,to,.615,39.+kit.mastery*3.74,BARE,true)
 
 func final_forms():
 	# The full finale follows the current facing. The first hit is physical.
@@ -915,6 +994,7 @@ func final_forms():
 
 func feedback(dt:float):
 	pair_left=maxf(.0,pair_left-dt)
+	realm_flash=maxf(.0,realm_flash-dt)
 	if hurt_frame!=last_pain:
 		last_pain=hurt_frame
 		if kit.stat.counter>0.:
@@ -930,7 +1010,7 @@ func feedback(dt:float):
 	if pair_charge>0.:return
 	var id=kit.highlighted
 	var count=kit.links(id)
-	if joint(id,count):pair_charge=COMBO_CD[count]
+	if joint(id,count):pair_charge=joint_period(count)
 	else:pair_charge=.277
 
 func rest_weapons():
@@ -953,6 +1033,7 @@ func rest_weapons():
 	accent=0
 	pair_left=.0
 	pair_charge=.0
+	echo_ready.clear()
 	push=Vector2.ZERO
 	momentum=Vector2.ZERO
 	shake=.0

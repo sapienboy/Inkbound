@@ -26,6 +26,7 @@ var selected=-1
 var quiet=false
 var no_music=false
 var low=false
+var effect_mode=0
 var touch=false
 var rotated=false
 var best=0
@@ -36,7 +37,11 @@ var best_kings=0
 var germ=312
 var generation=0
 var outro=.0
-var first_choice=false
+var exit_from=""
+var reward_return=""
+var exit_requested=false
+var native_exit:bool:
+	get:return not OS.has_feature("web") and not OS.has_feature("mobile")
 var library={}
 var milestone={}
 var bag_page=0
@@ -75,7 +80,9 @@ var setting=ConfigFile.new()
 
 func _ready():
 	Engine.max_fps=0
-	if OS.has_feature("web"):web_keys=JavaScriptBridge.get_interface("InkboundKeys")
+	if OS.has_feature("web"):
+		var browser=JavaScriptBridge.get_interface("window")
+		if browser:web_keys=browser.InkboundKeys
 	add_child(sounds)
 	touch=DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	if setting.load("user://kunlun.cfg")==OK:
@@ -83,6 +90,7 @@ func _ready():
 		quiet=setting.get_value("audio","quiet",false)
 		no_music=setting.get_value("audio","no_music",quiet)
 		low=setting.get_value("display","low",false)
+		effect_mode=clampi(int(setting.get_value("display","effect_mode",0)),0,2)
 		best=setting.get_value("records","kills",0)
 		best_chain=setting.get_value("records","chain",0)
 		best_endless=setting.get_value("records","endless",0)
@@ -121,6 +129,7 @@ func save():
 	setting.set_value("audio","quiet",quiet)
 	setting.set_value("audio","no_music",no_music)
 	setting.set_value("display","low",low)
+	setting.set_value("display","effect_mode",effect_mode)
 	setting.set_value("display","fullscreen",video.full)
 	setting.set_value("display","lighter_scene",video.light)
 	setting.set_value("records","kills",best)
@@ -215,7 +224,7 @@ func keep():
 	var data=Waystone.snapshot(battle)
 	if data.is_empty():return
 	data["clock"]=playtime
-	data["first"]=first_choice
+	data["first"]=true # Previous clients must not auto-open an already deferred draft.
 	data["leader_fixed"]=helper.leader_fixed
 	data["old_catalog"]=seen_at_start.duplicate()
 	milestone=data
@@ -236,7 +245,6 @@ func resume():
 	germ=game.seed_value
 	playtime=milestone.get("clock",game.time)
 	last_snapshot=playtime
-	first_choice=milestone.get("first",true)
 	seen_at_start=milestone.get("old_catalog",library).duplicate()
 	enter_play()
 	helper.reset(milestone.get("leader_fixed",true))
@@ -249,13 +257,13 @@ func begin(seed_id:int=-1):
 	forget()
 	battle=Battle.new(world,germ)
 	seen_at_start=library.duplicate()
-	first_choice=false
 	playtime=.0
 	last_snapshot=.0
 	enter_play()
 
 func enter_play():
 	generation+=1
+	reward_return=""
 	helper.reset()
 	prev_bag=""
 	new_peak=false
@@ -277,6 +285,7 @@ func home():
 	refresh()
 
 func refresh(alpha:float=1.,redraw:bool=true):
+	display.fx.effect_mode=effect_mode
 	display.show_frame(battle,menu_time,low,outro,alpha)
 	if redraw:panel.queue_redraw()
 	need_refresh=false
@@ -328,10 +337,34 @@ func open_collection():
 	if pick_beast>0:book_page=floori(panel.BOOK.find(pick_beast)/float(panel.BEASTS_PER_PAGE))
 	modal("bestiary")
 
+func ask_exit():
+	if not native_exit or exit_requested or page not in ["","ending","pause"]:return
+	if battle and page=="":return
+	exit_from=page
+	modal("exit_game")
+	delay=.18
+
+func confirm_exit():
+	if page!="exit_game" or delay>.0 or not native_exit or exit_requested:return
+	exit_requested=true
+	close_desktop()
+
+func reward_panel(target:String):
+	# Switching between two saved drafts must not unpause a fight that
+	# was already paused when the player started browsing.
+	if page=="pause" or (page=="inventory" and prev_bag=="pause"):
+		reward_return="pause"
+	elif page=="" or (page=="inventory" and prev_bag==""):
+		reward_return=""
+	modal(target)
+
+func open_study():
+	if battle and not battle.ended and page in ["","pause","treasure"] and battle.kit.gate<0 and battle.kit.draw_insight():
+		reward_panel("upgrade")
+
 func open_box():
-	if not battle or not battle.kit.draw_items():return
-	first_choice=true
-	modal("treasure")
+	if not battle or battle.ended or battle.kit.gate>=0 or page not in ["","pause","upgrade","inventory"] or not battle.kit.draw_items():return
+	reward_panel("treasure")
 
 func pressed(code:int)->bool:
 	# Sample every physics tick. OS auto-repeat, panel teardown and the keyboard
@@ -414,6 +447,9 @@ func action(id:String,value:int=-1):
 			video.light=not video.light
 			resize()
 			save()
+		"effects":
+			effect_mode=(effect_mode+1)%3
+			save()
 		"low":
 			low=not low
 			save()
@@ -421,10 +457,21 @@ func action(id:String,value:int=-1):
 		"close","later":
 			if page=="inventory":modal(prev_bag)
 			elif page=="settings" and battle:modal("pause")
-			elif page not in ["crossroad","upgrade","ending"]:modal()
+			elif page=="exit_game":modal(exit_from)
+			elif page in ["treasure","upgrade"]:modal(reward_return)
+			elif page not in ["crossroad","ending"]:modal()
 		"pause":
 			if battle and not battle.ended:modal("pause")
 		"quitrun":modal("retire")
+		"exit":ask_exit()
+		"cancel_exit":
+			if page=="exit_game":modal(exit_from)
+		"confirm_exit":confirm_exit()
+		"insight":open_study()
+		"realms":
+			if page=="attributes":modal("realms")
+		"realm_back":
+			if page=="realms":modal("attributes")
 		"map":
 			if battle and not battle.ended and page in ["","pause"]:
 				prev_map=page
@@ -467,7 +514,7 @@ func action(id:String,value:int=-1):
 		"bag":
 			if not battle:return
 			if page=="inventory":modal(prev_bag)
-			elif page=="" and battle.kit.boxes>0:open_box()
+			elif page in ["","pause"] and battle.kit.boxes>0:open_box()
 			else:bag()
 		"box":open_box()
 		"select":
@@ -509,9 +556,8 @@ func action(id:String,value:int=-1):
 			if manual and (not forging or page!="inventory"):return
 			if not manual and page!="treasure":return
 			if battle.claim(selected if manual else value,manual)>=0:
-				helper.last_pick=battle.time
 				if easy:helper.align(battle.kit)
-				modal()
+				modal(reward_return)
 		"boon":
 			if page=="crossroad" and battle.boon(value):
 				outro=.0
@@ -523,8 +569,7 @@ func action(id:String,value:int=-1):
 				modal()
 		"study":
 			if page=="upgrade" and battle.study(value):
-				helper.last_pick=battle.time
-				modal()
+				modal(reward_return)
 		"burst","single":
 			if battle and not forging and page in ["","inventory"]:
 				var single=id=="single"
@@ -575,6 +620,13 @@ func keyboard(e:InputEventKey):
 	if suspended_keys or e.ctrl_pressed or e.alt_pressed or e.meta_pressed:return
 	if not suspended_keys and code in MOVEMENT and battle and not battle.ended and page=="":keys[code]=true
 	if e.echo:return
+	if page=="exit_game":
+		if code in [KEY_ESCAPE,KEY_P]:action("cancel_exit")
+		elif code in [KEY_ENTER,KEY_KP_ENTER]:action("confirm_exit")
+		return
+	if native_exit and code==KEY_Q and page in ["pause","ending"]:
+		action("exit")
+		return
 	if choose_key(code):return
 	if code==KEY_V:
 		action("sound")
@@ -584,13 +636,16 @@ func keyboard(e:InputEventKey):
 		elif page=="bestiary":action("bookback")
 		elif page=="statistics":action("summaryback")
 		elif page=="attributes":action("attributes_back")
-		elif page in ["ending","upgrade","crossroad"]:return
+		elif page=="realms":action("realm_back")
+		elif page=="" and not battle:action("exit")
+		elif page in ["ending","crossroad"]:return
 		elif page=="":action("pause")
 		elif page=="codex":action("see")
 		else:action("close")
 		return
 	if code in [KEY_ENTER,KEY_KP_ENTER]:
-		if page=="inventory" and forging:action("refine")
+		if page=="realms":action("realm_back")
+		elif page=="inventory" and forging:action("refine")
 		elif page=="attributes":action("attributes_back")
 		elif page=="ending":action("retry")
 		elif page=="pause":action("close")
@@ -599,7 +654,16 @@ func keyboard(e:InputEventKey):
 	if page=="" and not battle and code==KEY_SPACE:
 		action("enter")
 		return
+	if code==KEY_H and page in ["","pause","treasure","upgrade"]:
+		action("close" if page=="upgrade" else "insight")
+		return
+	if code==KEY_B and page=="upgrade" and battle.kit.boxes:
+		action("box")
+		return
 	if code==KEY_C:
+		if page=="realms":
+			action("realm_back")
+			return
 		action("attributes_back" if page=="attributes" else "attributes")
 		return
 	if code==KEY_J and page in ["","pause","ending","bestiary"]:
@@ -704,13 +768,22 @@ func _input(e:InputEvent):
 
 func close_desktop():
 	if not ready_for_play:return
+	take_notes()
+	save()
 	ready_for_play=false
 	set_process(false)
 	set_physics_process(false)
 	sounds.retire()
-	var tree=get_tree()
-	await tree.create_timer(.15,true,false,true).timeout
-	tree.quit()
+	finish_shutdown(Time.get_ticks_msec()+150)
+
+func finish_shutdown(deadline:int):
+	# On a frame that has just stalled, a SceneTree timer can consume
+	# time from before the final audio buffer was released.
+	var ms=deadline-Time.get_ticks_msec()
+	if ms<=0:
+		get_tree().quit()
+		return
+	get_tree().create_timer(ms*.001,true,false,true).timeout.connect(finish_shutdown.bind(deadline))
 
 func _exit_tree():
 	if sounds:sounds.hush()
@@ -734,11 +807,7 @@ func inspect():
 	if battle.ended:return
 	if battle.transit:keep()
 	if battle.kit.gate>=0:modal("crossroad")
-	elif battle.ultimate>.0:return
-	elif battle.kit.draw_insight():modal("upgrade")
-	elif easy:
-		if helper.can_open(battle):open_box()
-	elif battle.kit.boxes>0 and not first_choice:open_box()
+	# Boxes and insights live in the HUD. Only the guardian can stop combat.
 
 func advance(delta:float,motion:Vector2):
 	battle.tick(delta,motion)

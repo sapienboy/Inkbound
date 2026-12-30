@@ -9,7 +9,7 @@ const NAMES=["踏影留锋","雷鼓撼岳","牵星入瓮","焰心渡厄","霜海
  "斧钺开山","竹隐千羽","星罗烛照","墨客分身","借伞听雨","花间迟日","蚀骨回魂"]
 const TIPS=[
  "双影分列左右，连斩眼前的敌人","锁定强敌，落雷后再震裂大地","牵住远敌，先聚拢再一举震开",
- "脚下留火，焰心击中敌人时回血","冻住近处妖物，碎冰再伤一轮","两列月刃从两侧交错穿过妖群",
+ "脚下留火，焰心命中回血，间隔六秒","冻住近处妖物，碎冰再伤一轮","两列月刃从两侧交错穿过妖群",
  "掀起归潮，把远处小妖卷向前方","破开近敌甲胄，向前劈出巨斧","一群纸鹤从背后掠过，驱散飞羽",
  "借身边的棋路，在远处交错截杀","分身掠向强敌，留下墨龙回咬","展开护伞，挡下飞羽并反打",
  "花雨凝滞妖群，琴声破开包围","处决残血小妖，用余力追击强敌"]
@@ -54,7 +54,7 @@ static func cast(b,id:int,tier:int):
 	var dir=Vector2.from_angle(a)
 	var cross=dir.orthogonal()
 	var r=minf(b.kit.stat.area,1.33)
-	var force=(1.+b.kit.rank*.14)*(2.02 if tier>=3 else 1.43)
+	var force=(1.+b.kit.mastery*.14)*(2.02 if tier>=3 else 1.43)
 	var index=of(id)
 	match index:
 		0:
@@ -71,7 +71,9 @@ static func cast(b,id:int,tier:int):
 		3:
 			b.ignite(at,3.63*r,2.33,1.37)
 			b.fx("lotus",at,.51,a,3.681*r,12,true)
-			if b.blast(id,at,21.*force,4.2*r,true)>0:b.heal(float(tier))
+			if b.blast(id,at,21.*force,4.2*r,true)>0 and b.time>=b.accord_heal_after and b.hp<b.max_hp:
+				b.accord_heal_after=b.time+6.
+				b.heal(float(tier-1))
 		4:
 			b.impulse(at,5.21*r,16.*force,5,false)
 			for i in mini(5,pool.size()):

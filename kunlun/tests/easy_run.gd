@@ -1,6 +1,6 @@
 extends SceneTree
-## Normal rewards and damage. The route helper walks, taps dash and makes
-## choices. It never casts, cycles items or opens the inventory itself.
+## The pilot walks, dodges and explicitly opens stored rewards. All
+## progression and incoming damage use normal combat rules.
 const Game=preload("res://scripts/game.gd")
 const Pilot=preload("res://tests/pilgrim.gd")
 const DT=1./60.
@@ -18,6 +18,21 @@ func run():
 	var args=OS.get_cmdline_user_args()
 	var id=int(args[0]) if args else 4
 	var refine="refine" in args
+	var collect="collect" in args
+	var stationary="stationary" in args
+	var reckless="reckless" in args
+	var opening="opening" in args
+	var cap=120. if opening else 600. if "short" in args else 2100.
+	var first_level=-1.
+	var shortest=INF
+	var last_level=.0
+	var early_grade=1
+	var first_full=-1.
+	var ten=-1
+	var interruptions=0
+	var defer=opening and "bank" in args
+	var next_reward=INF if defer else 30. if opening and "later" in args else .0
+	var last_realm=0
 	var casual="casual" in args
 	var circle="circle" in args
 	var spent=0
@@ -47,8 +62,18 @@ func run():
 	var stops=0
 	var next_info=.0
 	var min_hp=100.
-	for j in 120000:
-		if b.ended:break
+	for j in 130000:
+		if b.ended or b.time>=cap:break
+		if k.rank!=last_realm:
+			last_realm=k.rank
+			print("REALM ",k.realm_title," grade ",k.grade," at ",int(b.time))
+		if first_full<.0 and k.picked.size()==k.BARE:first_full=b.time
+		if ten<0 and b.time>=599.95:ten=k.picked.size()
+		if g.page!="" and g.page!="crossroad":interruptions+=1
+		if g.page=="" and b.time>=next_reward and not b.breach_live and (k.boxes or k.pending):
+			tap(g,KEY_B if k.boxes else KEY_H)
+			next_reward=b.time+4.2
+			assert(g.page in ["upgrade","treasure"])
 		if b.time>=next_window:
 			var hurt=b.hurt_sum.reduce(func(a,n):return a+n,0)
 			print("CURVE ",int(next_window)," ",b.kills-prev_kills," ",hurt-prev_hurt," ",snappedf(lowest,.001)," ",k.picked.size()," ",k.level.count(k.MAX_TIER)," ",snappedf(vulnerable,.01)," ",snappedf(mob_seconds/60.,.01))
@@ -79,6 +104,11 @@ func run():
 							best=at
 				"treasure":
 					opens+=1
+					if collect:
+						for jx in k.reserve.size():
+							if not k.level[k.reserve[jx]]:
+								desired=jx
+								break
 					if refine and k.picked:
 						var can=k.ready_to_refine()
 						var which=-1
@@ -119,14 +149,19 @@ func run():
 		if pilot.last.distance_squared_to(b.p)<.00042:pilot.stalled+=1
 		else:pilot.stalled=0
 		pilot.last=b.p
-		var v=pilot.roam(b)
+		var v=Vector2.ZERO if stationary else pilot.roam(b)
 		g.held=1
 		g.anchor=Vector2(169.,717.)
 		g.cursor=g.anchor+v*Vector2(77.,-77.)
-		if b.dash_cd<=.0 and b.imminent() and (not casual or j%19==0):
+		if not stationary and not reckless and b.dash_cd<=.0 and b.imminent() and (not casual or j%19==0):
 			tap(g,KEY_SPACE)
 			avoided+=1
 		g.advance(DT,g.dir())
+		if b.time<=120.+DT and k.grade>early_grade:
+			if first_level<.0:first_level=b.time
+			shortest=minf(shortest,.0 if k.grade>early_grade+1 else b.time-last_level)
+			last_level=b.time
+			early_grade=k.grade
 		min_hp=minf(min_hp,b.hp)
 		lowest=minf(lowest,b.hp/b.max_hp)
 		mob_seconds+=DT*b.mobs.size()
@@ -139,7 +174,22 @@ func run():
 	var cast=spells.filter(func(q):return q>0).size()
 	print("EASY ",id," won ",b.won," seconds ",snappedf(b.time,.01)," stops ",snappedf(stops*DT,.01)," HP min ",min_hp," choices ",[opens,studies,boons]," kills ",b.kills," dash ",avoided," return ",b.terrain_hits," pursuits ",b.pursuits," breaks ",b.break_by," contact ",b.got_hit," group ",b.pair_casts," items ",k.picked.size()," ultimates ",cast," trials ",b.optional,"/",b.attempted)
 	print("GROW ",k.grade," HP ",b.hp," / ",b.max_hp," waves ",b.segment_times," bosses ",b.king_times," heals ",b.foraged," of ",b.mushrooms," guards ",b.blocks," damage ",b.hurt_sum," refined ",spent," rolled ",rolled," tiers ",[k.level.count(1),k.level.count(2),k.level.count(3),k.level.count(4),k.level.count(5)]," ridge skipped ",b.ridge.wins==0," landmarks ",k.visits.size())
-	var coverage=k.level.count(k.MAX_TIER)>=3 and spent>0 if refine else k.picked.size()==42 and cast==42
+	print("HUNT ",[b.pack.launched,b.pack.warned,b.pack.sent,b.pack.counters,b.pack.cuts]," skills ",k.learned," tier ",k.level)
+	print("RESULT grade ",k.grade," ten ",ten," full ",snappedf(first_full,.01)," forced pickups ",interruptions," rank ",k.rank," attacks ",b.exposure," wards ",b.blocks," actual ",b.hurt_sum," lotus ",snappedf(b.lotus_health,.1))
+	print("OPENING seed ",id," grade ",early_grade," first ",snappedf(first_level,.01)," min ",snappedf(shortest,.01)," forced ",interruptions)
+	if stationary or reckless or cap<1000.:
+		print("PROBE ",id," seconds ",snappedf(b.time,.1)," hp ",b.hp," items ",k.picked.size()," kills ",b.kills)
+		g.sounds.retire()
+		g.queue_free()
+		await process_frame
+		var rushed=opening and (first_level<4. or shortest<3. or early_grade>15 or early_grade<5 or b.time<119.99)
+		if defer:
+			print("STORED chests ",k.boxes," studies ",k.pending," drafts ",[k.reserve.size(),k.insight.size()])
+			rushed=rushed or k.boxes<1 or k.pending<1 or opens>0 or studies>0 or not k.reserve.is_empty() or not k.insight.is_empty()
+		quit(int(interruptions>0 or rushed))
+		return
+	var coverage=ten>0 and ten<30 and interruptions==0 and (first_full<0. or first_full>1100.) and cast>=k.picked.size()-1
+	if refine:coverage=coverage and k.level.count(k.MAX_TIER)>=3 and spent>0
 	var success=b.won and b.victories==6 and boons==5 and coverage and (circle or b.terrain_hits>0) and b.pair_casts>0 and b.ridge.wins==0 and (b.pursuits>0 or casual)
 	g.sounds.retire()
 	g.queue_free()

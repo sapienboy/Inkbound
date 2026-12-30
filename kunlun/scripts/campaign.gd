@@ -28,12 +28,19 @@ const ORDERS=[
 const STRENGTH=[.84,1.009,.943,1.113,.95,.908,1.094,1.032,1.014,1.157]
 const BOON_ORDER=[0,2,1,3,4]
 const CELL=110.
-const FIRST_LOOT=[.51,4.1,13.,25.,42.,63.,83.,105.,126.,147.,167.,188.,208.]
-const LOOT_STEP=19.4
+# The first item arrives after the player has had a few swings. Later
+# choices should outlast a short formation and still matter in the last pass.
+const FIRST_LOOT=[4.5,21.,43.,70.,100.,133.,168.,205.]
+const LOOT_STEP=42.
 
 static func chest_time(index:int)->float:
 	if index<FIRST_LOOT.size():return FIRST_LOOT[index]
 	return FIRST_LOOT.back()+(1+index-FIRST_LOOT.size())*LOOT_STEP
+
+static func next_drop(seconds:float)->int:
+	for i in FIRST_LOOT.size():
+		if FIRST_LOOT[i]>seconds:return i
+	return FIRST_LOOT.size()+floori((seconds-FIRST_LOOT.back())/LOOT_STEP)
 
 static func aggression(seconds:float)->float:
 	# Let two player-directed picks land before the curve steepens. The

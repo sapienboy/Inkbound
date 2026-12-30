@@ -11,7 +11,7 @@ class SandboxGame:
 		var data=Waystone.snapshot(battle)
 		if data.is_empty():return
 		milestone=data
-		data["first"]=first_choice
+		data["first"]=true
 		data["clock"]=playtime
 	func forget():milestone.clear()
 	func _notification(_what:int):pass
@@ -147,6 +147,9 @@ func step():
 				g.action("take",0)
 		return
 	if b.ended:return
+	if k.pending and b.ultimate<=.0 and not b.boss:
+		g.action("insight")
+		return
 	if k.boxes>0 and b.ultimate<=0. and not b.boss:
 		g.action("box")
 		return

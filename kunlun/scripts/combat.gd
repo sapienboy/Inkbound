@@ -1,6 +1,6 @@
 extends "res://scripts/blade.gd"
 ## Moving objects retain their traveled path. A return trip uses a new hit list.
-const CYCLE=[1.31,1.794,2.326,1.73,1.682,2.417,3.671,2.47,2.166,2.311,2.738,2.08]
+const CYCLE=[1.61,1.86,2.32,1.89,1.67,2.17,3.21,2.29,2.29,1.91,2.41,2.47]
 var paths=[]
 var runes=[]
 var circles=[]
@@ -17,6 +17,7 @@ var reflected=0
 var thread_echoes=0
 var lotus_health=.0
 var bloom_heal_after=.0
+var accord_heal_after=.0
 var target_cursor=0
 var next_thread=.0
 var last_ink=.0
@@ -34,6 +35,7 @@ func clear_relics():
 	shade=.0
 	shade_big=false
 	bloom_heal_after=.0
+	accord_heal_after=.0
 	binding_tick=.0
 	binding_power=.0
 	binding_size=0
@@ -91,7 +93,7 @@ func intercept(feather,dest:Vector2)->bool:
 	var target=nearest(dest,15.)
 	if target:to=target.pos
 	var speed=dest.distance_to(to)/22.
-	throw_path(16,dest,to,clampf(speed,.12,.57),43.+kit.rank*3.,.424,true)
+	throw_path(16,dest,to,clampf(speed,.12,.57),43.+kit.mastery*3.,.424,true)
 	reflect_fx(dest,feather.angle)
 	return true
 
@@ -131,6 +133,7 @@ func blast(id:int,at:Vector2,dmg:float,r:float,big:bool,stun:float=.0,kick:float
 		if not unit.alive:continue
 		var reach=r+.63*unit.radius
 		if unit.pos.distance_squared_to(at)>reach*reach:continue
+		if unit.ward>.0:continue
 		if stun>0. and unit.kind<KING:
 			if unit.kind==ELITE and time<unit.control_after:
 				unit.chill=maxf(unit.chill,stun)
@@ -160,7 +163,7 @@ func relic_cast(id:int,strong:bool=false):
 	var plus=tier>=2
 	var perfect=tier>=3
 	var area=kit.stat.area
-	var force=(1.+kit.rank*.093+clampi(tier-1,0,2)*.139)*(1.864 if big else 1.)
+	var force=(1.+kit.mastery*.093+clampi(tier-1,0,2)*.139)*(1.864 if big else 1.)
 	var pool=shortlist(p,16.695 if big else 11.98)
 	if big:prioritize(p,pool)
 	var aim=cast_target(id,big,pool)
@@ -220,14 +223,18 @@ func relic_cast(id:int,strong:bool=false):
 			for i in (3 if big else 1):
 				var offset=(i-1)*1.37 if big else .0
 				var end=p+dir.rotated(offset)*(12.74 if big else 10.72)
-				throw_path(id,p,end,1.48+(.5 if plus else .0),11.*force,(3.24 if big else 2.37)*area,big,1.241*sign_flip,.086*i)
+				throw_path(id,p,end,1.48+(.5 if plus else .0),11.*force,(3.41 if big else 2.57)*area,big,1.241*sign_flip,.086*i)
 			sounds.append("wind")
 		12:
 			var n=8 if big else 2 if plus else 1
+			# The limit belongs to this cast, even if a volley ends before
+			# the last flower blooms. Misses leave the budget untouched.
+			var recovery=[2 if in_volley else 4]
 			for i in n:
 				var at=p+dir.rotated(TAU*i/n)*5.72 if big else (p.lerp(aim,.735) if i==0 else p-dir*1.31)
 				if not big and i==0 and not pool.is_empty() and aim.distance_to(p)>8.5:at=p.lerp(aim,.833)
-				rune(id,"lotus",world.free_point(at,.476),.293+.095*i,34.*force,(3.692 if big else 2.631)*area,big,a)
+				var flower=rune(id,"lotus",world.free_point(at,.476),.293+.095*i,39.*force,(3.692 if big else 2.631)*area,big,a)
+				if big:flower.recovery=recovery
 			sounds.append("seed")
 		13:
 			if not big and link_ttl>0. and binding_storm:return
@@ -253,7 +260,7 @@ func relic_cast(id:int,strong:bool=false):
 		15:
 			var n=2 if big else 1
 			for i in n:
-				var q=throw_path(id,p,p+dir*14.672,1.114,24.*force,(1.438 if plus else 1.068)*area,big,(3.492 if big else 2.167)*sign_flip*(1.-2.*i))
+				var q=throw_path(id,p,p+dir*14.672,.966,31.*force,(1.71 if plus else 1.32)*area,big,(3.492 if big else 2.167)*sign_flip*(1.-2.*i))
 				q.step=1 if perfect else 0
 			sounds.append("roar")
 		16:
@@ -299,8 +306,9 @@ func resolve_path(q,dt:float)->bool:
 	if q.id in [6,9,10,16]:
 		var before=q.hits.size()
 		var n=sweep_segment(q.prev,q.p,q.w,q.dmg,q.id,q.big,.779,q.hits)
-		if q.id==6 and kit.level[6]>=3 and n>before:
-			blast(6,q.p,q.dmg*.821,1.692,q.big)
+		if q.id==6 and kit.level[6]>=3 and n>before and q.step==0:
+			q.step=1
+			blast(6,q.p,q.dmg*.66,1.692,q.big)
 			fx("bloom",q.p,.208,q.a,1.49,6,false)
 		if not done:return false
 		if q.id==9:
@@ -324,7 +332,7 @@ func resolve_path(q,dt:float)->bool:
 	if q.id==7 and done:
 		if stop<1.:return true
 		var r=(2.126 if q.big else 1.462)
-		blast(7,q.p,q.dmg*(1.+q.step*.173),r,q.big)
+		blast(7,q.p,q.dmg*(1.+q.step*.112),r,q.big)
 		fx("splash",q.p,.271,q.a,r,7,q.big)
 		q.hops-=1
 		q.step+=1
@@ -381,12 +389,13 @@ func burst_rune(x,dt:float)->bool:
 			if not x.big and not nearest(at,1.874) and x.age<5.349:return false
 			var n=blast(12,at,x.dmg,x.r,x.big)
 			fx("lotus",at,.437,x.a,x.r,12,x.big)
-			if x.big or n and time>=bloom_heal_after:
-				if not x.big:bloom_heal_after=time+3.92
-				var before=hp
-				var full=kit.level[12]>=3 and not (x.big and in_volley and chapter>=3)
-				heal(2. if full else 1.)
-				lotus_health+=hp-before
+			if n and hp<max_hp:
+				if x.big and x.has("recovery") and x.recovery[0]>0:
+					x.recovery[0]-=1
+					lotus_health+=heal(1.)
+				elif not x.big and time>=bloom_heal_after:
+					bloom_heal_after=time+6.
+					lotus_health+=heal(2. if kit.level[12]>=3 else 1.)
 		"board":
 			sweep_segment(x.p,x.end,x.r,x.dmg,14,x.big,1.189)
 			fx("crosscut",x.p,.283,x.a,x.r,14,x.big,x.end,.79)
