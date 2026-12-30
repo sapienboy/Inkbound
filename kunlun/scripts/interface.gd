@@ -819,9 +819,13 @@ func tiles(gear:bool):
 		option(Rect2(1146.,y,216.,71.),"see","查看法宝",false,-1,true,25)
 	else:
 		var controls=[["later",back]]
-		if k.boxes:controls.append(["box","开匣 × %d"%k.boxes])
+		if k.boxes:controls.append(["box",("" if touch else "B  ")+"开匣 ×%d"%k.boxes])
 		row(controls,q.y+608.,226.,69.)
-		if not touch:stamp(1134.,q.y+641.,choice_tip(),22,SLATE,221.)
+		# Leave a clear gap beyond the second button on narrow letterboxed views.
+		if not touch:
+			var hint_x=1200. if k.boxes else 1092.
+			ink_band(Rect2(hint_x-139.,q.y+618.,278.,47.),Color("fff4da",.78))
+			stamp(hint_x,q.y+641.,choice_tip(),22,INK,244.)
 
 func bag():
 	pass
