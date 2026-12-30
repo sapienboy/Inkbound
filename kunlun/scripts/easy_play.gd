@@ -30,7 +30,7 @@ func align(kit):
 
 func can_open(b)->bool:
 	var k=b.kit
-	return k.boxes>0 and k.reserve.is_empty() and not b.boss and b.dash<=.0 and b.time-last_pick>=2.5 and not b.terrain_cut.pending and not b.terrain_cut.ready and not b.byway.active and b.blockade.mode<0 and b.trial<0 and b.remaining>3.
+	return k.boxes>0 and k.reserve.is_empty() and not b.boss and b.ridge.choice<0 and b.dash<=.0 and b.time-last_pick>=2.5 and not b.terrain_cut.pending and not b.terrain_cut.ready and not b.byway.active and b.blockade.mode<0 and b.trial<0 and b.remaining>3.
 
 func target_near(b)->bool:
 	if b.time<next_target_check:return false

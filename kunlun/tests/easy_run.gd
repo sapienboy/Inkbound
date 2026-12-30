@@ -17,6 +17,17 @@ func tap(g,code:int):
 func run():
 	var args=OS.get_cmdline_user_args()
 	var id=int(args[0]) if args else 4
+	var refine="refine" in args
+	var casual="casual" in args
+	var circle="circle" in args
+	var spent=0
+	var rolled=0
+	var lowest=1.
+	var next_window=60.
+	var prev_kills=0
+	var prev_hurt=0
+	var vulnerable=.0
+	var mob_seconds=.0
 	var g=Game.new()
 	g.automated=true
 	root.add_child(g)
@@ -28,7 +39,7 @@ func run():
 	tap(g,KEY_SPACE)
 	var b=g.battle
 	var k=b.kit
-	var pilot=Pilot.new(g.world,"trials")
+	var pilot=Pilot.new(g.world,"circle" if circle else "trials")
 	var opens=0
 	var studies=0
 	var boons=0
@@ -38,6 +49,15 @@ func run():
 	var min_hp=100.
 	for j in 120000:
 		if b.ended:break
+		if b.time>=next_window:
+			var hurt=b.hurt_sum.reduce(func(a,n):return a+n,0)
+			print("CURVE ",int(next_window)," ",b.kills-prev_kills," ",hurt-prev_hurt," ",snappedf(lowest,.001)," ",k.picked.size()," ",k.level.count(k.MAX_TIER)," ",snappedf(vulnerable,.01)," ",snappedf(mob_seconds/60.,.01))
+			prev_kills=b.kills
+			prev_hurt=hurt
+			next_window+=60.
+			lowest=1.
+			vulnerable=.0
+			mob_seconds=.0
 		if b.time>=next_info:
 			print("STEP ",int(b.time)," C",b.chapter+1," HP ",b.hp," items ",k.picked.size()," boxes ",opens," studies ",studies," kills ",b.kills," follow ",b.pursuits," returned ",b.terrain_hits)
 			next_info+=120.
@@ -50,13 +70,40 @@ func run():
 				"upgrade":
 					studies+=1
 					var effects=["heal","guard","power","area","stride","rate","extra","duel","sweep","roam","step","counter","edge","chase"]
+					if circle:effects.erase("heal")
 					var best=100
 					for q in k.insight.size():
 						var at=effects.find(b.Gear.INSIGHTS[k.insight[q]][2])
 						if at>=0 and at<best:
 							desired=q
 							best=at
-				"treasure":opens+=1
+				"treasure":
+					opens+=1
+					if refine and k.picked:
+						var can=k.ready_to_refine()
+						var which=-1
+						var priority=-1
+						for ix in k.reserve.size():
+							var option=k.reserve[ix]
+							var score=k.level[option]*10+k.links(option)*2
+							if k.picked.size()<4 and not k.level[option]:score+=64
+							if score>priority:
+								priority=score
+								which=ix
+						if can and (priority<10 or opens%4==0 or k.level[k.highlighted]<k.MAX_TIER and k.links(k.highlighted)==3):
+							tap(g,KEY_F)
+							assert(g.forging and g.page=="inventory")
+							tap(g,KEY_ENTER)
+							assert(g.page=="")
+							spent+=1
+							continue
+						if priority<10 and k.can_refresh():
+							tap(g,KEY_R)
+							rolled+=1
+							which=0
+							for ix in k.reserve.size():
+								if k.level[k.reserve[ix]]>k.level[k.reserve[which]]:which=ix
+						desired=which
 				_:
 					push_error("unexpected page "+g.page)
 					quit(1)
@@ -76,11 +123,14 @@ func run():
 		g.held=1
 		g.anchor=Vector2(169.,717.)
 		g.cursor=g.anchor+v*Vector2(77.,-77.)
-		if b.dash_cd<=.0 and b.imminent():
+		if b.dash_cd<=.0 and b.imminent() and (not casual or j%19==0):
 			tap(g,KEY_SPACE)
 			avoided+=1
 		g.advance(DT,g.dir())
 		min_hp=minf(min_hp,b.hp)
+		lowest=minf(lowest,b.hp/b.max_hp)
+		mob_seconds+=DT*b.mobs.size()
+		if b.shield<=.0 and b.dash<=.0:vulnerable+=DT
 		if not b.p.is_finite() or b.world.block(b.p):
 			push_error("wall at "+str(b.p))
 			quit(1)
@@ -88,7 +138,9 @@ func run():
 	var spells=b.bursts.slice(0,k.BARE)
 	var cast=spells.filter(func(q):return q>0).size()
 	print("EASY ",id," won ",b.won," seconds ",snappedf(b.time,.01)," stops ",snappedf(stops*DT,.01)," HP min ",min_hp," choices ",[opens,studies,boons]," kills ",b.kills," dash ",avoided," return ",b.terrain_hits," pursuits ",b.pursuits," breaks ",b.break_by," contact ",b.got_hit," group ",b.pair_casts," items ",k.picked.size()," ultimates ",cast," trials ",b.optional,"/",b.attempted)
-	var success=b.won and b.victories==6 and boons==5 and k.picked.size()==42 and cast==42 and b.terrain_hits>0 and b.pursuits>0 and b.pair_casts>0
+	print("GROW ",k.grade," HP ",b.hp," / ",b.max_hp," waves ",b.segment_times," bosses ",b.king_times," heals ",b.foraged," of ",b.mushrooms," guards ",b.blocks," damage ",b.hurt_sum," refined ",spent," rolled ",rolled," tiers ",[k.level.count(1),k.level.count(2),k.level.count(3),k.level.count(4),k.level.count(5)]," ridge skipped ",b.ridge.wins==0," landmarks ",k.visits.size())
+	var coverage=k.level.count(k.MAX_TIER)>=3 and spent>0 if refine else k.picked.size()==42 and cast==42
+	var success=b.won and b.victories==6 and boons==5 and coverage and (circle or b.terrain_hits>0) and b.pair_casts>0 and b.ridge.wins==0 and (b.pursuits>0 or casual)
 	g.sounds.retire()
 	g.queue_free()
 	await process_frame

@@ -1,7 +1,9 @@
 extends "res://scripts/interface.gd"
 ## Book, inventory and fight report share the UI scale, independent of the 3D render resolution.
 const Beasts=preload("res://scripts/bestiary.gd")
-const BOOK=[28,29,1,3,4,8,18,2,5,6,7,16,17,19,20,21,22,23,30,9,10,11,12,24,25,26,27,31,13,32,14,15,33]
+const Ridge=preload("res://scripts/ridge.gd")
+const BEASTS_PER_PAGE=6
+const BOOK=[28,29,1,3,4,8,18,2,5,6,7,16,17,19,20,21,22,23,30,9,10,11,12,24,25,26,27,34,35,36,31,13,32,14,15,33]
 const OLD_NAMES=["魇狼","烬羽","赤角","夜啼鸦后","吞月狼王","镇山君"]
 const OLD_TIPS=[
  "扑咬先压低身子。趁它伏地时横移，或把它领到石柱背后。",
@@ -11,7 +13,7 @@ const OLD_TIPS=[
  "先扑两次，再震地。第一次横移，用瞬步躲第二次。",
  "看清落石的先后。等外圈落定，再从正中撤出来。"]
 const FAMILIES=["山野","凶兽","妖王"]
-const COUNTER=["","长枪","破甲","控场","远攻","牵引","瞬步","眩晕","拂羽","侧闪","飞钩","绕侧","变向","近身","绕行","断招","绕背","离井","横闪","剪丝","避火","折返","近身","灭灯","绕侧","闪剑","离雾","避骑","横移","借石","诱撞","避羽","避扑","走位"]
+const COUNTER=["","长枪","破甲","控场","远攻","牵引","瞬步","眩晕","拂羽","侧闪","飞钩","绕侧","变向","近身","绕行","断招","绕背","离井","横闪","剪丝","避火","折返","近身","灭灯","绕侧","闪剑","离雾","避骑","横移","借石","诱撞","避羽","避扑","走位","缺口","折返","换线"]
 var art={}
 var relic_points=[]
 var report_items=[]
@@ -22,6 +24,7 @@ func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 
 func name_of(id:int)->String:
+	if id>=34:return Ridge.NAMES[id-34]
 	return OLD_NAMES[id-28] if id>=28 else Beasts.BEAST_NAMES[id]
 
 func creature_art(id:int):
@@ -50,7 +53,7 @@ func tabs(at:Vector2,idx:int,span:float=363.,count:int=3):
 	var u=span/float(count)
 	for j in count:
 		var box=Rect2(at.x+j*u,at.y,u-4.,58.)
-		small_button(box,"turn","卷"+["一","二","三","四","五"][j],j-idx,idx==j)
+		small_button(box,"turn","卷"+["一","二","三","四","五","六"][j],j-idx,idx==j,20 if count>=6 else 24)
 
 func bound_note(x:float,y:float,w:float,caption:String):
 	var tab=Rect2(x-12.,y-27.,w,54.)
@@ -58,9 +61,67 @@ func bound_note(x:float,y:float,w:float,caption:String):
 	stroke_line(x+6.,y+21.,x+w-34.,y+18.,GOLD,1.)
 	stamp(tab.get_center().x,y-1.,caption,26,SHELL,w-27.)
 
+func bonus(scale:float)->String:
+	var n=(scale-1.)*100.
+	return ("+" if n>=.0 else "")+"%.1f%%"%n
+
+func attributes():
+	var k=b.kit
+	board("人物属性",1388.,811.)
+	stamp(800.,196.,"%s  ·  %d 级　　　修为 %d / %d　　　宝匣 %d　　　灵砂 %d"%[Gear.REALMS[k.rank-1],k.grade,k.xp,k.need,k.boxes,k.dust],28,SLATE,1170.)
+	stroke_line(169.,227.,1431.,227.,Color(DARK_GOLD,.44))
+	ink_band(Rect2(156.,454.,1285.,296.),Color("fff5e0",.63))
+	var hp_bonus=b.max_hp-100
+	var groups=[
+		[["气血","%d / %d"%[ceili(b.hp),b.max_hp]],["血上限成长","+%d"%hp_bonus],["受伤减免","%.1f%%"%(b.defense*100.)],["脱险回血","无" if k.stat.heal<=0. else "%.2f / 秒"%k.stat.heal]],
+		[["全招增伤",bonus(b.power)],["招式范围",bonus(k.stat.area)],["出招速度",bonus(k.rate())],["绝式蓄气",bonus(k.stat.gain)]],
+		[["移动速度","%.2f 丈 / 秒"%(5.861*k.stat.speed)],["瞬步冷却","%.2f 秒"%b.max_dash],["瞬步剩余","可用" if b.dash_cd<=0. else "%.2f 秒"%b.dash_cd],["单放消耗","%d 气"%k.cost]]]
+	for j in 3:
+		var left=190.+j*434.
+		if j>0:stroke_line(left-42.,253.,left-42.,414.,Color(GRAY,.26))
+		for row_id in 4:
+			var data=groups[j][row_id]
+			var y=266.+row_id*45.
+			text(left,y,data[0],25,GRAY,183.)
+			stamp(left+256.,y,data[1],28,VERMILION if row_id==0 else INK,194.)
+	stroke_line(169.,443.,1431.,443.,Color(DARK_GOLD,.44))
+	var cols=[261.,447.,627.,806.]
+	for j in 4:
+		stamp(cols[j],482.,["兵招","索敌范围","招式范围","冷却"][j],24,GRAY,178.)
+	for kind in range(1,5):
+		var y=528.+(kind-1)*47.
+		var hot_move=b.actual_form==kind
+		if hot_move:ink_band(Rect2(167.,y-19.,729.,41.),Color(GOLD,.244))
+		stamp(cols[0],y,Gear.FORM_TITLES[kind],26,VERMILION if hot_move else INK,140.)
+		stamp(cols[1],y,"%.1f 丈"%b.target_range(kind),24,INK,161.)
+		stamp(cols[2],y,"%.1f / %.1f"%[b.technique_span(kind),b.technique_span(kind,true)],24,INK,173.)
+		stamp(cols[3],y,"%.2f / %.2f"%[b.interval(kind),b.interval(kind,true)],24,INK,174.)
+	stamp(537.,715.,"常招 / 重招　·　剑、掌、符记半径，枪记长度　·　丈 / 秒",21,GRAY,740.)
+	stroke_line(925.,467.,925.,721.,Color(GRAY,.27))
+	var x=1183.
+	if k.picked:
+		var id=k.highlighted
+		badge(Vector2(1000.,506.),id,87.)
+		stamp(1235.,483.,"领招　"+Gear.NAMES[id]+"　"+Gear.GRADES[k.level[id]],26,VERMILION,370.)
+		stamp(1235.,529.,"常招冷却 %.2f 秒　余 %.2f 秒"%[b.relic_period(id),maxf(.0,b.reloads[id])],23,INK,370.)
+		var n=k.links(id)
+		stamp(x,577.,Gear.Sets.NAMES[Gear.Sets.of(id)]+"　%d / 3　同组增伤 %s"%[n,bonus(Gear.LINK_FORCE[n])],23,SLATE,457.)
+		stamp(x,620.,"再收一件同组法宝可合招" if n<2 else "合招间隔 %.2f 秒　余 %.2f 秒"%[b.COMBO_CD[n],maxf(.0,b.pair_charge)],23,INK,440.)
+	else:
+		stamp(x,510.,"尚未收取法宝",30,VERMILION,410.)
+		stamp(x,572.,"收得首匣后，自选一件领招。",24,SLATE,424.)
+	if b.ridge.relics:
+		var names=[]
+		for i in 3:
+			if b.ridge.owns(i):names.append(Hunts.TREASURES[i])
+		stamp(x,676.,"灵宝　"+"　".join(names),22,VERMILION,448.)
+	else:stamp(x,676.,"外圈金印可寻灵宝",23,GRAY,438.)
+	if hp_bonus<100:stamp(x,715.,"每四级气血上限 +4，灵砂 +1",22,SLATE,454.)
+	row([["attributes_back","返回" if g.prev_attributes else "继续",true]],751.,251.,67.)
+
 func bag():
 	var k=b.kit
-	var q=board("万宝录",1468.,834.)
+	var q=board("指定升阶" if g.forging else "万宝录",1468.,834.)
 	var id=g.selected
 	if id<0 or id>=Gear.BARE:id=0
 	var tier=k.level[id]
@@ -69,7 +130,7 @@ func bag():
 	var start=idx*g.PAGESIZE
 	var limit=mini(start+g.PAGESIZE,list.size())
 	bound_note(133.,110.,193.,"参战  %d / %d"%[k.picked.size(),Gear.BARE])
-	text(133.,165.,"三阶 %d 件"%k.level.count(3),23,GRAY,97.)
+	text(133.,165.,"五阶 %d 件"%k.level.count(Gear.MAX_TIER),23,GRAY,97.)
 	tabs(Vector2(461.,144.),idx,351.)
 	option(Rect2(249.,140.,202.,61.),"sort",["拾取顺序","伤害排序","合招分组"][g.view_sort]+" · 切换",false,-1,true,23)
 	for j in range(start,limit):
@@ -97,22 +158,23 @@ func bag():
 		if found and g.view_sort==1:caption=compact(b.total_damage[no])
 		stamp(center.x,y+91,caption,24,INK if found else GRAY,107.)
 		if found:
-			for m in 3:solid(center.x-26.+m*18.,y+109.,15.,4.,VERMILION if m<k.level[no] else Color(INK,.173))
+			for m in Gear.MAX_TIER:solid(center.x-40.+m*17.,y+109.,13.,4.,VERMILION if m<k.level[no] else Color(INK,.173))
 	stroke_line(854.,143.,854.,691.,Color(GRAY,.351))
 	var center=1175.
 	badge(Vector2(960.,178.),id,114.)
 	stamp(1209,153.,Gear.NAMES[id],51,INK,357.,BRUSH)
 	stamp(1209,205.,Gear.GRADES[tier]+("　·　领招" if k.highlighted==id else ""),25,VERMILION)
-	stamp(center,258.,Gear.USE[id],26,INK,565.)
-	stamp(center,300.,"二阶　"+Gear.SECOND[id],23,VERMILION if tier>=2 else GRAY,556.)
-	stamp(center,335.,"三阶　"+Gear.LAST[id],23,VERMILION if tier>=3 else GRAY,556.)
-	stroke_line(906.,362.,1448.,362.,Color(GRAY,.285))
-	stamp(center,394.,"绝式　"+Gear.ACT[id],31,VERMILION,544.)
-	wrap_text(center,437.,Gear.RELEASE[id],21,24,INK,32.)
+	stamp(center,253.,Gear.USE[id],25,INK,562.)
+	stamp(center,291.,"二阶　"+Gear.SECOND[id],23,VERMILION if tier>=2 else GRAY,556.)
+	stamp(center,324.,"三阶　"+Gear.LAST[id],23,VERMILION if tier>=3 else GRAY,556.)
+	stamp(center,359.,"四阶　冷却缩短两成　　五阶　增伤三成，成组后每四招合击",21,VERMILION if tier>=4 else GRAY,583.)
+	stamp(center,403.,"绝式　"+Gear.ACT[id],31,VERMILION,544.)
+	wrap_text(center,443.,Gear.RELEASE[id],21,24,INK,31.)
 	var group=Gear.Sets.of(id)
 	if group>=0:
 		var count=Gear.Sets.active_members(k.level,id).size()
 		var desc="合招　%s　·　%d / 3"%[Gear.Sets.NAMES[group],count]
+		if count>=2:desc+="　同组增伤 %d%%"%roundi(100.*(Gear.LINK_FORCE[count]-1.))
 		stamp(center,520.,desc,27,VERMILION if count>=2 else INK,532.)
 		stamp(center,557.,Gear.Sets.TIPS[group],23,GRAY,553.)
 		for i in 3:
@@ -123,15 +185,27 @@ func bag():
 			style_box(r,Color("e7d8b8") if over else Color("f4e9d6eb"),DARK_GOLD if id==other else Color(INK,.191),1)
 			badge(r.position+Vector2(29.,28.),other,44.)
 			stamp(r.position.x+106.,607.,Gear.SHORT[other]+(" · 已得" if k.level[other] else " · 缺"),21,INK if k.level[other] else GRAY,111.)
-	stamp(center,666.,("伤害 %s　·　斩妖 %d　·　绝式 %d 次"%[compact(b.total_damage[id]),b.downed_by[id],b.bursts[id]]) if tier>0 else "点同组法宝可查看它的招式",23,GRAY,552.)
-	stamp(472.,638.,"同组两件，领招每七秒合击　·　三件约四秒一次",23,GRAY,704.)
+	ink_band(Rect2(856.,643.,635.,110.),Color("fff5e0",.695))
+	stamp(center,666.,("常招冷却 %.2f 秒　·　伤害 %s　·　绝式 %d 次"%[b.relic_period(id),compact(b.total_damage[id]),b.bursts[id]]) if tier>0 else "点同组法宝可查看它的招式",23,GRAY,552.)
+	if g.forging:
+		ink_band(Rect2(133.,617.,647.,112.),Color("fff5e0",.714))
+		stamp(472.,647.,"点选已有法宝　·　消耗当前宝匣与 2 粒灵砂",26,VERMILION,697.)
+		stamp(472.,703.,"宝匣 × %d　　灵砂 × %d"%[k.boxes,k.dust],25,SLATE,664.)
+		var can=k.can_refine(id)
+		var next=Gear.GRADES[tier+1] if can else ""
+		var change="升至"+next+"　·　"+(Gear.SECOND[id] if tier==1 else Gear.LAST[id] if tier==2 else Gear.LATE[tier-3]) if can else "已达五阶" if tier==Gear.MAX_TIER else "尚未收取"
+		stamp(center,718.,change,24,VERMILION if can else GRAY,556.)
+		option(Rect2(503.,765.,223.,68.),"close","返回宝匣",false,-1,true,26)
+		option(Rect2(749.,765.,389.,68.),"refine","确认升阶" if touch else "确认升阶  ·  回车",true,-1,can,26)
+		return
+	stamp(472.,638.,"领招两件合击 %.1f 秒　·　三件 %.2f 秒　·　同组均获增伤"%[b.COMBO_CD[2],b.COMBO_CD[3]],23,GRAY,697.)
 	for i in 5:
 		option(Rect2(120+i*142.,668.,132.,61.),"form",Gear.FORM_TITLES[i],b.form==i,i,true,23)
 	option(Rect2(905.,691.,261.,69.),"lead","尚未收取" if tier==0 else "设为领招" if k.highlighted!=id else "已领招",false,-1,tier>0 and k.highlighted!=id,27)
 	var can=tier>0 and b.energy+.001>=k.cost and b.ultimate<=.0 and not k.pending
 	option(Rect2(1184.,691.,269.,69.),"single","单放 · %d 气"%k.cost,can,-1,can,27)
 	var back="返回暂停" if g.prev_bag=="pause" else "返回开匣" if g.prev_bag=="treasure" else "继续"
-	var buttons=[["close",back,true],["statistics","战绩"],["codex","操作说明"]]
+	var buttons=[["close",back,true],["attributes","属性"],["statistics","战绩"],["codex","操作说明"]]
 	if k.boxes:buttons.append(["box","开匣 ×%d"%k.boxes])
 	if b.energy>=99.99 and b.ultimate<=.0 and not k.pending:buttons.append(["burst","万宝齐鸣"])
 	row(buttons,764.,207.,68.)
@@ -145,13 +219,13 @@ func catalogue():
 	var picked=g.pick_beast
 	var left=177.
 	bound_note(left,139.,182.,"已见 %d / %d"%[g.library.size(),BOOK.size()])
-	tabs(Vector2(left,181.),idx,389.,ceili(BOOK.size()/7.))
+	tabs(Vector2(left,181.),idx,389.,ceili(BOOK.size()/float(BEASTS_PER_PAGE)))
 	solid(left-5.,245.,395.,456.,Color(SHELL,.381))
-	for ix in mini(7,BOOK.size()-idx*7):
-		var id=BOOK[ix+idx*7]
+	for ix in mini(BEASTS_PER_PAGE,BOOK.size()-idx*BEASTS_PER_PAGE):
+		var id=BOOK[ix+idx*BEASTS_PER_PAGE]
 		var found=id in g.library
 		var active=id==picked
-		var r=Rect2(left,246.+ix*65.,386.,59.)
+		var r=Rect2(left,246.+ix*76.,386.,72.)
 		var hit=found and keybox(r,"beast",id)
 		var pt=r.get_center()
 		if active or hit:ink_band(r,INK)
@@ -168,7 +242,7 @@ func catalogue():
 		stamp(x,347.,"此卷尚无墨迹",54,INK,654.,BRUSH)
 		stamp(x,442.,"入山见过的妖物，才会留在谱上。",29,SLATE,604.)
 	else:
-		var kind=2 if picked in [13,14,15,31,32,33] else 1 if picked in [9,10,11,12,24,25,26,27,30] else 0
+		var kind=2 if picked in [13,14,15,31,32,33] else 1 if picked in [9,10,11,12,24,25,26,27,30,34,35,36] else 0
 		var mid=Vector2(x,360.)
 		draw_circle(mid,140.,Color(SLATE,.087))
 		for ring in 3:
@@ -179,7 +253,7 @@ func catalogue():
 		stamp(x,543.,name_of(picked),51,INK,.0,BRUSH)
 		stamp(1302.,523.,"斩妖 %d"%g.library[picked],23,GRAY,179.)
 		stamp(x,593.,"拆招　·　"+COUNTER[picked],25,VERMILION)
-		var clue=OLD_TIPS[picked-28] if picked>=28 else Beasts.BEAST_TIPS[picked]
+		var clue=Ridge.HINTS[picked-34]+"掉落"+Ridge.TREASURES[picked-34]+"。" if picked>=34 else OLD_TIPS[picked-28] if picked>=28 else Beasts.BEAST_TIPS[picked]
 		wrap_text(x,645.,clue,23,27,SLATE,41.)
 	row([["bookback","收起妖谱",true]],731.,235.)
 
@@ -225,12 +299,13 @@ func report():
 	var words=PackedStringArray()
 	for id in k.boons:words.append(Gear.BOONS[id][0])
 	stamp(x,622.,"神通　"+("　".join(words) if words else "尚未破境"),24,INK,522.)
-	stamp(x,668.,"合招伤害归入领招法宝",22,GRAY,486.)
+	stamp(x,668.,"合招伤害归入发动合招的法宝",22,GRAY,486.)
 	row([["summaryback","返回",true]],724.,249.)
 
 func draw_page():
 	if page=="bestiary":catalogue()
 	elif page=="statistics":report()
+	elif page=="attributes":attributes()
 	elif page=="restart":
 		board("另起一局",913.,483.)
 		stamp(800.,427.,"重新入山会覆盖上一关的存档。",31,INK,777.)

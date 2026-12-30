@@ -1,7 +1,12 @@
 extends "res://scripts/vault_marks.gd"
 ## Physical glyphs are positioned from the simulation. Threat indicators are drawn last.
 func tri(a:Vector2,z:Vector2,y:Vector2,c:Color):
-	draw_primitive(PackedVector2Array([a,z,y]),PackedColorArray([c]),PackedVector2Array())
+	if c.a<.02:return
+	triangle[0]=a
+	triangle[1]=z
+	triangle[2]=y
+	one_ink[0]=c
+	draw_primitive(triangle,one_ink,no_uv)
 
 func cut(a:Vector2,z:Vector2,width:float,tint:Array,q:float):
 	if a.distance_squared_to(z)<2.6:return
@@ -114,14 +119,14 @@ func fan_gust(q,front:Vector2,u:float):
 
 func moving(q):
 	if q.age<0.:return
-	var u=q.age/q.life
+	var u=maxf(.0,q.age-lag)/q.life
 	var id=q.id
 	var ht=1.02
 	var size=1.24 if q.big else .951
 	if id==7:ht+=sin(u*PI)*1.43
 	elif id==10:ht=1.642+cos(u*TAU)*.558
 	elif id==15:ht=.964+.318*sin(t*12.)
-	var pt=project(q.p,ht)
+	var pt=project(q.prev.lerp(q.p,view.motion.weight),ht)
 	if not visible_point(pt,111.):return
 	var front=Vector2(cos(q.a),-sin(q.a)*d).normalized()
 	var side=front.orthogonal()
@@ -429,7 +434,7 @@ func ornaments():
 	var extras=0
 	for x in b.runes:
 		if dense and x.id!=lead:
-			if extras>=6:continue
+			if extras>=(4 if packed_scene else 6):continue
 			extras+=1
 		amount=.939 if x.id==lead else .427 if dense else .753
 		relic_rune(x)
@@ -453,22 +458,20 @@ func ornaments():
 	var kinds={}
 	for q in b.paths:
 		if dense and lead!=q.id:
-			if traced>=8 or kinds.get(q.id,0)>=3:continue
+			if traced>=(5 if packed_scene else 8) or kinds.get(q.id,0)>=(2 if packed_scene else 3):continue
 			kinds[q.id]=kinds.get(q.id,0)+1
 			traced+=1
 		amount=1. if lead==q.id else .463 if dense else .812 if not busy or q.big else .627
 		if small and lead!=q.id:amount*=.78
 		moving(q)
 	var keep=0
-	for i in range(b.events.size()-1,-1,-1):
-		var e=b.events[i]
-		if e.name not in ["knot","pierce","wingcut","glow","crosscut","link","tag","bloom","crag","splash","lotus","palm"]:continue
+	for e in ornament_events:
 		var front=e.id==lead or e.id==b.BARE or e.name in ["palm","tag","pierce"]
 		if dense and not front:
-			if keep>=6 or e.age>e.life*.771:continue
+			if keep>=(4 if packed_scene else 6) or e.age>e.life*.771:continue
 			keep+=1
 		amount=1. if front else .462 if dense else .813 if e.big or not busy else .584
-		motif(e,clampf(e.age/e.life,.0,1.))
+		motif(e,clampf((e.age-lag)/e.life,.0,1.))
 	amount=1.
 	masters.show(self)
 	itinerary()

@@ -3,6 +3,7 @@ const Waystone=preload("res://scripts/waystone.gd")
 const Gear=preload("res://scripts/loadout.gd")
 const PAGESIZE=15
 const CHOICES={"upgrade":"study","treasure":"take","crossroad":"boon"}
+var video=preload("res://scripts/video.gd").new()
 var easy=true
 var helper=preload("res://scripts/easy_play.gd").new()
 var choice=0
@@ -16,6 +17,8 @@ var battle
 var display=Ink.new()
 var panel=UI.new()
 var frame=Control.new()
+var hunt_page=false
+var hunt_choice=0
 var page=""
 var prev_map=""
 var prev_bag=""
@@ -41,6 +44,8 @@ var book_page=0
 var pick_beast=-1
 var prev_book=""
 var sheet="inventory"
+var prev_attributes=""
+var forging=false
 var view_sort=0
 var tab_order=[]
 var camp_ok=true
@@ -48,7 +53,6 @@ var playtime=.0
 var last_snapshot=.0
 var seen_at_start={}
 var menu_time=.0
-var active_time=.0
 var delay=.0
 const MOVEMENT=[KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]
 var keys={}
@@ -70,7 +74,7 @@ var need_refresh=true
 var setting=ConfigFile.new()
 
 func _ready():
-	Engine.max_fps=60
+	Engine.max_fps=0
 	if OS.has_feature("web"):web_keys=JavaScriptBridge.get_interface("InkboundKeys")
 	add_child(sounds)
 	touch=DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
@@ -90,13 +94,19 @@ func _ready():
 	if not automated:
 		var data=Waystone.read_file(Waystone.CAMP)
 		if not data.is_empty() and Waystone.restore(world,data):milestone=data
-	frame.size=Vector2(1600,900)
+	video.initialize(get_window(),setting,automated)
+	frame.size=video.CANVAS
 	frame.clip_contents=true
 	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	frame.name="Paper"
 	add_child(frame)
 	frame.add_child(display)
-	display.setup(world,touch or OS.has_feature("web_android") or OS.has_feature("web_ios"))
+	var bounds=get_viewport().get_visible_rect().size
+	video.apply_size(bounds,bounds.y>bounds.x and (touch or OS.has_feature("web")))
+	display.setup(world,video.mobile,video.field_size,video.effect_size,true)
+	if not video.mobile:
+		for face in [UI.FONT,UI.BRUSH,UI.LOGO]:
+			if face.oversampling<2.:face.oversampling=2.
 	frame.add_child(panel)
 	panel.g=self
 	get_viewport().size_changed.connect(resize)
@@ -111,6 +121,8 @@ func save():
 	setting.set_value("audio","quiet",quiet)
 	setting.set_value("audio","no_music",no_music)
 	setting.set_value("display","low",low)
+	setting.set_value("display","fullscreen",video.full)
+	setting.set_value("display","lighter_scene",video.light)
 	setting.set_value("records","kills",best)
 	setting.set_value("records","chain",best_chain)
 	setting.set_value("records","endless",best_endless)
@@ -121,7 +133,10 @@ func save():
 func resize():
 	reset()
 	var dimensions=get_viewport().get_visible_rect().size
+	if dimensions.x<16. or dimensions.y<9.:return
 	rotated=(touch or orientation_override or OS.has_feature("web")) and dimensions.y>dimensions.x
+	video.apply_size(dimensions,rotated)
+	display.fit(video.field_size,video.effect_size)
 	if rotated:
 		var ratio=minf(dimensions.x/900.,dimensions.y/1600.)
 		frame.rotation=PI*.5
@@ -130,7 +145,7 @@ func resize():
 	else:
 		var ratio=minf(dimensions.x/1600.,dimensions.y/900.)
 		frame.rotation=.0
-		frame.position=(dimensions-frame.size*ratio)*.5
+		frame.position=Vector2((dimensions.x-1600.*ratio)*.5,(dimensions.y-900.*ratio)*.5)
 		frame.scale=Vector2.ONE*ratio
 	need_refresh=true
 	panel.queue_redraw()
@@ -149,7 +164,9 @@ func reset():
 
 func modal(s:String=""):
 	var back_to_chest=page=="inventory" and s=="treasure"
+	if s!="inventory":forging=false
 	page=s
+	if display and display.stage:display.stage.motion.invalidate()
 	reset()
 	need_refresh=true
 	delay=.17 if s in CHOICES else .0
@@ -171,6 +188,9 @@ func choose_key(code:int)->bool:
 	if page not in CHOICES:return false
 	var count=choice_count()
 	if not count:return false
+	if page=="treasure" and code in [KEY_R,KEY_F]:
+		action("reroll" if code==KEY_R else "forge")
+		return true
 	if code in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
 		choice=posmod(choice+(-1 if code in [KEY_LEFT,KEY_A] else 1),count)
 		show_focus=true
@@ -256,9 +276,9 @@ func home():
 	modal()
 	refresh()
 
-func refresh():
-	display.show_frame(battle,menu_time,low,outro)
-	panel.queue_redraw()
+func refresh(alpha:float=1.,redraw:bool=true):
+	display.show_frame(battle,menu_time,low,outro,alpha)
+	if redraw:panel.queue_redraw()
 	need_refresh=false
 
 func arrange():
@@ -288,10 +308,10 @@ func page_turn(amount:int):
 		bag_page=posmod(bag_page+amount,ceili(Gear.BARE/float(PAGESIZE)))
 		selected=tab_order[bag_page*PAGESIZE]
 	elif page=="bestiary":
-		book_page=posmod(book_page+amount,ceili(panel.BOOK.size()/7.))
+		book_page=posmod(book_page+amount,ceili(panel.BOOK.size()/float(panel.BEASTS_PER_PAGE)))
 		pick_beast=-1
-		for j in mini(7,panel.BOOK.size()-7*book_page):
-			var id=panel.BOOK[book_page*7+j]
+		for j in mini(panel.BEASTS_PER_PAGE,panel.BOOK.size()-panel.BEASTS_PER_PAGE*book_page):
+			var id=panel.BOOK[book_page*panel.BEASTS_PER_PAGE+j]
 			if library.has(id):
 				pick_beast=id
 				break
@@ -305,7 +325,7 @@ func open_collection():
 	pick_beast=-1
 	if battle and battle.first_seen:pick_beast=battle.first_seen[-1]
 	elif library:pick_beast=library.keys()[-1]
-	if pick_beast>0:book_page=floori(panel.BOOK.find(pick_beast)/7.)
+	if pick_beast>0:book_page=floori(panel.BOOK.find(pick_beast)/float(panel.BEASTS_PER_PAGE))
 	modal("bestiary")
 
 func open_box():
@@ -354,6 +374,12 @@ func action(id:String,value:int=-1):
 		"sort":
 			view_sort=(view_sort+1)%3
 			arrange()
+		"attributes":
+			if battle and page in ["","pause","inventory","treasure","upgrade","ending"] and not forging:
+				prev_attributes=page
+				modal("attributes")
+		"attributes_back":
+			if page=="attributes":modal(prev_attributes)
 		"statistics":
 			if battle:
 				sheet=page
@@ -379,6 +405,15 @@ func action(id:String,value:int=-1):
 				battle.set_form(0)
 				helper.seen=-1
 			save()
+		"fullscreen":
+			if video.available:
+				video.toggle(get_window())
+				resize()
+				save()
+		"quality":
+			video.light=not video.light
+			resize()
+			save()
 		"low":
 			low=not low
 			save()
@@ -393,13 +428,38 @@ func action(id:String,value:int=-1):
 		"map":
 			if battle and not battle.ended and page in ["","pause"]:
 				prev_map=page
+				hunt_page=battle.ridge.focus in [0,1,2]
+				hunt_choice=battle.ridge.focus if hunt_page else 0
 				modal("map")
+		"challenge":
+			if battle and not page:battle.ridge.invite(battle)
+		"sand":
+			if page=="map" and value in range(world.RINGS.size()) and battle.ridge.stocked(value) and battle.ridge.choice<0:
+				hunt_page=false
+				var goal=value+battle.ridge.SAND
+				battle.ridge.focus=goal if battle.ridge.focus!=goal else -1
+				battle.site=-1
+				battle.byway.track=-1
+		"huntbook":
+			if page=="map":hunt_page=not hunt_page
+		"hunt":
+			if page=="map" and value in [0,1,2]:
+				hunt_page=true
+				hunt_choice=value
+				if not battle.ridge.owns(value) and battle.ridge.choice<0:
+					battle.ridge.focus=-1 if battle.ridge.focus==value else value
+					battle.site=-1
+					battle.byway.track=-1
 		"track":
 			if page=="map" and value>0 and value not in battle.kit.visits:
+				hunt_page=false
+				battle.ridge.focus=-1
 				battle.site=value
 				battle.byway.track=-1
 		"byway":
 			if page=="map" and value in [0,1] and battle.byway.available(battle):
+				hunt_page=false
+				battle.ridge.focus=-1
 				battle.byway.track=value
 				battle.site=-1
 		"mapback":modal(prev_map)
@@ -427,8 +487,28 @@ func action(id:String,value:int=-1):
 			helper.leader_fixed=true
 			battle.kit.cycle(value)
 			battle.notify("领招　·　"+battle.Gear.ACT[battle.kit.highlighted],.815)
-		"take":
-			if page=="treasure" and battle.claim(value)>=0:
+		"reroll":
+			if page=="treasure" and battle.kit.refresh():
+				choice=0
+				show_focus=not touch
+				delay=.147
+				taps.clear()
+				panel.actions.clear()
+		"forge":
+			if page=="treasure" and battle.kit.ready_to_refine():
+				bag()
+				forging=true
+				if not battle.kit.can_refine(selected):
+					for id_ in tab_order:
+						if battle.kit.can_refine(id_):
+							selected=id_
+							break
+					arrange()
+		"take","refine":
+			var manual=id=="refine"
+			if manual and (not forging or page!="inventory"):return
+			if not manual and page!="treasure":return
+			if battle.claim(selected if manual else value,manual)>=0:
 				helper.last_pick=battle.time
 				if easy:helper.align(battle.kit)
 				modal()
@@ -446,7 +526,7 @@ func action(id:String,value:int=-1):
 				helper.last_pick=battle.time
 				modal()
 		"burst","single":
-			if battle and page in ["","inventory"]:
+			if battle and not forging and page in ["","inventory"]:
 				var single=id=="single"
 				if single and page=="inventory" and selected not in battle.kit.picked:return
 				var answer=not single and page=="" and battle.pursue()
@@ -488,6 +568,10 @@ func keyboard(e:InputEventKey):
 			shift_spent=false
 		keys.erase(code)
 		return
+	if not e.echo and not e.ctrl_pressed and not e.meta_pressed and not suspended_keys and video.available:
+		if code==KEY_F11 or e.alt_pressed and code in [KEY_ENTER,KEY_KP_ENTER]:
+			action("fullscreen")
+			return
 	if suspended_keys or e.ctrl_pressed or e.alt_pressed or e.meta_pressed:return
 	if not suspended_keys and code in MOVEMENT and battle and not battle.ended and page=="":keys[code]=true
 	if e.echo:return
@@ -499,18 +583,24 @@ func keyboard(e:InputEventKey):
 		if page=="map":action("mapback")
 		elif page=="bestiary":action("bookback")
 		elif page=="statistics":action("summaryback")
+		elif page=="attributes":action("attributes_back")
 		elif page in ["ending","upgrade","crossroad"]:return
 		elif page=="":action("pause")
 		elif page=="codex":action("see")
 		else:action("close")
 		return
 	if code in [KEY_ENTER,KEY_KP_ENTER]:
-		if page=="ending":action("retry")
+		if page=="inventory" and forging:action("refine")
+		elif page=="attributes":action("attributes_back")
+		elif page=="ending":action("retry")
 		elif page=="pause":action("close")
 		elif page=="" and not battle:action("enter")
 		return
 	if page=="" and not battle and code==KEY_SPACE:
 		action("enter")
+		return
+	if code==KEY_C:
+		action("attributes_back" if page=="attributes" else "attributes")
 		return
 	if code==KEY_J and page in ["","pause","ending","bestiary"]:
 		action("bookback" if page=="bestiary" else "bestiary")
@@ -529,6 +619,7 @@ func keyboard(e:InputEventKey):
 		action("mapback" if page=="map" else "map")
 		return
 	if page=="inventory":
+		if forging and code in [KEY_E,KEY_Q,KEY_SPACE]:return
 		if code==KEY_E:action("single")
 		elif code==KEY_SPACE:action("burst")
 		elif code==KEY_Q:action("form")
@@ -550,6 +641,7 @@ func keyboard(e:InputEventKey):
 		shift_pending=false
 		if not shift_spent:action("next",-1)
 		return
+	if code==KEY_F and battle.ridge.near(battle)>=0:action("challenge")
 	if code==KEY_R:action("next",-1)
 	if code==KEY_SPACE:action("dash" if easy else "burst")
 	if code==KEY_Q:action("form")
@@ -678,18 +770,24 @@ func _physics_process(delta:float):
 		return
 	playtime+=delta
 	if not low and battle.freeze>0.:
+		display.stage.motion.invalidate()
 		battle.freeze=maxf(0.,battle.freeze-delta)
 		battle.shake*=.857
 	else:
+		display.stage.motion.capture(battle)
 		advance(delta,dir())
 	need_refresh=true
 
 func _process(delta:float):
 	if automated:return
 	if ready_for_play:sounds.score.mix(delta,battle,page,not no_music,not quiet)
-	active_time+=delta
-	if not battle and page=="" and not low and active_time>=1./30.:
-		menu_time+=active_time
-		active_time=.0
-		need_refresh=true
-	if need_refresh:refresh()
+	if not ready_for_play:return
+	if not battle and page=="" and not low:
+		menu_time+=delta
+		refresh(1.,need_refresh)
+	elif battle and page=="" and not battle.ended:
+		# Smooth the camera and bodies on every display frame. Never run
+		# gameplay, loot or collision checks in this presentation loop.
+		if need_refresh or battle.freeze<=0.:
+			refresh(Engine.get_physics_interpolation_fraction(),need_refresh)
+	elif need_refresh:refresh()

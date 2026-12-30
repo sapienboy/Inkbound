@@ -9,6 +9,7 @@ uniform vec2 pivot;
 uniform bool veil = false;
 uniform vec3 player;
 uniform float airborne=0.;
+uniform float density=20.;
 uniform float fury=0.;
 uniform float dusk;
 uniform vec2 flare;
@@ -24,10 +25,10 @@ void vertex(){
     vec2 corner = high_low.xz*256.+high_low.yw;
     at = (corner+UV*region.xy)/vec2(textureSize(sheet,0));
     vec2 shift = (region.zw+region.xy*.5-pivot)*vec2(1.,-1.);
-    VERTEX.xy = (VERTEX.xy*region.xy+shift)/20.;
+    VERTEX.xy = (VERTEX.xy*region.xy+shift)/density;
     // The front feet can project below the pelvis. Bring the paper forward
     // along the camera ray without moving any pixel in screen space.
-    VERTEX.z += max(0.,region.w+region.y-pivot.y-airborne-1.)*.09191;
+    VERTEX.z += max(0.,region.w+region.y-pivot.y-airborne-1.)*(1.8382/density);
     wp = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     fx = INSTANCE_CUSTOM.zw;
 }

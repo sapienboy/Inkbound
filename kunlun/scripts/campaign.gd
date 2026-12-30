@@ -25,7 +25,7 @@ const BEATS=["碎步探路","两面夹击","千翎入阵","百兽奔袭","铁衣
 const ORDERS=[
  [0,1,2,3,0,4,2,5,8,9],[0,3,5,4,2,1,6,3,8,9],[1,4,6,2,7,8,5,3,6,9],
  [0,5,3,1,2,7,4,6,8,9],[2,7,8,5,1,4,6,3,7,9],[4,6,2,7,5,3,1,8,7,9]]
-const STRENGTH=[.76,1.03,.911,1.182,.93,.865,1.16,1.043,1.017,1.261]
+const STRENGTH=[.84,1.009,.943,1.113,.95,.908,1.094,1.032,1.014,1.157]
 const BOON_ORDER=[0,2,1,3,4]
 const CELL=110.
 const FIRST_LOOT=[.51,4.1,13.,25.,42.,63.,83.,105.,126.,147.,167.,188.,208.]
@@ -36,8 +36,39 @@ static func chest_time(index:int)->float:
 	return FIRST_LOOT.back()+(1+index-FIRST_LOOT.size())*LOOT_STEP
 
 static func aggression(seconds:float)->float:
-	# The first few treasures arrive sooner than later ones. The initial ramp follows that power.
-	return seconds/394.+.44*(1.-exp(-seconds/98.))
+	# Let two player-directed picks land before the curve steepens. The
+	# clock continues through gates and never depends on a player's DPS.
+	var t=maxf(.0,seconds)
+	return t/405.+.472*(1.-exp(-t/127.))
+
+static func damage_scale(seconds:float)->float:
+	return 1.+.029*maxf(.0,seconds)/CELL+.039*aggression(seconds)
+
+static func speed_scale(seconds:float)->float:
+	return 1.+minf(1.86,aggression(seconds)*.154+.011*maxf(.0,seconds)/CELL)
+
+static func flow(section:int,local:float)->float:
+	# The formation can change at the beat. Its density crossfades across
+	# 12 seconds. A new section builds up instead of entering at full pace.
+	var u=clampf(local/duration(section)*10.,.0,9.99999)
+	var step=floori(u)
+	var styles=ORDERS[section%CHAPTERS.size()]
+	var now=STRENGTH[styles[step]]
+	var before=STRENGTH[styles[maxi(0,step-1)]]
+	var after=STRENGTH[styles[mini(9,step+1)]]
+	var a=u-step
+	var width=60./duration(section)
+	var value=lerpf(before,now,smoothstep(-width,width,a)) if a<.5 else lerpf(now,after,smoothstep(1.-width,1.+width,a))
+	return lerpf(.63 if section==0 else .71,value,smoothstep(.0,19.,local))
+
+static func spacing(seconds:float,density:float,crowd:int)->float:
+	var q=aggression(seconds)
+	var pump=lerpf(.844,1.,smoothstep(14.,52.,float(crowd)))
+	return maxf(.305,.58-.076*q)*pump/density
+
+static func wave_size(seconds:float)->int:
+	var extra=sin(seconds*TAU/22.-PI*.7)
+	return roundi(9.+minf(12.,aggression(seconds)*3.24)+1.18*(1.+extra)*smoothstep(15.,53.,seconds))
 
 static func level(seconds:float)->int:
 	return 1+floori(seconds/CELL)

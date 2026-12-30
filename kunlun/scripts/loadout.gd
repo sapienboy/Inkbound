@@ -75,7 +75,13 @@ const Sets=preload("res://scripts/accord.gd")
 const Road=preload("res://scripts/campaign.gd")
 const FORMS=["随势","剑","枪","掌","符"]
 const FORM_TITLES=["随势变招","霜华剑","破阵枪","撼山掌","追魂符"]
-const GRADES=["未得","一阶","二阶","三阶"]
+const MAX_TIER=5
+const GRADES=["未得","一阶","二阶","三阶","四阶","五阶"]
+const REFRESH_COST=1
+const REFINE_COST=2
+const LATE=["常招冷却缩短两成","增伤三成，每四次常招可追加同组合招"]
+const TIER_FORCE=[1.,.68,.76,.83,.90,1.17]
+const LINK_FORCE=[1.,1.,1.32,1.61]
 const REALMS=["炼气","筑基","金丹","元婴","化神","渡劫"]
 const INSIGHTS=[
  ["分光","法宝出招时，多发一道飞光追敌。","extra",1.,2],
@@ -85,7 +91,7 @@ const INSIGHTS=[
  ["破军","所有伤害提高四分之一。","power",.25,2],
  ["吞星","绝式蓄气加快四成。","gain",.40,2],
  ["金缕衣","受到的伤害降低 12%。","guard",.12,2],
- ["生息","受伤三秒后，每两秒回 1 点气血。","heal",.5,1],
+ ["生息","脱险六秒后，每四秒回 1 点气血。","heal",.25,1],
  ["凌波","移动速度提高 18%。","speed",.18,1],
  ["万里游","每探明一处地标，伤害提高 5%。","roam",.05,1],
  ["破阵歌","迎战妖王时，伤害提高四成。","duel",.40,1],
@@ -123,7 +129,7 @@ const BOONS=[
  ["守心","兵招打出第三击，瞬步剩余冷却减半。"],
  ["追魂","精英或妖王气血低于三成，便会受到双倍伤害。"]]
 const MILESTONES=[4,8,12,16,21,25,29,33,37,41,45,49,53,57,61,65,69,73,77,82,87,92,97]
-const REWARDS=[["",0.],["rate",.10],["power",.12],["heal",1.],["gain",.20],["guard",.1],["area",.12],["speed",.12]]
+const REWARDS=[["",0.],["rate",.10],["power",.12],["heal",.25],["gain",.20],["guard",.1],["area",.12],["speed",.12]]
 const TREASURES=[-1,10,9,12,1,5,0,11]
 var level=[]
 var picked=[]
@@ -134,6 +140,7 @@ var learned=[]
 var boons=[]
 var gate=-1
 var pending=0
+var dust=3
 var boxes=0
 var discovered=0
 var active=0.
@@ -163,16 +170,16 @@ func _init(seed_value:int):
 	study.seed=seed_value^0x476614
 
 func capacity()->int:
-	return 3*BARE-taken
+	return MAX_TIER*BARE-taken
 
 func learn_item(id:int)->bool:
-	if id<0 or id>=BARE or level[id]>=3:return false
+	if id<0 or id>=BARE or level[id]>=MAX_TIER:return false
 	if level[id]==0:
 		picked.append(id)
 		if focus<0:focus=id
 	level[id]+=1
 	taken+=1
-	if level[id]==3:reserve.erase(id)
+	if level[id]==MAX_TIER:reserve.erase(id)
 	boxes=mini(boxes,capacity())
 	return true
 
@@ -197,24 +204,59 @@ func award(request:int=-1,prefer_upgrade:bool=false)->int:
 	var improve=[]
 	var other=[]
 	for i in BARE:
-		if level[i]>=3:continue
+		if level[i]>=MAX_TIER:continue
 		if i in reserve:other.append(i)
 		elif not level[i]:fresh.append(i)
 		else:improve.append(i)
 	var candidates=improve if (prefer_upgrade and improve) or not fresh else fresh
 	if candidates.is_empty():candidates=other
 	if candidates.is_empty():return -2
-	var id=request if request>=0 and level[request]<3 and request not in reserve else candidates[roll.randi_range(0,candidates.size()-1)]
+	var id=request if request>=0 and request<BARE and level[request]<MAX_TIER and request not in reserve else candidates[roll.randi_range(0,candidates.size()-1)]
 	learn_item(id)
 	return id
 
+static func life_at(lv:int)->int:
+	return 100+mini(25,floori(lv/4.))*4
+
+func links(id:int)->int:
+	if id<0 or id>=BARE:return 0
+	var n=0
+	for member in Sets.SETS[Sets.GROUP[id]]:
+		if level[member]>0:n+=1
+	return n
+
+func force(id:int)->float:
+	if id<0 or id>=BARE or not level[id]:return 1.
+	return TIER_FORCE[level[id]]*LINK_FORCE[links(id)]
+
+func delay_scale(id:int)->float:
+	return (.8 if level[id]>=4 else 1.)/rate()
+
+func can_refine(id:int)->bool:
+	return boxes>0 and dust>=REFINE_COST and id>=0 and id<BARE and level[id]>0 and level[id]<MAX_TIER
+
+func ready_to_refine()->bool:
+	if boxes<=0 or dust<REFINE_COST:return false
+	for id in picked:
+		if level[id]<MAX_TIER:return true
+	return false
+
+func refine(id:int)->int:
+	if reserve.is_empty() or not can_refine(id):return -1
+	# The player trades this entire offer for a chosen, already owned item.
+	# Do not advance the draw generator or consume anything on preview.
+	boxes-=1
+	dust-=REFINE_COST
+	reserve.clear()
+	return id if learn_item(id) else -1
+
 func found()->int:
-	discovered+=1
+	# Box collection and ownership are separate operations. Even if the
+	# player postpones every choice, every unopened box survives the gate.
 	if capacity()<=boxes:return -2
-	if picked and (discovered==2 or discovered%5==0) and boxes<2:
-		boxes+=1
-		return -1
-	return award(-1,discovered>3 and discovered%5 in [1,3,4] and picked.size()>=3)
+	discovered+=1
+	boxes+=1
+	return -1
 
 func sample(pool:Array,items:Array,rnd:RandomNumberGenerator):
 	var possible=[]
@@ -222,28 +264,53 @@ func sample(pool:Array,items:Array,rnd:RandomNumberGenerator):
 		if not items.has(item):possible.append(item)
 	if possible.size()>0:items.append(possible[rnd.randi_range(0,possible.size()-1)])
 
-func draw_items()->bool:
-	if not reserve.is_empty():return true
-	if boxes<=0:return false
+func offer(avoid:Array)->Array:
 	var fresh=[]
 	var owned=[]
-	for i in BARE:
-		if level[i]==0:fresh.append(i)
-		elif level[i]<3:owned.append(i)
-	var partners=Sets.compatible(self,highlighted) if picked else []
-	if partners and discovered>2:sample(partners,reserve,roll)
-	else:sample(fresh,reserve,roll)
-	sample(fresh,reserve,roll)
-	if picked.size()>=3:sample(owned,reserve,roll)
-	else:sample(fresh,reserve,roll)
-	var all=fresh+owned
-	while reserve.size()<mini(3,all.size()):sample(all,reserve,roll)
+	var partners=[]
+	var any=[]
+	for id in BARE:
+		if level[id]>=MAX_TIER:continue
+		any.append(id)
+		if id in avoid:continue
+		if level[id]>0:owned.append(id)
+		else:
+			fresh.append(id)
+			if links(id)>0:partners.append(id)
+	var offer_list=[]
+	var focus_links=Sets.compatible(self,highlighted) if picked else []
+	for id in avoid:focus_links.erase(id)
+	if not focus_links.is_empty():sample(focus_links,offer_list,roll)
+	elif partners:sample(partners,offer_list,roll)
+	else:sample(fresh,offer_list,roll)
+	sample(fresh,offer_list,roll)
+	sample(owned,offer_list,roll)
+	var pool=fresh+owned
+	while offer_list.size()<mini(3,pool.size()):sample(pool,offer_list,roll)
+	while offer_list.size()<mini(3,any.size()):sample(any,offer_list,roll)
+	return offer_list
+
+func draw_items()->bool:
+	if boxes<=0:return false
+	if reserve.is_empty():reserve=offer([])
 	return not reserve.is_empty()
+
+func can_refresh()->bool:
+	if not reserve or not boxes or dust<REFRESH_COST:return false
+	for id in BARE:
+		if level[id]<MAX_TIER and id not in reserve:return true
+	return false
+
+func refresh()->bool:
+	if not can_refresh():return false
+	reserve=offer(reserve)
+	dust-=REFRESH_COST
+	return true
 
 func take(index:int)->int:
 	if index<0 or index>=reserve.size() or boxes<=0:return -1
 	var id=reserve[index]
-	if level[id]>=3:return -1
+	if level[id]>=MAX_TIER:return -1
 	boxes-=1
 	reserve.clear()
 	return id if learn_item(id) else -1
@@ -253,6 +320,7 @@ func add_xp(n:int,remaining:float):
 	while xp>=need:
 		xp-=need
 		grade+=1
+		if grade%4==0:dust+=1
 		need=12+(grade-1)*9+maxi(0,grade-6)*10+maxi(0,grade-26)*6
 		stat.power+=.018
 		rank=6 if grade>=56 else 5 if grade>=41 else 4 if grade>=27 else 3 if grade>=14 else 2 if grade>=3 else 1
@@ -319,4 +387,4 @@ func learned_text()->String:
 	return "　".join(words) if not words.is_empty() else "尚未领悟"
 func worn_text()->String:
 	if picked.is_empty():return "佩剑"
-	return "法宝 %d / %d　·　三阶 %d　·　领招 %s"%[picked.size(),BARE,level.count(3),ACT[highlighted]]
+	return "法宝 %d / %d　·　五阶 %d　·　领招 %s"%[picked.size(),BARE,level.count(MAX_TIER),ACT[highlighted]]

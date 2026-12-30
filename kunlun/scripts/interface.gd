@@ -180,7 +180,7 @@ func title():
 		var lit=keybox(start,"newrun")
 		ink_band(start,VERMILION if lit else Color(INK,.861))
 		stamp(582.,546.,"另起一局",30,SHELL)
-	text(110.,696.,"I N K B O U N D     /     "+str(ProjectSettings.get_setting("application/config/version")),19,Color(DIM,.879))
+	text(110.,696.,"I N K B O U N D     /     "+str(ProjectSettings.get_setting("application/config/version"))+"  HD",19,Color(DIM,.879))
 	var x=89.
 	for it in [["guide","招式与操作"],["bestiary","妖谱"],["settings","设置"],["credits","制作"]]:
 		var width=186. if it[0]=="guide" else 127.
@@ -370,11 +370,13 @@ func vitals():
 	ink_band(Rect2(41.,17.,280.,64.),Color(DEEP,.84))
 	disc(Vector2(56.,49.),33.,VERMILION if cmd else INK,GOLD)
 	stamp(56.,47.,Gear.FORMS[b.actual_form if b.form==0 else b.form],36,SHELL,.0,BRUSH)
+	var vitals_over=keybox(Rect2(102.,13.,213.,70.),"attributes")
+	if vitals_over:draw_label(Vector2(211.,94.),"属性  C",21,SHELL,true,FONT,INK)
 	text(102.,36.,Gear.REALMS[k.rank-1]+" "+str(k.grade)+"级",21,PALE,116.)
-	stamp(250.,36.,str(ceili(b.hp))+" / 100",20,SHELL,93.)
+	stamp(250.,36.,str(ceili(b.hp))+" / "+str(b.max_hp),20,SHELL,93.)
 	solid(103.,52.,188.,8.,Color("526267"))
-	var size=1.88*b.hp
-	solid(103.,52.,size,8.,Color("d44e32" if b.hp>27. else "fa6438"))
+	var size=188.*b.hp/b.max_hp
+	solid(103.,52.,size,8.,Color("d44e32" if b.hp>.27*b.max_hp else "fa6438"))
 	solid(103.,52.,size,2.,Color("ffb57c"))
 	solid(103.,66.,188.,3.,Color(SLATE,.993))
 	solid(103.,66.,188.*k.xp/k.need,3.,BLUE)
@@ -387,10 +389,10 @@ func vitals():
 	var plate=Rect2(25,104,135 if waiting or grab else 104,49)
 	ink_band(plate,Color(VERMILION,.946) if waiting or grab else Color(DEEP,.748))
 	if k.picked:badge(Vector2(51.,128.),k.highlighted,47.)
-	elif g.easy:stamp(plate.get_center().x,127.,"万宝录",24,PALE,92.,BRUSH)
+	elif g.easy and not waiting:stamp(plate.get_center().x,127.,"万宝录",24,PALE,92.,BRUSH)
 	else:stamp(51.,127.,"剑",29,PALE,.0,BRUSH)
 	var tip="开匣 "+str(k.boxes) if waiting else "法宝" if grab else str(k.picked.size()) if touch or g.easy else "B"
-	if g.easy and not k.picked:tip=""
+	if g.easy and not k.picked and not waiting:tip=""
 	elif touch and not waiting and not grab and not k.picked:tip="法宝"
 	stamp(109. if waiting or grab else 94.,127.,tip,22 if waiting else 21,SHELL,77.)
 	if waiting:draw_circle(Vector2(151.,105.),4.3,GOLD)
@@ -400,7 +402,7 @@ func vitals():
 	if b.pair_left>.0 and k.picked:
 		var idx=Gear.Sets.of(k.highlighted)
 		if idx>=0:
-			draw_label(Vector2(35.,303.),Gear.Sets.NAMES[idx],25,PALE,false,BRUSH,Color(DEEP,.893))
+			draw_label(Vector2(35.,303.),b.pair_caption,25,PALE,false,BRUSH,Color(DEEP,.893))
 
 func clockline():
 	var live=b.boss!=null and b.boss.hp>0
@@ -473,6 +475,86 @@ func topbar():
 		if g.easy:hint="拖动走位　·　右下瞬步" if touch else "WASD 或方向键走位　·　空格瞬步"
 		draw_label(Vector2(800,864),hint,23,SHELL,true,FONT,Color(DEEP,.939))
 
+const Hunts=preload("res://scripts/ridge.gd")
+const Charm=preload("res://scripts/ridge_art.gd")
+
+func ridge_hud():
+	var h=b.ridge
+	var stage_ref=g.display.stage
+	if absf(maxf(absf(b.p.x),absf(b.p.y))-Hunts.Land.OUTER_ROAD)<10.:
+		for i in Hunts.Land.RINGS.size():
+			var site=Hunts.Land.RINGS[i]
+			if not h.stocked(i) or site.distance_squared_to(b.p)>70.:continue
+			var mark=stage_ref.project(site,2.58)
+			if Rect2(157.,143.,1286.,582.).has_point(mark):draw_label(mark,Hunts.Land.FIELDS[i]+" · 灵砂 ×2",24,PALE,true,FONT,INK)
+	for i in h.fallen:
+		var at=stage_ref.project(h.fallen[i],1.35+.18*sin(stage_ref.now*4.621))
+		if not Rect2(26.,122.,1548.,726.).has_point(at):continue
+		disc(at,28.,INK,GOLD)
+		Charm.charm(self,at,27.,i)
+		at.y-=53.
+		at.x=clampf(at.x,180.,1420.)
+		draw_label(at,Hunts.TREASURES[i]+" · 靠近拾取",24,PALE,true,FONT,INK)
+	if h.choice>=0 and h.champion and h.champion.alive:
+		var v=h.champion
+		var i=h.choice
+		var r=Rect2(581.,137.,438.,62.)
+		ink_band(r,Color(DEEP,.817))
+		Charm.charm(self,Vector2(616.,167.),26.,i)
+		text(651.,158.,Hunts.NAMES[i],25,PALE,145.)
+		var edge=Hunts.FENCE-b.p.distance_to(h.shrine)
+		var move="离圈撤离  %d丈"%ceili(edge) if edge<4. else Hunts.MOVES[i] if h.warning else "蓄势"
+		stamp(888.,159.,move,22,Color("ff9971") if h.warning or edge<4. else DIM,185.)
+		solid(651.,179.,335.,6.,SLATE)
+		solid(651.,179.,335.*clampf(float(v.hp)/v.max_hp,.0,1.),6.,GOLD)
+		return
+	var id=h.near(b)
+	if id<0:return
+	option(Rect2(605.,693.,390.,70.),"challenge",("" if touch else "F  ")+"挑战 · "+Hunts.NAMES[id],true,-1,true,28)
+	draw_label(Vector2(800.,792.),"可绕行　·　离开金圈即可撤退",23,SHELL,true,FONT,INK)
+
+func ridge_pins(pins:Array):
+	var h=b.ridge
+	for i in 3:
+		var p=pins[i]
+		var at=MapLabels.RECT.get_center()+h.destination(i)*MapLabels.SCALE
+		var over=keybox(Rect2(p-Vector2.ONE*31.,Vector2.ONE*62.),"hunt",i)
+		var lit=h.focus==i or over
+		if p!=at:draw_line(at,p,INK,1.6,true)
+		disc(p,25.,VERMILION if lit else SLATE if h.owns(i) else INK,GOLD)
+		Charm.charm(self,p,23.,i)
+		if h.owns(i):inlay(p+Vector2(18.,17.),7.,BLUE)
+		elif h.won(i):inlay(p+Vector2(18.,17.),7.,GOLD)
+		if lit:draw_arc(p,29.,.0,TAU,36,VERMILION,2.41,true)
+
+func ridge_panel():
+	var h=b.ridge
+	var x=1173.
+	var j=g.hunt_choice
+	for i in 3:
+		var zone=Rect2(947.,189.+i*73.,452.,65.)
+		var over=keybox(zone,"hunt",i)
+		var lit=i==j or over
+		bevel(zone,INK if lit else Color(SHELL,.88),DARK_GOLD,7.,1.36)
+		var y=zone.get_center().y
+		Charm.charm(self,Vector2(986.,y),26.,i)
+		text(1026.,y,Hunts.NAMES[i],26,SHELL if lit else INK,158.)
+		var status="已入手" if h.owns(i) else "待拾取" if h.won(i) else "交手中" if h.choice==i else Hunts.Land.WATCH[i]
+		stamp(1271.,y,status,22,PALE if lit else SLATE,120.)
+		if h.focus==i:inlay(Vector2(1364.,y),8.,VERMILION if not lit else GOLD)
+	stamp(x,436.,Hunts.TREASURES[j],38,VERMILION,387.,BRUSH)
+	wrap_text(x,489.,Hunts.POWERS[j],17,24,INK,34.)
+	stroke_line(975.,554.,1370.,554.,Color(SLATE,.31))
+	stamp(x,588.,Hunts.HINTS[j],23,SLATE,441.)
+	var lead="已装备，本局一直生效" if h.owns(j) else "靠近宝物即可拾取" if h.won(j) else "自行挑战，离开金圈可撤" if touch else "到场按 F 挑战，离开金圈可撤"
+	if not h.won(j) and (b.boss or b.remaining<15.):lead="妖王将至，下一关可再来"
+	stamp(x,631.,lead,22,INK,416.)
+	var where="点精英或金印指路"
+	if h.focus==j:where="已指路  ·  %d 丈  ·  再点取消"%roundi(b.p.distance_to(h.destination(j)))
+	if h.choice>=0:where="战斗暂停"
+	ink_band(Rect2(952.,660.,448.,46.),Color("fff4da",.74))
+	stamp(x,683.,where,23,VERMILION,421.)
+
 func battlefield():
 	var stage_ref=g.display.stage
 	var hero=stage_ref.project(b.p)
@@ -495,23 +577,25 @@ func battlefield():
 			var cap="战帖 · 斩三将补宝" if i==0 else "灵泉 · 守六秒护体"
 			if trip.hover==i:cap=trip.offer_text(b)
 			draw_label(spot-Vector2(0.,87.),cap,23,INK,true,FONT,Color(SHELL,.953))
-	if not b.boss:
-		var trial=b.trial>=0 and b.site<=0
+	if not b.boss and b.ridge.choice<0:
+		var hunt=b.ridge.focus
+		var trial=b.trial>=0 and b.site<=0 and hunt<0
 		var path=not trial and trip.track>=0 and trip.available(b)
-		var next=0 if trial or path else b.site if b.site>0 else b.aim_site
+		var next=0 if trial or path or hunt>=0 else b.site if b.site>0 else b.aim_site
 		if next>=0 and not trip.active:
-			var point=b.objective() if trial else trip.spots[trip.track] if path else b.world.sites[next]
+			var point=b.ridge.destination(hunt) if hunt>=0 else b.objective() if trial else trip.spots[trip.track] if path else b.world.sites[next]
 			var v=stage_ref.project(point)-hero
 			var distance=b.p.distance_to(point)
 			var toward=v.normalized()
-			if distance>(7.5 if trial else 9.):
+			var visible_drop=hunt in [0,1,2] and b.ridge.won(hunt) and Rect2(26.,170.,1548.,680.).has_point(stage_ref.project(point,1.4))
+			if not visible_drop and distance>(8.27 if hunt>=Hunts.SAND else 6.4 if hunt>=0 else 7.5 if trial else 9.):
 				var scale_d=minf(499./maxf(.001,absf(toward.x)),236./maxf(.001,absf(toward.y)))
 				var q=Vector2(800,450)+toward*scale_d
 				var side=toward.orthogonal()*9.
 				draw_colored_polygon(PackedVector2Array([q+toward*15.,q+side-toward*8.,q-toward*4.,q-side-toward*8.]),SLATE)
-				draw_label(q-toward*36.+Vector2(0,26),(b.EVENTS[b.trial] if trial else trip.NAMES[trip.track] if path else b.world.names[next])+" %d丈"%roundi(distance),22,INK,true,FONT,Color(SHELL,.852))
+				draw_label(q-toward*36.+Vector2(0,26),(b.ridge.title(hunt) if hunt>=0 else b.EVENTS[b.trial] if trial else trip.NAMES[trip.track] if path else b.world.names[next])+" %d丈"%roundi(distance),22,INK,true,FONT,Color(SHELL,.852))
 	for v in b.mobs:
-		if not v.alive or (v.kind!=b.ELITE and not v.elite_mark):continue
+		if v.ridge>=0 or not v.alive or (v.kind!=b.ELITE and not v.elite_mark):continue
 		var q=stage_ref.project(v.pos,2.68)
 		solid(q.x-42,q.y,84.,9.,INK)
 		solid(q.x-40,q.y+2,80.*v.hp/v.max_hp,5.,GOLD if v.armor_until>b.time else EMBER)
@@ -624,7 +708,7 @@ func easy_guide():
 	var cards=[
 		["走位","在战场空白处拖动。" if touch else "WASD、方向键或按住左键移动。","剑、枪、掌、符随敌变招。"],
 		["瞬步","点右下角瞬步。" if touch else "按空格或点右键，向前闪避。","掠过冰面、竹林和水面会自动回锋。"],
-		["选宝","点选喜欢的法宝、心法和神通。" if touch else "左右键选，空格确认，也能直接点选。","法宝都会参战。满气时，它们轮番施展绝式。"]]
+		["选宝","宝匣三选一。灵砂可换一批，也能指定升阶。" if touch else "左右键选，空格确认。开匣时 R 换一批，F 指定升阶。","所有法宝都会参战。集齐同组两件，设为领招可合击。"]]
 	for i in 3:
 		var y=q.y+235.+i*104.
 		var x=415.
@@ -633,7 +717,9 @@ func easy_guide():
 		text(501.,y-20.,cards[i][1],29,INK,777.)
 		text(501.,y+21.,cards[i][2],24,SLATE,779.)
 		if i!=2:stroke_line(339.,y+52.,1261.,y+52.,Color(DARK_GOLD,.329))
-	stamp(800.,q.y+545.,"妖王露出破绽时自动追剑。设置或暂停页可切换手动操作。",24,GRAY,942.)
+	stamp(800.,q.y+510.,"妖王露出破绽时自动追剑。设置或暂停页可切换手动操作。",24,GRAY,942.)
+	var hint="点血条查属性。地图上点金印找精英，靠近后可自行挑战。" if touch else "C 查属性　·　B 开匣　·　M 看图　·　到金印处按 F 挑战精英"
+	stamp(800.,q.y+550.,hint,24,VERMILION,1012.)
 	row([["see" if b else "close","返回法宝" if b else "返回",true]],q.y+585.,225.)
 
 func choice_hover(rect:Rect2,id:String,i:int)->bool:
@@ -649,9 +735,11 @@ func tiles(gear:bool):
 	var k=b.kit
 	var q=board("开匣" if gear else "领悟",1264,732)
 	var setlist=k.reserve if gear else k.insight
-	var summary="选一件，立即参战。同名升阶，三阶招式再变。" if gear else "%s · 第 %d 级　　选一门心法，立即生效"%[Gear.REALMS[k.rank-1],k.grade]
-	if gear and g.easy and not touch:summary="同名升阶，三阶招式再变。　"+choice_tip()
-	stamp(800.,q.y+139.,summary,27,SLATE)
+	var summary="%s · 第 %d 级　　选一门心法，立即生效"%[Gear.REALMS[k.rank-1],k.grade]
+	if gear:
+		summary="宝匣 × %d　　灵砂 × %d　　同名升阶，最高五阶"%[k.boxes,k.dust]
+		if not touch:summary+="　　← → 选择　空格确认"
+	stamp(800.,q.y+139.,summary,26,SLATE,1140.)
 	for i in setlist.size():
 		var id=setlist[i]
 		var cx=800.+(i-(setlist.size()-1)*.5)*388.
@@ -664,10 +752,10 @@ func tiles(gear:bool):
 		if gear:
 			badge(p,id,147. if over else 138.)
 			var level=k.level[id]
-			var desc=Gear.USE[id] if level==0 else (Gear.SECOND[id] if level==1 else Gear.LAST[id])
+			var desc=Gear.USE[id] if level==0 else Gear.SECOND[id] if level==1 else Gear.LAST[id] if level==2 else Gear.LATE[level-3]
 			stamp(cx,p.y+107.,Gear.NAMES[id],43,INK,297.,BRUSH)
-			var near=Gear.Sets.active_members(k.level,id).size()
-			var next="升至"+Gear.GRADES[level+1] if level>0 else ("合招 · "+Gear.Sets.NAMES[Gear.Sets.of(id)] if near>=1 else "绝式 · "+Gear.ACT[id])
+			var near=k.links(id)
+			var next="升至"+Gear.GRADES[level+1] if level>0 else (("三宝齐 · " if near==2 else "合招 · ")+Gear.Sets.NAMES[Gear.Sets.of(id)] if near>=1 else "绝式 · "+Gear.ACT[id])
 			stamp(cx,p.y+157.,next,25,VERMILION,308.)
 			wrap_text(cx,p.y+207.,desc,11,27,INK,38.)
 		else:
@@ -682,7 +770,11 @@ func tiles(gear:bool):
 				for side in [-1.,1.]:flourish(p+Vector2(side*11.,154.),p+Vector2(side*99.,154.),DARK_GOLD,1.44)
 			wrap_text(cx,p.y+200.,entry[1],11,26,INK,34.)
 	if gear:
-		row([["later","稍后再选"],["see","查看法宝"]],q.y+604.,224.)
+		var y=q.y+605.
+		option(Rect2(233.,y,202.,71.),"later","稍后再选",false,-1,true,25)
+		option(Rect2(453.,y,315.,71.),"reroll",("R  " if not touch else "")+"换一批 · 1 灵砂",true,-1,k.can_refresh(),25)
+		option(Rect2(785.,y,342.,71.),"forge",("F  " if not touch else "")+"指定升阶 · 2 灵砂",false,-1,k.ready_to_refine(),25)
+		option(Rect2(1146.,y,216.,71.),"see","查看法宝",false,-1,true,25)
 	else:stamp(800,q.y+638,"点选一项" if touch else choice_tip(),27,INK)
 
 func bag():
@@ -691,7 +783,7 @@ func bag():
 func boon_page():
 	var k=b.kit
 	var q=board("破境",1298.,730.)
-	stamp(800.,q.y+138.,b.boss_name+"已伏诛　·　选一门神通带入下一关，回复 30 点气血",27,SLATE,1090)
+	stamp(800.,q.y+138.,b.boss_name+"已伏诛　·　选一门神通带入下一关，回复 18 点气血",27,SLATE,1090)
 	var section=k.gate
 	for i in 3:
 		var id=Gear.Road.BOON_ORDER[section]*3+i
@@ -725,14 +817,20 @@ func map_page():
 	var pin=b.site if b.site>0 else b.aim_site
 	var path=b.byway
 	var show=path.available(b) or path.active
-	var labels=MapLabels.compose(b.p,b.world.sites,path.spots if show else [])
+	var h_focus=b.ridge.focus
+	var pins=MapLabels.medallions(b.p,[b.ridge.destination(0),b.ridge.destination(1),b.ridge.destination(2)])
+	var marks=[]
+	for j in Hunts.Land.RINGS:marks.append(center+j*scale_m)
+	var labels=MapLabels.compose(b.p,b.world.sites,path.spots if show else [],pins,marks)
+	option(Rect2(1084.,88.,294.,64.),"huntbook","查看地标" if g.hunt_page else "精英与灵宝",g.hunt_page,-1,true,26)
 	var aim=path.selection if path.active else path.track if show else -1
 	var destination=path.spots[aim] if aim>=0 else b.world.sites[pin] if pin>0 else b.p
-	if pin>0 or aim>=0:draw_dashed_line(point,center+destination*scale_m,VERMILION,3.,9.)
+	if h_focus>=0:draw_dashed_line(point,center+b.ridge.destination(h_focus)*scale_m,VERMILION,3.,9.)
+	elif pin>0 or aim>=0:draw_dashed_line(point,center+destination*scale_m,VERMILION,3.,9.)
 	for i in b.world.sites.size():
 		var loc=center+b.world.sites[i]*scale_m
 		var done=i==0 or i in b.kit.visits
-		var chosen=pin==i and aim<0
+		var chosen=pin==i and aim<0 and h_focus<0
 		var box=labels[i]
 		var p=box.get_center()
 		var tip=loc.clamp(box.position,box.end)
@@ -763,10 +861,37 @@ func map_page():
 			stamp(pt.x,pt.y,path.NAMES[i],25,SHELL)
 	var north=rect.position+Vector2(27.,29.)
 	stamp(north.x,north.y,"北",21,INK)
+	for i in marks.size():
+		if not b.ridge.stocked(i):continue
+		var at=marks[i]
+		var over=keybox(Rect2(at-Vector2.ONE*21.,Vector2.ONE*42.),"sand",i)
+		if at.distance_to(point)<22.:continue
+		var link=h_focus==Hunts.SAND+i
+		if link or over:draw_circle(at,18.5,VERMILION)
+		draw_circle(at,14.45,INK)
+		Charm.grain(self,at,13.)
+	ink_band(Rect2(206.,742.,334.,61.),Color("fff4da",.84))
+	Charm.grain(self,Vector2(241.,772.),19.)
+	text(269.,772.,"驿台　·　灵砂 ×2",23,INK,324.)
+	ridge_pins(pins)
 	draw_circle(point,12.,SHELL)
 	draw_circle(point,8.,VERMILION)
 	draw_circle(point,17.,VERMILION,false,1.54)
+	if g.hunt_page:
+		ridge_panel()
+		row([["mapback","收起地图",true]],q.y+687.,232.)
+		return
 	var x=1173.
+	if h_focus>=Hunts.SAND:
+		var name_=b.ridge.title(h_focus)
+		stamp(x,263.,name_+"　·　%d 丈"%roundi(b.p.distance_to(b.ridge.destination(h_focus))),38,INK,431.,BRUSH)
+		Charm.grain(self,Vector2(x,369.),63.)
+		stamp(x,473.,"靠近驿台，拾取两粒灵砂",26,VERMILION,440.)
+		stamp(x,533.,"开匣时，花一粒灵砂可换一批",24,SLATE,428.)
+		stamp(x,581.,"花两粒可指定已有法宝升阶",24,SLATE,428.)
+		stamp(x,664.,"已指路　·　再点取消",24,VERMILION,428.)
+		row([["mapback","收起地图",true]],q.y+687.,232.)
+		return
 	var cap=path.NAMES[aim] if aim>=0 else b.world.names[pin] if pin>0 else "七处已探明"
 	stamp(x,221.,cap+(" · %d 丈"%roundi(b.p.distance_to(destination)) if destination!=b.p else ""),37,INK,423.)
 	if aim>=0:
@@ -799,7 +924,7 @@ func map_page():
 		stamp(x,523.,("回锋追敌" if path.selection==0 else "回锋挡羽")+" · 剩余 %d 次"%path.bonuses if path.won else "此地山路已闭",25,SLATE,422.)
 		if path.reserve_hit:stamp(x,589.,"灵泉护体尚在",24,SLATE,421.)
 	else:
-		stamp(x,458.,"朱点是你，点地名指路",25,SLATE,411.)
+		stamp(x,458.,"点地名指路，点金印看精英",25,SLATE,411.)
 		var echo=["冰面裂冰，林间斩竹","林中斩竹，水中走雷","林间枫火，水中走雷","步入水面，借水走雷","台上镇山，水中走雷","山道返锋，冰面裂冰"][section]
 		stamp(x,520.,echo,26,VERMILION,411.)
 		stamp(x,579.,"瞬步穿过后自动回锋" if g.easy else "瞬步穿过后按 E 回锋",23,SLATE,425.)
@@ -853,30 +978,45 @@ func draw_page():
 			var entries=[
 				["移动 · 瞬步","WASD、方向键或拖动走位。Shift 瞬步，迎招闪避可反斩，回 18 气。"],
 				["换招 · Q","自动随敌变招。按 1 剑、2 枪、3 掌、4 符，或按 0 恢复随势。"],
-				["万宝录 · I","法宝全自动出招。两件同组，选为领招便有合击。按 B 开匣。"],
+				["万宝录 · I","同组两件，设为领招可合击。B 开匣，R 换一批，F 指定升阶。"],
 				["单放 · E","按 E 施展领招绝式。Tab 切到下一件，R 切回上一件，也可滚轮换宝。"],
 				["借势 · E","瞬步掠过水面、林地、桥面后按 E 回锋。气够时同时单放。"],
 				["齐鸣 · 空格","满气按空格或右键，所有法宝接力放绝式。瞬步与换招照常可用。"],
-				["闯关 · M","M 看图，J 查妖谱。单放命中或反斩可断招，再按空格追剑。"]]
+				["闯关 · M","单放命中或反斩可断招，再按空格追剑。J 看妖谱，C 查属性。"]]
 			for i in entries.size():
 				var y=q.y+153+i*65
 				text(259,y,entries[i][0],29,VERMILION,206.)
 				text(473,y,entries[i][1],26,INK,866.)
 				stroke_line(253,y+31,1348,y+31,Color(GRAY,.128))
-			row([["see" if b else "close","返回法宝" if b else "返回",true]],q.y+625.)
+			stamp(800.,q.y+600.,"地图金印可选战，靠近按 F 挑战　·　金砂驿台可取灵砂",23,VERMILION,1050.)
+			row([["see" if b else "close","返回法宝" if b else "返回",true]],q.y+636.)
 		"settings":
-			q=board("设置",982.,658.)
-			row([["controls","简易操作　开" if g.easy else "简易操作　关",true]],269.,303.,74.)
+			q=board("设置",1056.,768.)
+			row([["controls","简易操作　开" if g.easy else "简易操作　关",true]],185.,300.,70.)
 			var controls="走位和瞬步由你掌控，绝式、回锋和追剑自动施展。" if g.easy else "手动出招。Shift 瞬步，E 单放或回锋，空格齐鸣或追剑。"
 			if not g.easy and touch:controls="手动出招。右侧分别点按瞬步、单放和齐鸣。"
-			stamp(800.,388.,controls,27,SLATE,853.)
-			stroke_line(460.,431.,1140.,431.,Color(DARK_GOLD,.376))
-			row([["sound",toggle("音效",not g.quiet)],["music",toggle("音乐",not g.no_music)],["low",toggle("低动效",g.low)]],473.,217.)
-			stamp(800.,586.,"低动效会减轻震动、闪光和飘雪。",24,SLATE)
-			row([["close","返回暂停" if b else "返回",true]],642.)
+			stamp(800.,293.,controls,27,SLATE,892.)
+			stroke_line(437.,335.,1163.,335.,Color(DARK_GOLD,.376))
+			var screen=g.video
+			var dims=screen.field_size
+			var spell=screen.effect_size
+			if screen.mobile:
+				stamp(800.,388.,"横屏游玩，画面随屏幕旋转。",30,INK)
+			else:
+				var buttons=[["quality","场景　流畅" if screen.light else "场景　原生"]]
+				if screen.available:buttons.push_front(["fullscreen","退出全屏　F11" if screen.is_full(get_window()) else "进入全屏　F11"])
+				row(buttons,360.,279.,69.)
+			stamp(800.,454.,"战场 %d × %d　 ·　 特效 %d × %d"%[dims.x,dims.y,spell.x,spell.y],24,SLATE,826.)
+			var driver="GPU　"+screen.adapter
+			if not OS.has_feature("web") and Engine.max_fps==0:driver+="　·　帧率不限"
+			stamp(800.,485.,driver,21,GRAY,790.)
+			stroke_line(437.,508.,1163.,508.,Color(DARK_GOLD,.376))
+			row([["sound",toggle("音效",not g.quiet)],["music",toggle("音乐",not g.no_music)],["low",toggle("低动效",g.low)]],535.,217.,71.)
+			stamp(800.,646.,"低动效会减轻震动、闪光和飘雪。",24,SLATE)
+			row([["close","返回暂停" if b else "返回",true]],697.,242.,70.)
 		"credits":
 			q=board("制作",1035,592)
-			stamp(800,324,"一念斩万妖　·　Inkbound  "+str(ProjectSettings.get_setting("application/config/version")),36,VERMILION)
+			stamp(800,324,"一念斩万妖　·　Inkbound  "+str(ProjectSettings.get_setting("application/config/version"))+"  HD",36,VERMILION)
 			stamp(800,391,"Godot 4.5.1　·　Blender 4.4.3",31)
 			stamp(800,453,"原创像素美术与招式　·　音效 Earshot 与自制采样　·　配乐 Sound",25,GRAY,956.)
 			stamp(800,511,"字体使用霞鹜文楷、马善政与志莽行书子集　·　SIL OFL 1.1",25,GRAY)
@@ -891,7 +1031,7 @@ func draw_page():
 			if words.length()>41:words=words.left(40)+"…"
 			stamp(800,405,"心法　"+words,25,GRAY,1065.)
 			stamp(800,457,b.chapter_text+"　·　妖潮 %d 重　·　已降伏 %d 王　·　试炼 %d / %d"%[b.furor,b.victories,b.optional,b.attempted],25,SLATE)
-			row([["close","继续",true],["see","万宝录"],["statistics","战绩"],["bestiary","妖谱"],["map","地图"]],504.,181.)
+			row([["close","继续",true],["see","万宝录"],["attributes","属性" if touch else "属性 C"],["statistics","战绩"],["bestiary","妖谱"],["map","地图"]],504.,158.)
 			row([["controls","简易操作　开" if g.easy else "简易操作　关"],["settings","设置"],["quitrun","退出本局"]],619.,237.,73.)
 		"retire":
 			q=board("退出本局",856.,494.)
@@ -908,6 +1048,7 @@ func _draw():
 	elif page=="":
 		battlefield()
 		topbar()
+		ridge_hud()
 	if page!="":
 		actions.clear()
 		draw_page()

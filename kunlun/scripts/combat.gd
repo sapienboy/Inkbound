@@ -57,7 +57,7 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 		else:base*=.49
 	# Repeated hits on the same body within one volley lose force. Splash on
 	# a second target stays intact, rewarding careful crowd positioning.
-	if id==5 and kit.level[5]==3:
+	if id==5 and kit.level[5]>=3:
 		if time<v.echo_hit[0]:base*=.39
 		else:v.echo_hit[0]=time+.092
 	elif id==1 and not strong:
@@ -160,7 +160,7 @@ func relic_cast(id:int,strong:bool=false):
 	var plus=tier>=2
 	var perfect=tier>=3
 	var area=kit.stat.area
-	var force=(1.+kit.rank*.093+maxi(tier-1,0)*.139)*(1.864 if big else 1.)
+	var force=(1.+kit.rank*.093+clampi(tier-1,0,2)*.139)*(1.864 if big else 1.)
 	var pool=shortlist(p,16.695 if big else 11.98)
 	if big:prioritize(p,pool)
 	var aim=cast_target(id,big,pool)
@@ -385,7 +385,7 @@ func burst_rune(x,dt:float)->bool:
 				if not x.big:bloom_heal_after=time+3.92
 				var before=hp
 				var full=kit.level[12]>=3 and not (x.big and in_volley and chapter>=3)
-				hp=minf(100.,hp+(2. if full else 1.))
+				heal(2. if full else 1.)
 				lotus_health+=hp-before
 		"board":
 			sweep_segment(x.p,x.end,x.r,x.dmg,14,x.big,1.189)
@@ -430,6 +430,10 @@ func bind_targets(pool:Array):
 		fx("knot",start,.463,.0,1.,13,binding_storm,unit.pos,.94)
 		start=unit.pos
 
+func relic_period(id:int)->float:
+	if id<6:return super.relic_period(id)
+	return (CYCLE[id-6] if id<Vault.HALBERD else Vault.CYCLE[id-Vault.HALBERD])*kit.delay_scale(id)
+
 func more_relics(dt:float):
 	vault.track(self)
 	if link_ttl>0.:
@@ -470,7 +474,7 @@ func more_relics(dt:float):
 			target_cursor=idx+1
 			counts[id]+=1
 			cast_after=maxf(time-.051,cast_after)+1./22.
-			reloads[id]+=(CYCLE[id-6] if id<Vault.HALBERD else Vault.CYCLE[id-Vault.HALBERD])/kit.rate()
+			reloads[id]+=relic_period(id)
 			relic_cast(id)
 			break
 	if vault.casts:vault.tick(self,dt)

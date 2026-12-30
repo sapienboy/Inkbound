@@ -23,6 +23,8 @@ static func snapshot(b)->Dictionary:
 	if not b or b.ended or b.kit.gate>=0 or b.chapter<=0 or b.chapter>=6 or b.chap_time>.0001:return {}
 	var data={"schema":FORMAT,"seed":b.seed_value,"rng_state":b.rng.state,"roll_state":b.kit.roll.state,
 		"study_state":b.kit.study.state,"battle":{},"kit":{}}
+	data["ridge"]=b.ridge.encode()
+	data["forge"]={"dust":b.kit.dust,"drops":b.drops.state}
 	for key in FIGHT:data.battle[key]=b.get(key)
 	for key in GEAR:data.kit[key]=b.kit.get(key)
 	return data.duplicate(true)
@@ -54,16 +56,38 @@ static func restore(world,data):
 	var s=data.kit.duplicate(true)
 	if not same(c,b,FIGHT) or not same(s,k,GEAR):return null
 	if c.chapter<1 or c.chapter>5 or c.chapter!=c.victories or c.time!=c.origin_time:return null
-	if c.hp<=0 or c.hp>100. or c.energy<0 or c.energy>100:return null
+	if c.hp<=0 or c.energy<0 or c.energy>100:return null
 	if not c.p.is_finite() or c.p.abs().x>world.LIMIT+.1 or c.p.abs().y>world.LIMIT+.1:return null
-	if world.block(c.p,.341):return null
+	if world.block(c.p,.341):
+		# A 0.1.2 save can sit on a recalibrated foot or new post.
+		var free=world.free_point(c.p,.343)
+		if free.distance_squared_to(c.p)>.49 or world.block(free,.342):return null
+		c.p=free
 	if s.level.size()!=k.BARE or s.rank<1 or s.rank>k.REALMS.size() or s.grade<1 or s.need<1:return null
-	if not ids(s.level,4) or not ids(s.picked,k.BARE) or not ids(s.reserve,k.BARE):return null
+	if typeof(s.grade)!=TYPE_INT or c.hp>k.life_at(s.grade):return null
+	if not ids(s.level,k.MAX_TIER+1) or not ids(s.picked,k.BARE) or not ids(s.reserve,k.BARE):return null
 	if s.focus!=-1 and s.focus not in s.picked:return null
 	if not ids(s.learned,k.INSIGHTS.size()) or not ids(s.insight,k.INSIGHTS.size()):return null
 	if not ids(s.boons,k.BOONS.size()) or s.boons.size()!=c.chapter:return null
-	if not ids(c.first_seen,34) or not ids(c.itineraries,12) or not ids(s.visits,world.sites.size()):return null
+	if not ids(c.first_seen,37) or not ids(c.itineraries,12) or not ids(s.visits,world.sites.size()):return null
 	if s.level.reduce(func(a,q):return a+q,0)!=s.taken:return null
+	if typeof(s.boxes)!=TYPE_INT or s.boxes<0 or s.boxes+s.taken>k.MAX_TIER*k.BARE:return null
+	if s.reserve.size()>3 or (s.reserve and not s.boxes):return null
+	for id in s.reserve:
+		if s.reserve.count(id)!=1 or s.level[id]>=k.MAX_TIER:return null
+	if data.has("forge"):
+		var record=data.forge
+		if typeof(record)!=TYPE_DICTIONARY or typeof(record.get("dust"))!=TYPE_INT or typeof(record.get("drops"))!=TYPE_INT:return null
+		if record.dust<0:return null
+		k.dust=record.dust
+		b.drops.state=record.drops
+	else:
+		# Prior checkpoints used three tiers and a fixed 100 hp ceiling.
+		if c.hp>100.:return null
+		c.hp+=k.life_at(s.grade)-100
+		k.dust+=floori(s.grade/4.)
+		if typeof(s.stat.get("heal")) in [TYPE_INT,TYPE_FLOAT]:
+			s.stat.heal=.25*(float(3 in s.visits)+float(7 in s.learned))
 	for i in k.BARE:
 		if (s.level[i]>0)!=(i in s.picked) or s.picked.count(i)>1:return null
 	for kname in k.stat:
@@ -73,6 +97,7 @@ static func restore(world,data):
 	for key in ["counts","downed_by","total_damage","bursts","attacks","got_hit","exposure","hurt_sum","blocks","break_by"]:
 		if c[key].size()!=b.get(key).size():return null
 	b.transition()
+	if not b.ridge.restore(data.get("ridge")):return null
 	for key in FIGHT:b.set(key,c[key])
 	for key in GEAR:k.set(key,s[key])
 	b.rng.state=data.rng_state

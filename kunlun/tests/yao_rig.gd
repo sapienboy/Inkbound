@@ -112,6 +112,9 @@ func animate(a:float,clip:String,u:float)->Dictionary:
 		31:regent()
 		32:moon_lord()
 		33:mountain()
+		34:bell_guard()
+		35:razor_kite()
+		36:star_judge()
 	var spin=orient(a,.0,.0)
 	for id in parts:joint(id)
 	if is_inf(lo):lo=.0
@@ -523,3 +526,38 @@ func mountain():
 		control("arm"+j,s*(.064*sway+.417*hammer+.731*seal-.134*impact-.573*cast+.286*rebirth),.193*s*stride+1.589*hammer*offset+.757*seal-.21*impact+.119*cast+1.241*rebirth,.076*s*stride)
 		control("brace"+j,.057*stride-.121*s*hammer-.146*s*cast,.079*sway+.631*hammer+.439*seal-.072*impact+.567*cast+.443*rebirth,s*(.118*stride+.231*wind))
 		control("fist"+j,.132*stride-.113*s*impact,.061*sway+.194*hammer-.097*impact+.19*seal,s*(.14*stride-.218*wind+.344*cast))
+
+func bell_guard():
+	var stride_lift=.042*sin(2.*phase)
+	root_shift+=Vector3(.123*strike-.141*wind,stride_lift,.0)
+	control("core",.044*stride,.057*sway+.147*wind-.161*strike-.17*hurt,.036*stride)
+	control("head",-.083*stride,.028+.09*stride+.287*wind-.364*strike,.047*sway)
+	control("jaw",0.,-.038-.069*sway-.36*wind-.474*strike)
+	control("bell",0.,.118*stride-.44*wind+.766*strike,.106*sway)
+	control("tail",.57*stride,-.177*sway-.41*wind+.46*strike)
+	for i in SIDES:
+		for j in SIDES:
+			var f=float(i*j)
+			var advance=stride*f
+			var weight=.17*maxf(.0,advance)
+			control("foot%d_%d"%[i,j],.0,.371*f*sway+.212*wind-.11*strike,.018*stride,Vector3(.066*advance,weight+.132*wind*maxi(0,i),.0))
+
+func razor_kite():
+	leap=.06+.139*stride+.461*wind-.415*strike
+	control("core",.109*stride,.062*sway+.274*wind-.366*strike,.095*stride-.27*wind+.36*strike)
+	control("head",-.082*stride,.052-.159*sway-.188*wind+.293*strike)
+	control("tail",.096*stride+.12*wind,-.161*stride-.361*wind+.226*strike)
+	for s in SIDES:
+		control("wing"+str(s),s*(.104*stride+.83*wind-.213*strike),.067*stride-.15*wind+.124*strike,-s*(.397*sway+.589*wind-.36*strike))
+		control("claw"+str(s),.0,-.08+.12*stride-.53*wind+.649*strike)
+
+func star_judge():
+	leap=.084+.061*sway+.18*wind
+	control("core",.063*stride,.048*stride+.071*wind-.183*strike)
+	control("mantle",.061*stride-.347*wind+.417*strike,.073*sway-.18*hurt)
+	control("head",-.045*stride+.281*wind-.291*strike,.039*stride-.135*strike)
+	control("wheel",-.064*stride,.184*wind,-phase*.5+1.297*wind-1.822*strike)
+	for s in SIDES:
+		var j=str(s)
+		control("sleeve"+j,s*(.173*stride+.483*wind-.413*strike),s*(.234*sway+.646*wind-.372*strike),s*.108*stride)
+		control("pearl"+j,phase,.0,.0,Vector3(.047*sway+.29*strike,.146+.067*s*stride+.258*wind,.0))

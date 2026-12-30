@@ -1,5 +1,6 @@
 extends Control
 ## One projection for the 3-D set, physical silhouettes and the separate pixel pass.
+const Video=preload("res://scripts/video.gd")
 const Stage=preload("res://scripts/stage.gd")
 const Effects=preload("res://scripts/relic_fx.gd")
 var stage=Stage.new()
@@ -13,18 +14,32 @@ var focus=ShaderMaterial.new()
 var reduced=false
 var economy=false
 var last_title=true
-var clock=0.
 
-func setup(world,small=false):
+func fit(field:Vector2i,brush:Vector2i):
+	if landscape.size!=field:landscape.size=field
+	if art.size!=brush:
+		art.size=brush
+		art.canvas_transform=Transform2D.IDENTITY.scaled(Vector2(brush)/Video.BRUSH)
+		fx.precision=brush.x/Video.BRUSH.x
+	var supersampled=brush.x>maxf(get_viewport_rect().size.x,get_viewport_rect().size.y)
+	effects.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if supersampled else CanvasItem.TEXTURE_FILTER_NEAREST
+	paper.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	lens.set_shader_parameter("sample_scale",field.x/1280.)
+	landscape.render_target_update_mode=SubViewport.UPDATE_ONCE
+	art.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func setup(world,small=false,field:=Vector2i.ZERO,brush:=Vector2i.ZERO,live:bool=false):
 	economy=small
 	size=Vector2(1600,900)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	landscape.size=Vector2i(864,486) if economy else Vector2i(1280,720)
+	if field==Vector2i.ZERO:field=Video.target(get_viewport_rect().size,Video.SMALL if economy else Video.HD)
+	if brush==Vector2i.ZERO:brush=Vector2i(960,540) if economy else Video.HD
+	landscape.size=field
 	landscape.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	landscape.name="Theatre"
 	add_child(landscape)
 	landscape.add_child(stage)
-	stage.setup(world)
+	stage.setup(world,live,small)
 	paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	paper.texture=landscape.get_texture()
 	paper.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -37,7 +52,7 @@ func setup(world,small=false):
 	add_child(paper)
 	art.name="Vermilion"
 	art.disable_3d=true
-	art.size=Vector2i(640,360)
+	art.size=Vector2i.ONE
 	art.transparent_bg=true
 	art.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(art)
@@ -50,18 +65,19 @@ func setup(world,small=false):
 	focus.shader=preload("res://shaders/front.gdshader")
 	effects.material=focus
 	add_child(effects)
+	fit(field,brush)
 
-func show_frame(game,menu_time:float,low:bool=false,outro:float=0.):
+func show_frame(game,menu_time:float,low:bool=false,outro:float=0.,alpha:float=1.):
 	reduced=low
 	var is_menu=game==null
 	lens.set_shader_parameter("closeup",is_menu)
-	lens.set_shader_parameter("impact",0. if low or is_menu else game.shake)
+	lens.set_shader_parameter("impact",0. if low or is_menu else game.shake*.723)
 	lens.set_shader_parameter("danger",0. if is_menu else game.red*1.873)
 	stage.reduced=low
 	if is_menu:
 		stage.showcase(.63 if reduced else menu_time)
 	else:
-		stage.fight(game,reduced,outro)
+		stage.fight(game,reduced,outro,alpha)
 	lens.set_shader_parameter("district",stage.climate.zone)
 	lens.set_shader_parameter("arrival",stage.climate.fade)
 	lens.set_shader_parameter("moment",stage.season_clock)

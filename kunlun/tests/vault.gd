@@ -160,7 +160,7 @@ func interactions():
 func _initialize():
 	for id in range(Vault.HALBERD,Gear.BARE):
 		var results=[]
-		for level in [1,2,3]:
+		for level in [1,2,3,4,5]:
 			results.append([attack(id,level,false),attack(id,level,true)])
 		print(id," ",Gear.NAMES[id]," ",results)
 	interactions()

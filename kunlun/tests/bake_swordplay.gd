@@ -2,7 +2,7 @@ extends SceneTree
 ## Battle cels use all 16 weapon bearings. Menu cels have their own view and
 ## contour density, without asking the game to draw an animated 3D character.
 const Rig=preload("res://tests/swordplay_rig.gd")
-const DYE=preload("res://tests/swordplay_cel.gdshader")
+const DYE=preload("res://shaders/swordplay_cel.gdshader")
 const EDGE=preload("res://shaders/sprite_edge.gdshader")
 const OUT="res://assets/swordplay/"
 const REVIEW="res://../review/"

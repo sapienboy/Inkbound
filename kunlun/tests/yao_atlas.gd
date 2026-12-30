@@ -6,7 +6,7 @@ const Bestiary=preload("res://scripts/bestiary.gd")
 
 func _initialize():
 	var manifest=JSON.parse_string(FileAccess.get_file_as_string(Cast.MANIFEST))
-	assert(manifest.size()==Bestiary.BEAST_NAMES.size()-1+6)
+	assert(manifest.size()==Bestiary.BEAST_NAMES.size()-1+6+3)
 	var encoded=0
 	var directions=0
 	var base_texels=0
@@ -29,7 +29,7 @@ func _initialize():
 		else:base_texels+=tex.get_width()*tex.get_height()
 		var modes=["run","wind","act","hurt"]
 		if id in [13,14,15]:modes.append_array(["wind2","act2","wind3","act3"])
-		elif id>=31:modes.append_array(["wind2","act2","flare"])
+		elif id in [31,32,33]:modes.append_array(["wind2","act2","flare"])
 		if id==30:modes.append_array(["wind2","act2"])
 		for mode in modes:
 			var slot=entry.clips[mode]

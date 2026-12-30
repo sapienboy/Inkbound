@@ -2,18 +2,18 @@
 
 ## 打开工程
 
-用 Godot 4.5.1 标准版导入 `kunlun/project.godot`，等首次资源导入完成后按 F5。游戏使用兼容渲染器、60 Hz 物理步进和最高 60 帧显示。界面在 1600 × 900 的横向画布上布局，狭长的触屏和网页容器会旋转整幅画面并反算点击位置。模型、动作、地图、声音及字体子集都已入库。普通构建不依赖 Blender、在线接口或音源库。
+用 Godot 4.5.1 标准版导入 `kunlun/project.godot`，等首次资源导入完成后按 F5。高清版使用兼容渲染器和 60 Hz 物理步进。窗口独立绘制中间姿态，游戏不设渲染帧率上限，Windows 默认关闭垂直同步。浏览器调度、驱动和屏幕刷新率仍会影响实际表现。界面在 1600 × 900 的横向画布上布局，狭长的触屏和网页容器会旋转整幅画面并反算点击位置。模型、动作、地图、声音及字体子集都已入库。普通构建不依赖 Blender、在线接口或音源库。
 
 | 模块 | 位置 |
 | --- | --- |
 | 键鼠、触摸、菜单、暂停、关间存档 | `game.gd`、`easy_play.gd`、`interface.gd`、`folio.gd`、`streak.gd`、`waystone.gd` |
-| 关卡时钟、妖潮、场地挑战、岔路 | `campaign.gd`、`journey.gd`、`field_trials.gd`、`blockade.gd`、`pilgrimage.gd` |
+| 关卡时钟、妖潮、场地挑战、岔路 | `campaign.gd`、`journey.gd`、`field_trials.gd`、`blockade.gd`、`pilgrimage.gd`、`ridge.gd` |
 | 妖兽、物理遮挡、命中与断招 | `encounter.gd`、`bestiary.gd`、`yao_pacts.gd`、`valley.gd`、`duel.gd` |
 | 兵招、法宝、合招、借势 | `blade.gd`、`combat.gd`、`loadout.gd`、`vault.gd`、`accord.gd`、`current.gd` |
 | 镜头、角色朝向与特效 | `ink_view.gd`、`stage.gd`、`silk_actor.gd`、`yao_cast.gd`、`ember.gd`、`relic_fx.gd` |
 | 声音 | `foley.gd`、`score.gd` |
 
-上述脚本在 `kunlun/scripts/`。桌面设置、妖谱与最高纪录写入 `user://kunlun.cfg`。每次破境选完神通，`waystone.gd` 在新关起点写入 `user://inkbound_gate_011.sav`。这份进度保留种子、随机数状态、法宝、心法和关口数值。另开新局或结案会清除该局进度。需要做档案对照时，先复制用户目录。
+上述脚本在 `kunlun/scripts/`。桌面设置、妖谱与最高纪录写入 `user://kunlun.cfg`。每次破境选完神通，`waystone.gd` 在新关起点写入 `user://inkbound_gate_011.sav`。这份进度保留种子、随机数状态、法宝、心法和关口数值，另记录灵砂、已取驿台、未领宝匣、精英掉落位置和持有的灵宝。另开新局或结案会清除该局进度。需要做档案对照时，先复制用户目录。
 
 ## 导出
 
@@ -27,6 +27,45 @@ python tools/release_main.py
 脚本复制一份临时工程，重新导入、运行规则和资源检查，再导出两端。为防止 Godot 4.5.1 在 Windows 上批量导入时中断，工程设置为逐项导入资源。首次导入可能需要几分钟，该设置只影响编辑器。Windows 版在模板副本中嵌入图标和版本资源。Windows 压缩包另附 16 至 256 像素的七档图标及 UTF-16 编码的快捷方式脚本。完整解压后运行脚本，只在当前用户桌面创建快捷方式。脚本会保留同名的其他快捷方式。模板目录可用 `--templates` 指定。输出在 `release/v0.1.2/dist/`，构建和测试日志在 `review/`。
 
 Web ZIP 采用单线程模板。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.1.2/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `index.wasm.<内容摘要>.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
+
+## 高清版复测
+
+`video.gd` 按显示区域计算战场与特效视口，`render_motion.gd` 负责插值，`duelist.gd` 在实时三维人物和场景之间传递姿势。日常复测可单独设置 `INKBOUND_BUILD_DIR`，以便保留上次构建。生成正式源码包和校验表时使用默认的 `release/v0.1.2/dist/`。
+
+```powershell
+$env:INKBOUND_BUILD_DIR = "$PWD/release/v0.1.2-HD"
+python tools/build.py --godot godot
+godot --headless --path kunlun --script res://tests/sight.gd -- long
+godot --headless --path kunlun --script res://tests/hd_motion.gd
+godot --headless --path kunlun --script res://tests/frontier.gd
+godot --headless --path kunlun --script res://tests/growth.gd
+godot --headless --path kunlun --script res://tests/ridge_trial.gd
+godot --headless --path kunlun --script res://tests/ridge_fight.gd
+godot --headless --path kunlun --script res://tests/ridge_journey.gd -- 4
+godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 refine
+godot --path kunlun --script res://tests/ridge_view.gd -- all
+godot --path kunlun --script res://tests/gpu_ink.gd
+godot --path kunlun --script res://tests/travel_gallery.gd
+godot --path kunlun --script res://tests/land_contacts.gd -- walls
+godot --path kunlun --script res://tests/hd_layout.gd -- window
+godot --path kunlun --script res://tests/hd_pace.gd
+python authoring/checkweb.py --hd
+node authoring/hd.cjs
+```
+
+![显示设置与实际适配器名称](press/hd-settings.png)
+
+`gpu_ink.gd` 需要带图形输出的运行环境。它在独立的透明视口检查六境天气、静帧、前后时刻、七种命中及火焰效果，并确认资源回收后视口清空。该测试和 `travel_gallery.gd` 的校样写在 `review/hd/`。后者取自种子 4 的正常宝匣和探索奖励。`ridge_view.gd` 另用固定装备和攻击时刻检查同一位置在多种尺寸下的操作。
+
+`hd_layout.gd` 保存两档画面、独立特效层和宽屏校样。`window` 选项还会切换全屏。`hd_pace.gd` 分别在初入山门和 42 件满阶法宝的压力场景中用真实时钟采样，只有后者直接布置敌群。菜单和录像不计入帧率。测试 2K 高帧演示时，沿用下方关口存档，以 `--fixed-fps 120 --resolution 2560x1440 --script res://tests/hd_reel.gd` 录制。
+
+## 外环实战录制
+
+`ridge_journey.gd` 从出生点沿外环步行，按当局掉落开匣和升阶，连续挑战三名精英。所有奖励和伤害都经实际战斗结算。`ridge_reel.gd` 用同一套操作略过路上的空镜，按每秒 120 帧采样，输出位置用绝对路径。录制时关闭测试实例的现场输入。外环三战剪辑取录制的前 24.2 秒。
+
+```powershell
+godot --path kunlun --resolution 2560x1440 --fixed-fps 120 --script res://tests/ridge_reel.gd --write-movie "$PWD/review/ridge.avi"
+```
 
 ## 复测
 

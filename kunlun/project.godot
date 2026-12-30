@@ -3,14 +3,14 @@ config_version=5
 
 [application]
 config/name="一念斩万妖"
-config/description="昆仑雪夜 · 仙侠生存试炼"
+config/description="昆仑雪夜 · 仙侠生存试炼 HD"
 config/version="0.1.2"
 config/icon="res://assets/seal.svg"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="KunlunPaper"
 run/main_scene="res://summit.tscn"
-run/max_fps=60
+run/max_fps=0
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.067, 0.102, 0.137, 1)
 
@@ -20,6 +20,7 @@ window/size/viewport_height=900
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/size/resizable=true
+window/vsync/vsync_mode=0
 window/dpi/allow_hidpi=true
 window/handheld/orientation=4
 

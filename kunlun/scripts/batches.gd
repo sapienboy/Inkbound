@@ -1,5 +1,9 @@
 extends RefCounted
 ## One Godot MultiMesh per material/animated sheet, no node churn during combat.
+const Land=preload("res://scripts/valley.gd")
+# The orthographic camera can look completely beyond the original arena.
+# Leave room for visible canopy, incoming packs and the offscreen margins.
+const HALF=Land.LIMIT+48.
 var bins={}
 var meshes={}
 var counts={}
@@ -15,7 +19,7 @@ func create(parent:Node,key:String,mesh:Mesh,material:Material,count:int,shadows
 	m.mesh=mesh
 	m.instance_count=count
 	m.visible_instance_count=0
-	m.custom_aabb=AABB(Vector3(-112,-25,-112),Vector3(224,64,224))
+	m.custom_aabb=AABB(Vector3(-HALF,-25.,-HALF),Vector3(2.*HALF,64.,2.*HALF))
 	node.multimesh=m
 	node.material_override=material
 	if not shadows:node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

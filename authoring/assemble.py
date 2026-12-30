@@ -69,6 +69,7 @@ common=common.replace('</style>',"""#status{background:radial-gradient(ellipse a
 #canvas{width:100vw;height:100vh;touch-action:none}
 </style>""")
 icon=base64.b64encode((D/'kunlun'/'assets'/'seal.svg').read_bytes()).decode()
+common=common.replace('<title>一念斩万妖</title>', '<title>一念斩万妖 · HD</title>')
 common=common.replace('<title>','<meta name="application-name" content="Inkbound '+VERSION+'"><link rel="icon" href="data:image/svg+xml;base64,'+icon+'"><title>',1)
 keyfocus=(D/'authoring'/'keyfocus.js').read_text('utf8')
 assert '<script src="index.js"></script>' in common

@@ -54,24 +54,25 @@ func _initialize():
 		for route in 9:
 			var g=Battle.Gear.new(s)
 			assert(g.picked.is_empty() and g.highlighted==g.BARE)
-			var initial=g.found()
+			assert(g.found()==-1 and g.picked.is_empty() and g.draw_items())
+			var initial=g.take(route%3)
 			assert(initial>=0 and initial<g.BARE and initial==g.highlighted)
 			g.found()
 			assert(g.draw_items())
 			var keep=g.reserve.duplicate()
 			assert(g.draw_items() and keep==g.reserve)
 			assert(g.take(route%3)>=0)
-			assert(g.picked.size()==2)
-			for j in g.BARE*3-2:
+			assert(g.picked.size() in [1,2] and g.taken==2)
+			for j in g.BARE*g.MAX_TIER-2:
 				g.found()
-				if g.boxes and (j%3!=1 or j>=g.BARE*3-4):
+				if g.boxes and (j%3!=1 or j>=g.BARE*g.MAX_TIER-4):
 					assert(g.draw_items())
 					assert(g.take((j+route)%g.reserve.size())>=0)
-				assert(g.level.max()<=3 and g.highlighted==initial)
+				assert(g.level.max()<=g.MAX_TIER and g.highlighted==initial)
 			while g.boxes:
 				assert(g.draw_items())
 				assert(g.take(0)>=0)
-			assert(g.picked.size()==g.BARE and g.level.min()==3 and g.capacity()==0)
+			assert(g.picked.size()==g.BARE and g.level.min()==g.MAX_TIER and g.capacity()==0)
 			assert(g.found()==-2)
 			g.cycle(-1)
 			assert(g.order().size()==g.BARE and g.order()[0]==g.picked.back())

@@ -93,6 +93,43 @@ func pads(rows:Array):
 	for m in rows:island(steps,m[0],m[1],m[2],m[3],true,zone==4)
 
 func join_footings():
+	# The outer trail is continuous. Each duelling courtyard is dry
+	# with a clear approach and a region-specific skyline beyond it.
+	road([[-119,-119],[-119,119],[119,119],[119,-119],[-119,-119]],2.453)
+	for i in Valley.SHRINES.size():
+		var at=Valley.SHRINES[i]
+		var start=Valley.TRAILS[i]
+		sweep_line(paths,Vector3(start.x,start.y,2.079),Vector3(at.x,at.y,2.731))
+		island(streams,at.x,at.y,15.,15.,false)
+		island(steps,at.x,at.y,10.4,10.4,true,i==2)
+		island(trees,at.x,at.y,13.8,13.8,false)
+	for i in 4:
+		var turn=i*PI*.5
+		var a=Vector2.from_angle(turn)
+		var b=a.orthogonal()
+		sweep_line(paths,Vector3(80.*a.x,80.*a.y,1.86),Vector3(119.*a.x,119.*a.y,2.33))
+		var wobble=10.*sin(float(i*11+zone))
+		var pos=a*133.+b*(61.+wobble)
+		island(streams,pos.x,pos.y,11.+zone,16.-zone,true,zone==4)
+		pos=a*101.+b*(69.-wobble)
+		island(trees,pos.x,pos.y,11.,17.)
+		pos=a*120.-b*119.
+		island(steps,pos.x,pos.y,8.2,8.2,true,zone in [2,4])
+	# Six north/east/south/west trails meet on the newly opened ridge.
+	# The grounds are real terrain. Each chapter lights a different one.
+	road([[-80,-80],[-80,80],[80,80],[80,-80],[-80,-80]],2.258)
+	for i in Valley.RINGS.size():
+		var point=Valley.RINGS[i]
+		var start=Valley.BRANCHES[i]
+		if i==0:
+			sweep_line(paths,Vector3(start.x,start.y,1.871),Vector3(Valley.BEND.x,Valley.BEND.y,1.964))
+			start=Valley.BEND
+		sweep_line(paths,Vector3(start.x,start.y,1.871),Vector3(point.x,point.y,2.117))
+		island(streams,point.x,point.y,8.7,8.7,false)
+		island(steps,point.x,point.y,6.7,6.7,true,zone==4)
+		island(paths,point.x,point.y,5.2,5.2,true)
+		island(trees,point.x,point.y,8.,8.,false)
+
 	# Preserve both shore approaches before clipping footprints.
 	sweep_line(paths,Vector3(-1.93,12.3,2.183),Vector3(-.94,19.5,2.47))
 	sweep_line(paths,Vector3(-.94,19.5,2.47),Vector3(0.,26.7,2.18))

@@ -1,23 +1,30 @@
 # 美术、动作与授权
 
+## 粒子与预警
+
+`gpu_brush.gd` 在透明特效层里管理两组 `MultiMeshInstance2D`。天气的随机种子只建立一次，顶点着色器根据镜头、天气和战斗时钟安排雨雪、涟漪、飞叶和流萤。每个命中点与地火由独立实例承载，着色器计算碎屑的散射、飞行、下坠与褪色。低动效会关闭环境粒子。
+
+剑痕和脚下的危险区与战斗共用坐标。金猊的波圈缺口、风鸢的去回两道弧、判官的棋线都从 `ridge.gd` 取得实际命中位置。预警盖在其他特效上，菜单和字形另用界面层。所有粒子使用战斗时钟，打开菜单就会停住。
+
 ## 战场的三个层次
 
-场地在 Godot 正交相机下绘制。镜头从上方斜看，人物脚底随地形高度起落，桥栏、树干、石座和门柱采用实际碰撞。战场负责远近虚实、地面、光源和天气。居中的剑客用逐帧角色图表现朝向和发力，接地影读取鞋底位置。特效在独立的 640 × 360 像素层按真实出招位置绘制，最后绘制预警和界面。
+场地在 Godot 正交相机下绘制。镜头从上方斜看，人物脚底随地形高度起落，桥栏、树干、石座和门柱采用实际碰撞。战场负责远近虚实、地面、光源和天气。高清版的剑客由原模型实时求解手腕、肩肘和脚底。独立的正交镜头按像素网格着色，再把人物放回战场。接地影读取鞋底位置。桌面特效在独立的 2560 × 1440 视口中按真实出招位置绘制，最后绘制预警和界面。
 
 | 位置 | 内容 |
 | --- | --- |
 | `art/swordplay.blend` | 本版剑客。左右手、护臂、衣领、腰带、剑穗、斗笠、兵器与飘带分开编辑。 |
-| `art/menagerie.blend`、`pacts.blend`、`native.blend`、`ancients.blend` | 妖兽和六位妖王。烘焙方法及动作时点见[模型说明](actors.md)。 |
+| `art/menagerie.blend`、`pacts.blend`、`native.blend`、`ancients.blend`、`wardens.blend` | 妖兽、六位妖王和外环三位守擂精英。烘焙方法及动作时点见[模型说明](actors.md)。 |
 | `art/Inkbound.blend`、`sculpt.blend`、`river.blend`、`districts.blend` | 石桥、山门、雕像、亭阁、竹林、水车、舟船、钟楼和星盘等场景源件。 |
 | `art/icons/items.blend`、`wonders.blend`、`vault.blend`、`stag.blend` | 法宝及其战斗模型。物品栏图与出手动作分别烘焙。 |
 | `kunlun/assets/yao/`、`swordplay/`、`gear/` | 透明图集、姿势索引、法宝动作和命中材质。 |
 | `kunlun/assets/seasons/`、`pixels/` | 六境地面、树木、各地建筑、风物与地图。 |
 | `kunlun/assets/court/` | 卷轴内画、28 幅心法与 15 幅神通。 |
-| `kunlun/scripts/stage.gd`、`silk_actor.gd`、`yao_cast.gd` | 摄影机、遮挡、朝向、脚底位置和动作衔接。 |
-| `kunlun/scripts/ember.gd`、`relic_fx.gd`、`vault_marks.gd` | 剑痕、旋风、花瓣、器物、命中与受击。 |
+| `kunlun/scripts/stage.gd`、`duelist.gd`、`silk_actor.gd`、`yao_cast.gd` | 摄影机、遮挡、朝向、脚底位置和动作衔接。 |
+| `kunlun/scripts/ember.gd`、`relic_fx.gd`、`vault_marks.gd`、`ridge_art.gd` | 剑痕、旋风、花瓣、器物、命中与受击。 |
+| `kunlun/scripts/gpu_brush.gd`、`kunlun/shaders/weather_ink.gdshader`、`strike_spray.gdshader` | 两组实例化粒子，分别绘制环境和碰撞碎屑。 |
 | `kunlun/scripts/interface.gd`、`folio.gd`、`streak.gd` | 独立字形、翻页、连斩回弹、印章和结算。 |
 
-旧的 `hero.blend`、`spirits.blend` 等制作阶段文件留作查阅。发行时剔除旧角色的重复烘焙图。默认战场使用 1280 × 720 子视口，移动设备可使用 864 × 486。界面沿用 1600 × 900 的构图，缩放时保持文字独立。
+旧的 `hero.blend`、`spirits.blend` 等制作阶段文件留作查阅。发行时剔除旧角色的重复烘焙图。桌面战场按窗口内的 16∶9 画面匹配分辨率，最高 2560 × 1440。「流畅」把场景上限调到 1600 × 900，桌面特效保持 2K。移动设备的场景上限为 864 × 486，特效为 960 × 540。界面沿用 1600 × 900 的构图，桌面字体以双倍精度光栅化。
 
 ## 颜色与动作
 

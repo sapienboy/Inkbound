@@ -6,6 +6,8 @@ uniform sampler2D ice : source_color,filter_nearest,repeat_enable;
 uniform sampler2D crystal : source_color,filter_nearest,repeat_enable;
 uniform vec2 altar;
 uniform float bridge_y;
+uniform float border_limit;
+uniform float half_map;
 uniform sampler2D watershed : filter_nearest,repeat_disable;
 uniform vec2 flare;
 uniform float flare_amount;
@@ -69,7 +71,7 @@ void fragment(){
     vec2 plaza=p-altar;
     float r=length(plaza);
     float age=(blot.g-.5)+.471*(micro.b-.5);
-    vec3 relief=texture(watershed,(p+vec2(96.))/192.).rgb;
+    vec3 relief=texture(watershed,(p+vec2(half_map))/(2.*half_map)).rgb;
     float lane=(relief.g-.5)*8.;
     float depth=(relief.r-.5)*10.;
     float orchard=smoothstep(.501,.84,relief.b);
@@ -254,6 +256,23 @@ void fragment(){
     if(portrait<.5)carving*=smoothstep(-.5,.49,court)*(1.-smoothstep(-.316,.221,depth));
     col=mix(col,acid,sat(carving)*(.194+.337*step(.421,pattern)));
     col*=mix(vec3(1.),vec3(.573,.768,.894),dusk);
+    // A snow-cracked eave and the misty drop beyond the playable rim.
+    // The narrow brass joint follows the same line as player confinement.
+    float border=max(abs(loc.x),abs(loc.y))-border_limit;
+    if(portrait<.5 && border> -1.55){
+        float across=abs(loc.x)>abs(loc.y)?p.y:p.x;
+        float ledge=smoothstep(-.96,-.61,border+.23*age);
+        float seam=abs(fract(across*.648+.211)-.5);
+        float joint=smoothstep(.43,.469,seam);
+        vec3 granite=mix(vec3(.184,.253,.267),stone,.474+.218*blot.g);
+        granite*=1.-.246*joint;
+        col=mix(col,granite,ledge);
+        col=mix(col,vec3(.914,.726,.397),.721*stroke(border+.12,.062)*(1.-joint));
+        float abyss=smoothstep(.0,.23,border);
+        vec3 ledge_color=mix(vec3(.056,.104,.131),sky_hue,.214+.157*summit.g);
+        ledge_color+=vec3(.183,.178,.149)*sky*smoothstep(.5,7.,border);
+        col=mix(col,ledge_color,abyss);
+    }
     col=air(col,p,0.,.514);
     float flash=flare_amount*(1.-smoothstep(.138,8.71,distance(p,flare)));
     EMISSION=col*vec3(.659,.721,.823)+vec3(.49,.32,.102)*flash+vec3(.148,.194,.254)*light;

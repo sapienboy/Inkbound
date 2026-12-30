@@ -27,16 +27,18 @@ var wave_name:String:
 var boss_name:String:
 	get:return GUARDIANS[act_index]
 
-func bounty()->float:return 2. if chapter>=3 else 4.
-
 func elite_drop(_v:Creature):
 	elite_kills+=1
-	if elite_kills%5==0 and kit.picked:prize(-1,true,"炼宝　")
+	if _v.ridge>=0:ridge.trophy(self,_v)
+	if elite_kills%5==0:
+		kit.dust+=1
+		if _v.ridge<0:notify("连破五将　·　灵砂 +1",1.23)
 
 func rest_weapons():
 	pass
 
 func transition():
+	ridge.transition()
 	# Called outside all attack and creature loops.
 	mobs.clear()
 	active.clear()
@@ -74,14 +76,14 @@ func begin_section():
 	next_pack=.0
 	last_intent=-1
 	energy=100.
-	hp=minf(100.,hp+30.)
+	var restored=heal(18.)
 	shield=2.
 	clearing=.471
 	chain_duration=2.24
 	medicine_left=.0
 	transit=true
 	advance_request=false
-	notify(chapter_text+"　·　气血 +30",2.1)
+	notify(chapter_text+("　·　气血 +%d"%ceili(restored) if restored>.0 else ""),2.1)
 
 func boon(which:int)->bool:
 	if which<0 or which>=3 or kit.gate<0 or kit.gate>4:return false
@@ -210,6 +212,7 @@ func wave_kind()->int:
 	return Road.wave(chapter,chap_time/Road.duration(chapter))
 
 func beast_id(v:Creature)->int:
+	if v.ridge>=0:return ridge.FIRST+v.ridge
 	if v.species>0:return v.species
 	if v.kind!=KING:return 28+v.kind
 	return (10 if v.aspect>=3 else 31)+v.aspect
@@ -226,7 +229,7 @@ func record_enemy(v:Creature):
 	studied_mobs[index]+=1
 
 func log_visible():
-	if first_seen.size()>=33:return
+	if first_seen.size()>=36:return
 	for unit in active:
 		if unit.alive and unit.delta<155. and not studied_mobs.has(beast_id(unit)):mark_species(unit)
 
@@ -293,12 +296,20 @@ func band():
 func form_pack(dt:float):
 	clearing=maxf(0.,clearing-dt)
 	if clearing>0.:return
+	if ridge.choice>=0 and not boss and remaining>.01:
+		# Clear the foreground for the duel without advancing its rewards
+		# or unleashing a backlog of spawns on exit.
+		next_wave=maxf(time+1.5,next_wave)
+		next_elite=maxf(time+3.5,next_elite)
+		next_pack=maxf(next_pack,.611)
+		trial_tick(dt)
+		return
 	next_pack-=dt
 	var q=ferocity
 	var style=wave_kind()
 	var local=Road.GROUPS[chapter%6]
 	if next_pack<=0.:
-		var n=9+floori(minf(12.,q*3.32))+(3 if fposmod(time,22.)>14.1 else 0)
+		var n=Road.wave_size(time)
 		if boss:n=ceili(n*.657)
 		var face=travel+rng.randf_range(-.97,.97) if motion>.24 and rng.randf()<.56 else rng.randf()*TAU
 		# Leave enough places for the next ambush or marked hunt.
@@ -313,7 +324,7 @@ func form_pack(dt:float):
 			var dist=(11.71 if mobs.size()<26 else 14.139)+rng.randf()*2.487
 			var spot=p+Vector2.from_angle(a)*dist
 			var unit:Creature
-			if time>6. and rng.randf()<minf(.337,.105+.048*q):
+			if time>6. and rng.randf()<minf(.337,.105+.048*q)*smoothstep(6.,33.,time):
 				var id=local[rng.randi_range(0,local.size()-1)]
 				if chapter>0 and i%5==0:id=rng.randi_range(1,8)
 				unit=special_foe(id,spot)
@@ -321,13 +332,16 @@ func form_pack(dt:float):
 				var bird_rate=.376 if style==2 else .128 if style in [3,4,5] else .184
 				unit=create(CROW if rng.randf()<bird_rate else FANG,spot)
 			if time>35. and unit.id%13==1:
-				unit.armor=minf(.487,.137+q*.067)
-				if unit.kind==FANG:unit.plated=true
+				var armor_ramp=smoothstep(35.,87.,time)
+				unit.armor=minf(.487,.137+q*.067)*armor_ramp
+				if unit.kind==FANG and armor_ramp>.47:unit.plated=true
 				unit.size*=1.155
-				unit.hp=roundi(unit.hp*1.68)
+				unit.hp=roundi(unit.hp*(1.+.68*armor_ramp))
 				unit.max_hp=unit.hp
-		next_pack=maxf(.294,.577-.078*q)*(.771 if mobs.size()<33 else 1.)/Road.STRENGTH[style]
-	if not boss and time>=next_wave:band()
+		next_pack+=Road.spacing(time,Road.flow(chapter,chap_time),mobs.size())
+	if not boss and time>=next_wave:
+		band()
+		next_elite=maxf(next_elite,time+2.41)
 	if not boss and time>=next_elite:
 		var here=p+Vector2.from_angle(rng.randf()*TAU)*10.481
 		var v:Creature
@@ -342,7 +356,7 @@ func form_pack(dt:float):
 			v=special_foe(id,here)
 		elite_entry(v)
 		chapter_steps+=1
-		next_elite+=maxf(10.,19.34-q*1.941)*(.84 if chapter>=3 else 1.)
+		next_elite+=maxf(10.,19.34-q*1.941)*lerpf(1.,.85,smoothstep(620.,990.,time))
 		if time<24.:notify("赤角现身　·　留意冲锋")
 	if remaining<=.001 and not boss:spawn_lord()
 	trial_tick(dt)

@@ -15,6 +15,8 @@ var atlas
 var weather=[]
 var garments=[]
 var hero_sheets=[]
+var motion=preload("res://scripts/render_motion.gd").new()
+var artist
 var silk=preload("res://scripts/silk_actor.gd").new()
 var beasts=preload("res://scripts/yao_cast.gd").new()
 var sun
@@ -66,7 +68,7 @@ func pigment(shader:Shader,is_scenery:bool=true)->ShaderMaterial:
 		weather.append(m)
 	return m
 
-func setup(valley):
+func setup(valley,live:bool=false,small:bool=false):
 	world=valley
 	climate.setup()
 	add_child(lens)
@@ -108,6 +110,8 @@ func setup(valley):
 	wind.setup(self)
 	land.material_override=snow
 	snow.set_shader_parameter("bridge_y",world.BRIDGE.y)
+	snow.set_shader_parameter("half_map",Layout.HALF)
+	snow.set_shader_parameter("border_limit",world.LIMIT)
 	snow.set_shader_parameter("watershed",layout.sheet(0))
 	land.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(land)
@@ -135,12 +139,18 @@ func setup(valley):
 			var square=QuadMesh.new()
 			square.size=Vector2(data.w,data.h)/20.
 			groups.create(self,k+str(idx),square,mat,157)
-	silk.install(self)
+	if live:enable_live(small)
+	silk.install(self,artist!=null)
 	beasts.install(self)
 	var quad=PlaneMesh.new()
 	quad.size=Vector2(2.,2.)
 	groups.create(self,"shadow",quad,pigment(STAMP,false),755,false)
 	groups.create(self,"sword",load("res://assets/mesh/sword.res"),tint,230,false)
+
+func enable_live(small:bool):
+	if artist or DisplayServer.get_name()=="headless":return
+	artist=preload("res://scripts/duelist.gd").new()
+	artist.install(self,small)
 
 func look(at:Vector2,width:float,height_ratio:float,height:float=0.):
 	eye=at
@@ -154,6 +164,7 @@ func look(at:Vector2,width:float,height_ratio:float,height:float=0.):
 	day.directional_shadow_max_distance=68. if banner else 82.
 
 func project(p:Vector2,z:float=0.)->Vector2:
+	if not banner and motion.smooth and p==motion.raw:p=motion.hero
 	var diff=p-eye
 	return Vector2(800.,450.)+Vector2(diff.x,-diff.y*slope-(z+world.terrain(p)-focus)*root)*(1600./zoom)
 
@@ -230,6 +241,18 @@ func stage():
 				for t in [-1.,1.]:lamps.append([p+Vector2(s*3.36,t*6.),2.028])
 
 
+# Static tint and shadow settings otherwise fan out to every material
+# on every frame. The uniforms that actually move still update each draw.
+var lighting_ready=false
+var prev_sun=Vector3.ZERO
+var prev_sky=Vector3.ZERO
+var prev_shadow=-1.
+var prev_glow=-1.
+var prev_fire=Vector2.INF
+var prev_tide=-1.
+var prev_wind=-1.
+var prev_portrait=false
+
 func begin(t:float,anchor:Vector2,is_title:bool=false,bustle:float=.0):
 	banner=is_title
 	now=t
@@ -248,36 +271,57 @@ func begin(t:float,anchor:Vector2,is_title:bool=false,bustle:float=.0):
 		snow.set_shader_parameter("watershed",layout.sheet(z))
 		snow.set_shader_parameter("bed",climate.snow[z])
 		day.look_at_from_position(climate.AZIMUTH[z],Vector3.ZERO)
+	var reset=not lighting_ready or update or prev_portrait!=banner
+	var colors=reset or prev_sun!=sun_hue or prev_sky!=sky_hue
+	var shadows=reset or dusk!=prev_shadow
+	var flames=reset or heat!=prev_glow or heat>0. and prev_fire!=burst
+	var flash=reset or climate.light!=prev_tide
+	var moving=reset or climate.wind!=prev_wind
 	for mat in weather:
 		mat.set_shader_parameter("eye",eye)
 		mat.set_shader_parameter("center",centre)
 		mat.set_shader_parameter("moment",season_clock)
-		mat.set_shader_parameter("dusk",dusk)
-		mat.set_shader_parameter("storm",climate.light)
-		mat.set_shader_parameter("district",z)
-		mat.set_shader_parameter("sun_hue",sun_hue)
-		mat.set_shader_parameter("sky_hue",sky_hue)
-		mat.set_shader_parameter("portrait",1. if banner else .0)
+		if shadows:mat.set_shader_parameter("dusk",dusk)
+		if flash:mat.set_shader_parameter("storm",climate.light)
+		if colors:
+			mat.set_shader_parameter("district",z)
+			mat.set_shader_parameter("sun_hue",sun_hue)
+			mat.set_shader_parameter("sky_hue",sky_hue)
+			mat.set_shader_parameter("portrait",1. if banner else .0)
 	snow.set_shader_parameter("altar",world.sites[region])
-	snow.set_shader_parameter("flare",burst)
-	snow.set_shader_parameter("flare_amount",heat)
+	if flames:
+		snow.set_shader_parameter("flare",burst)
+		snow.set_shader_parameter("flare_amount",heat)
 	for mat in painted:
 		mat.set_shader_parameter("care",centre)
-		mat.set_shader_parameter("portrait_mode",banner)
-		mat.set_shader_parameter("pitch",root/slope)
-		mat.set_shader_parameter("evening",dusk)
-		mat.set_shader_parameter("fire",burst)
-		mat.set_shader_parameter("strength",heat)
 		mat.set_shader_parameter("time_s",season_clock)
-		mat.set_shader_parameter("wind",climate.wind)
-		mat.set_shader_parameter("storm",climate.light)
-		mat.set_shader_parameter("district",z)
-		mat.set_shader_parameter("sun_hue",sun_hue)
-		mat.set_shader_parameter("sky_hue",sky_hue)
-	for mat in garments:
-		mat.set_shader_parameter("dusk",dusk)
-		mat.set_shader_parameter("flare",burst)
-		mat.set_shader_parameter("flash",heat)
+		if shadows:mat.set_shader_parameter("evening",dusk)
+		if flames:
+			mat.set_shader_parameter("fire",burst)
+			mat.set_shader_parameter("strength",heat)
+		if moving:mat.set_shader_parameter("wind",climate.wind)
+		if flash:mat.set_shader_parameter("storm",climate.light)
+		if colors:
+			mat.set_shader_parameter("portrait_mode",banner)
+			mat.set_shader_parameter("pitch",root/slope)
+			mat.set_shader_parameter("district",z)
+			mat.set_shader_parameter("sun_hue",sun_hue)
+			mat.set_shader_parameter("sky_hue",sky_hue)
+	if shadows or flames:
+		for mat in garments:
+			if shadows:mat.set_shader_parameter("dusk",dusk)
+			if flames:
+				mat.set_shader_parameter("flare",burst)
+				mat.set_shader_parameter("flash",heat)
+	lighting_ready=true
+	prev_portrait=banner
+	prev_sun=sun_hue
+	prev_sky=sky_hue
+	prev_shadow=dusk
+	prev_glow=heat
+	prev_fire=burst
+	prev_tide=climate.light
+	prev_wind=climate.wind
 	banks.show(self)
 	wind.time=season_clock
 	stage()
@@ -317,27 +361,31 @@ func showcase(t:float):
 	district=0
 	var pos=Vector2(-1.26,-2.68)
 	look(pos-Vector2(280.,-250./.416)*15.697/1600.,15.697,.416,world.terrain(pos))
+	heat=.0
+	motion.invalidate()
 	begin(t,pos,true)
-	demonstrate(t,pos,1.63)
+	if artist:artist.title_pose(self,t,pos)
+	else:demonstrate(t,pos,1.63)
 	groups.end()
 
-func fight(b,low:bool=false,outro:float=0.):
+func fight(b,low:bool=false,outro:float=0.,mix_weight:float=1.):
 	banner=false
+	motion.sample(b,mix_weight)
 	district=posmod(b.chapter,6)
 	var crowd=smoothstep(28.,86.,float(b.mobs.size()))
 	for mat in hero_sheets:mat.set_shader_parameter("hero_priority",crowd)
 	reduced=low
-	var f=b.time+outro*.49
-	var at=b.p+Vector2(.0,1.517)
+	var f=b.time-motion.delay+outro*.49
+	var at=motion.hero+Vector2(.0,1.517)
 	if not low:
-		at+=Vector2(sin(f*106.),cos(f*134.))*.268*b.shake
+		at+=Vector2(sin(f*51.7),cos(f*43.1))*.101*motion.shake
 		if b.won and b.boss:at+=(b.boss.pos-b.p)*.36*smoothstep(.0,.95,outro)
 	# Keep the center steady for pixel animation, with a restrained zoom on the large finishers.
 	var wide=32.0
 	if not low:
-		wide+=(1.042*sin(PI*b.ultimate/1.64) if b.volley.size()<4 else .453*smoothstep(.0,1.,b.time-b.last_cast_time)*clampf(b.ultimate/1.12+b.volley.size()-1-b.chain_index,.0,1.))-b.shake*.614
+		wide+=(1.042*sin(PI*b.ultimate/1.64) if b.volley.size()<4 else .453*smoothstep(.0,1.,b.time-b.last_cast_time)*clampf(b.ultimate/1.12+b.volley.size()-1-b.chain_index,.0,1.))-motion.shake*.32
 		if b.won:wide-=3.82*smoothstep(.0,.95,outro)
-	look(at,wide,.478,world.terrain(b.p))
+	look(at,wide,.478,world.terrain(motion.hero))
 	burst=b.origin
 	heat=0.
 	if b.ultimate>0. and b.ultimate_id==4:
@@ -345,7 +393,7 @@ func fight(b,low:bool=false,outro:float=0.):
 	elif not b.fire.is_empty():
 		burst=b.fire[-1].p
 		heat=.29
-	begin(f,b.p,false,crowd)
+	begin(f,motion.hero,false,crowd)
 	var crowded=b.kit.picked.size()>10 or b.events.size()>67
 	for e in b.fire:
 		var alpha=clampf(minf(e.age*8.,(e.life-e.age)*3.),.0,1.)
@@ -366,7 +414,7 @@ func fight(b,low:bool=false,outro:float=0.):
 	for v in b.mobs:
 		var q=v.pos-eye
 		if absf(q.x)>wide*.53+2.5 or q.y<-.628*wide-4.7 or q.y>.628*wide+3.1: continue
-		var id=v.species if v.species>0 else 28+v.kind
+		var id=34+v.ridge if v.ridge>=0 else v.species if v.species>0 else 28+v.kind
 		if v.kind==b.KING:id=(10 if v.aspect>=3 else 31)+v.aspect
 		beasts.draw(self,b,v,id,outro)
 	if not low:
@@ -374,23 +422,25 @@ func fight(b,low:bool=false,outro:float=0.):
 		for i in range(b.events.size()-1,-1,-1):
 			var e=b.events[i]
 			if e.name!="dash" and e.name!="ghost":continue
-			var u=clampf(e.age/e.life,0.,1.)
+			var u=clampf((e.age-motion.delay)/e.life,0.,1.)
 			var pos=e.p.lerp(e.q,1.-pow(1.-u,3.))
 			sprite("silk",pos,e.a,"dash" if e.name=="dash" else "back",u,.116,1.,0.,3.+(1.-u)*.821)
 			n+=1
 			if n==4:break
-	var frame_fraction=fposmod(f*.894,1.)
-	if b.pose=="run":frame_fraction=b.gait
-	elif b.pose!="idle":frame_fraction=clampf(b.pose_age/maxf(.01,b.pose_end),0.,.999)
-	var altitude=.344*sin(b.dash/.193*PI)+(.573 if b.ultimate_id==4 else .31)*sin(b.ultimate/1.64*PI)
 	var death=smoothstep(0.,.56,outro) if b.dead else .0
-	sprite("silk",b.p,b.facing,silk.motion(b),silk.timing(b,frame_fraction),altitude,1.,maxf(0.,b.red-.22)*3.,0.,death*.641)
+	if artist:artist.fight_pose(self,b,death,crowd)
+	else:
+		var frame_fraction=fposmod(f*.894,1.)
+		if b.pose=="run":frame_fraction=motion.gait
+		elif b.pose!="idle":frame_fraction=clampf((b.pose_age-motion.delay)/maxf(.01,b.pose_end),0.,.999)
+		sprite("silk",motion.hero,b.facing,silk.motion(b),silk.timing(b,frame_fraction),motion.lift,1.,maxf(0.,b.red-.22)*3.,0.,death*.641)
 	for blade in b.swords:
 		var prev=blade.pos-blade.prev
 		var ang=prev.angle() if prev.length_squared()>.0001 else blade.a
 		var tilt=atan2(blade.start_z-blade.end_z,maxf(1.,blade.p.distance_to(blade.q)))
 		var mat=Rig.turn(ang,tilt).scaled(Vector3.ONE*(.876 if blade.big else .547))
-		var tr=Vector3(blade.pos.x,blade.z,-blade.pos.y)-mat*Vector3(.904,0.,0.)
+		var point=blade.prev.lerp(blade.pos,motion.weight)
+		var tr=Vector3(point.x,blade.z,-point.y)-mat*Vector3(.904,0.,0.)
 		groups.place("sword",Transform3D(mat,tr))
 	groups.end()
 

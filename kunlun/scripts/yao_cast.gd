@@ -12,9 +12,9 @@ const SHADOW=[
 	Vector2(.727,.613),Vector2(.796,.419),Vector2(.813,.451),Vector2(.841,.57),
 	Vector2(.921,.713),Vector2(.782,.611),Vector2(1.231,1.118),Vector2(1.162,.824),
 	Vector2(1.108,.428),Vector2(.947,.512),Vector2(1.123,.633),
-	Vector2(2.032,1.115),Vector2(2.216,1.199),Vector2(2.493,1.826)]
+	Vector2(2.032,1.115),Vector2(2.216,1.199),Vector2(2.493,1.826),Vector2(1.565,.947),Vector2(1.293,.83),Vector2(.89,.72)]
 const RECOVERY=[.0,.436,.29,.543,.31,.278,.297,.291,.337,.36,.288,.71,.424,.617,.621,.593,
-	.26,.311,.437,.436,.273,.443,.377,.364,.387,.411,.528,.823,.436,.235,.36,.53,.496,.736]
+	.26,.311,.437,.436,.273,.443,.377,.364,.387,.411,.528,.823,.436,.235,.36,.53,.496,.736,.609,.571,.677]
 const GUARDIANS=[13,14,15,31,32,33]
 const LORD_SCALE=[1.052/2.84,1.036/2.71,1.079/1.296]
 var figures={}
@@ -35,6 +35,7 @@ func install(stage):
 		var columns=int(data.dir)*2
 		var regions=Image.create_from_data(columns,bytes.size()/(4*columns),false,Image.FORMAT_RGBA8,bytes)
 		mat.set_shader_parameter("regions",ImageTexture.create_from_image(regions))
+		if id>=34:mat.set_shader_parameter("density",data.density)
 		mat.set_shader_parameter("pivot",Vector2(data.w*.5,data.foot))
 		mesh.size=Vector2.ONE
 		data.erase("regions")
@@ -98,7 +99,7 @@ func begin(stage,b,low:bool):
 	if active_lord:
 		var mat=figures[active_lord].mat
 		mat.set_shader_parameter("veil",true)
-		mat.set_shader_parameter("player",stage.world.xyz(b.p,1.222))
+		mat.set_shader_parameter("player",stage.world.xyz(stage.motion.hero,1.222))
 		var light=.0
 		if b.boss and b.boss_enraged:
 			light=.794 if low else .711+.14*sin(b.time*5.441)
@@ -135,10 +136,10 @@ func draw(stage,b,v,id:int,outro:float):
 	var age=b.time-(cue.end if cue else v.action_time)
 	var collapse=clampf(v.dying/.303,.0,1.)
 	if outro>.0 and b.won:collapse=maxf(collapse,smoothstep(.0,.62,outro))
-	if collapse>.0 or v.stun>.0:
+	if collapse>.0 or (v.stun>.0 and v.ridge<0):
 		mode="hurt"
 		u=collapse if collapse>.0 else .47
-	elif id>=31 and b.boss_enraged and v.ward>.0 and v.attack_count==0:
+	elif id in [31,32,33] and b.boss_enraged and v.ward>.0 and v.attack_count==0:
 		mode="flare"
 		u=clampf((.763-v.ward)/.38,.0,1.)
 	elif v.leap>.0:
@@ -170,14 +171,14 @@ func draw(stage,b,v,id:int,outro:float):
 				if a.owner==v and a.shape==b.VOLCANO:variant=2
 		if variant:mode+=str(variant+1)
 	var size=v.size*(1.-smoothstep(.34,1.,collapse)*.86)
-	if id>=31:size*=LORD_SCALE[id-31]
+	if id in [31,32,33]:size*=LORD_SCALE[id-31]
 	var lift=v.lift
 	var flying=v.kind==b.CROW or id==31
 	if flying:lift+=v.eye+.149*sin(stage.now*5.617+v.id)
-	var flash=clampf(v.recoil*(4.33 if v.kind==b.KING else 7.74),.0,1.)
+	var flash=clampf(v.recoil*(4.33 if v.kind==b.KING else 3.07 if v.ridge>=0 else 7.74),.0,1.)
 	var tint=2. if v.chill>.01 else 1. if v.champion or v.kind==b.KING and b.boss_enraged else .0
 	var tilt=collapse*(1.98 if v.id%2 else -1.98)*(.34 if v.kind==b.KING else 1.)
-	place(stage,id,v.pos,heading,mode,u,lift,size,flash,tint,tilt,flying,v.id)
+	place(stage,id,stage.motion.enemy(v),heading,mode,u,lift,size,flash,tint,tilt,flying,v.id)
 
 func place(stage,id:int,at:Vector2,heading:float,mode:String,u:float,lift:float,scale:float,flash:float,tint:float,tilt:float,flying:bool,serial:int=-1):
 	var art=figures[id]

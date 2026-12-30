@@ -175,15 +175,16 @@ func pack(sheet:Image,meta:Dictionary)->Image:
 func render(id:int):
 	var rig=rigs[id]
 	var directions=16 if id in FULL_TURN else 9
-	var base=20.
+	var base=27. if id>=34 else 20.
 	var lord=id in [13,14,15,31,32,33]
 	var elite=id in [9,10,11,12] or id>=24
-	var cell=Vector2i(310,280) if id==33 else Vector2i(276,240) if lord else Vector2i(160,144) if elite else Vector2i(112,112)
+	var cell=Vector2i(226,216) if id>=34 else Vector2i(310,280) if id==33 else Vector2i(276,240) if lord else Vector2i(160,144) if elite else Vector2i(112,112)
 	var foot=cell.y/2 if id in [4,8,21,23,29,31] else roundi(cell.y*.735)
 	var layout=[10,5,4,3,4,4,4,4] if lord else [10,5,3,3] if elite else [8,4,3,2]
 	if id in [28,29]:layout=[12,5,5,3]
 	if id==30:layout=[10,5,5,3,5,4]
 	if id>=31:layout=[10,6,5,3,6,5,4]
+	if id>=34:layout=[12,7,7,4]
 	var lens=SubViewport.new()
 	var target=Vector2i(cell.x*directions,cell.y)
 	lens.own_world_3d=true
@@ -273,6 +274,7 @@ func render(id:int):
 	stain(sheet,id)
 	var file=OUT+"yao_%02d.png"%id
 	var meta={"sheet":file,"w":width,"h":height,"foot":pivot,"clips":table,"dir":directions}
+	if id>=34:meta.density=base
 	if not sockets.is_empty():meta["sockets"]=Marshalls.raw_to_base64(sockets)
 	var atlas=pack(sheet,meta)
 	var error=atlas.save_png(file)
@@ -337,7 +339,7 @@ func catalog():
 	var proof=Image.create(cols*224,ceilf(metadata.size()/float(cols))*192,false,Image.FORMAT_RGBA8)
 	proof.fill(Color("8ca3ad"))
 	var index=0
-	for id in range(1,34):
+	for id in range(1,37):
 		if str(id) not in metadata:continue
 		var path=ProjectSettings.globalize_path(OUT+"icon_%02d.png"%id)
 		var shot=Image.load_from_file(path)

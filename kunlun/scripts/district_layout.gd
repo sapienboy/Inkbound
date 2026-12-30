@@ -4,9 +4,9 @@ extends RefCounted
 ## passive: the caller decides movement speed, hazards and passability.
 enum { LAND, ROAD, SHALLOW, RIVER, GROVE, ALTAR, BRIDGE }
 const MAPS=["pass","groves","ridge","ferry","temple","summit"]
-const SIZE=768
+const HALF=168.
 const SCALE=4.
-const HALF=96.
+const SIZE=1344
 const ARCH=Vector2(-.94,19.5)
 const PATH="res://assets/seasons/routes/"
 const DRY=Vector3(.0,.0,.502)

@@ -16,10 +16,21 @@ func raised(axis:Vector2)->Vector2:
 	return Vector2(axis.x,-axis.y*d).normalized()
 
 func shard(a:Vector2,m:Vector2,z:Vector2,c:Color,k:float=1.):
-	draw_primitive(PackedVector2Array([a,m,z]),PackedColorArray([fade(c,k)]),PackedVector2Array())
+	if k*amount<.021:return
+	triangle[0]=a
+	triangle[1]=m
+	triangle[2]=z
+	one_ink[0]=fade(c,k)
+	draw_primitive(triangle,one_ink,no_uv)
 
 func facet(a:Vector2,x:Vector2,z:Vector2,y:Vector2,c:Color,k:float):
-	draw_primitive(PackedVector2Array([a,x,z,y]),PackedColorArray([fade(c,k)]),PackedVector2Array())
+	if k*amount<.021:return
+	quad[0]=a
+	quad[1]=x
+	quad[2]=z
+	quad[3]=y
+	one_ink[0]=fade(c,k)
+	draw_primitive(quad,one_ink,no_uv)
 
 func burnish(a:Vector2,z:Vector2,w:float,c:Color,light:Color,k:float):
 	splinter(a,z,w*1.39,fade(INK,.76*k),.44)
@@ -132,8 +143,8 @@ func stag(q:Relic.Cast):
 	var f=posmod(floori(20.*age),10)
 	var source=Rect2(128.*f,128.*direction,128.,128.)
 	var size=(3.391 if crowded and not leading else 3.741)*pp
-	var foot=project(q.pos)
-	var center=project(q.pos,1.147)
+	var foot=project(view.motion.relic(q))
+	var center=project(view.motion.relic(q),1.147)
 	var tint=clampf(8.*(1.-age),.0,1.)
 	var axis=raised(q.direction)
 	var flank=axis.orthogonal()
@@ -142,7 +153,7 @@ func stag(q:Relic.Cast):
 		glow(center,size*.46,size*.33,JADE,.471*tint)
 		for signum in [-1.,1.]:
 			var tail=center-axis*17.+flank*8.*signum
-			var end=project(q.base.lerp(q.pos,.661),.857)
+			var end=project(q.base.lerp(view.motion.relic(q),.661),.857)
 			burnish(end,tail,1.468,JADE,MINT,tint*.88)
 		if q.big and age>.094:
 			dab(MaterialMark.ICE,foot-axis*17.,Vector2(47.,28.),fposmod(age*4.,1.),.613*tint)
@@ -256,8 +267,8 @@ func fox_mask(q:Relic.Cast):
 
 
 func live_craft(q:Relic.Cast):
-	var u=clampf(q.age/maxf(.001,q.life),.0,1.)
-	var pt=project(q.pos,.987)
+	var u=clampf((q.age-lag)/maxf(.001,q.life),.0,1.)
+	var pt=project(view.motion.relic(q),.987)
 	var dir=raised(q.direction)
 	var side=dir.orthogonal()
 	var s=1.159 if q.big else .941
@@ -267,7 +278,7 @@ func live_craft(q:Relic.Cast):
 		Relic.SPIKE:
 			if not spare:
 				if q.phase:
-					dab(MaterialMark.ICE,project(q.pos)+Vector2.UP*14.,Vector2.ONE*(45.+21.*u),u,.984)
+					dab(MaterialMark.ICE,project(view.motion.relic(q))+Vector2.UP*14.,Vector2.ONE*(45.+21.*u),u,.984)
 				else:
 					dab(MaterialMark.SILK,pt-dir*18.,Vector2(44.,17.),u,.81,a)
 			var core=pt-dir*9.
@@ -279,7 +290,7 @@ func live_craft(q:Relic.Cast):
 				shard(edge,edge-dir*7.+side*j*6.,pt,JADE)
 			splinter(core,tip,1.736,fade(WHITE,.959))
 			if q.big or featured:relic_pose(q.id,pt,55. if q.big else 42.,dir.angle()-1.067,q.age,.904)
-			if q.phase:ellipse(project(q.pos),q.radius*pp*.7,d,fade(ICE,.67),1.12,.0,TAU,17)
+			if q.phase:ellipse(project(view.motion.relic(q)),q.radius*pp*.7,d,fade(ICE,.67),1.12,.0,TAU,17)
 		Relic.HOOK:
 			var anchor=project(q.base,.948)
 			var rim=pt+dir*2.
@@ -298,10 +309,10 @@ func live_craft(q:Relic.Cast):
 			if q.big or featured:relic_pose(q.id,pt,62. if q.big else 44.,a-1.492,q.age,1.)
 			if q.phase and not small:
 				if not spare:
-					var fall=project(q.pos)+Vector2.UP*11.
+					var fall=project(view.motion.relic(q))+Vector2.UP*11.
 					dab(MaterialMark.CREST,fall,Vector2(82.,65.),clampf((u-.4)*1.61,.0,1.),.961)
 				glint(rim,8.,PALE,1.,a)
-				var front=project(q.pos)
+				var front=project(view.motion.relic(q))
 				for j in [-1.,1.]:
 					var crest=front+side*j*18.+dir*18.
 					burnish(front,crest,4.177,JADE,ICE,.912)
@@ -309,7 +320,7 @@ func live_craft(q:Relic.Cast):
 		Relic.KILN:
 			var size=6.137+q.charge*.044
 			var start=project(q.base,1.11)
-			pt=project(q.pos,1.11+sin(u*PI)*2.356)
+			pt=project(view.motion.relic(q),1.11+sin(u*PI)*2.356)
 			if q.big and forged.has(q.id):
 				pt+=(forged[q.id]-start)*(1.-u)
 				if not spare:
@@ -408,7 +419,7 @@ func live_craft(q:Relic.Cast):
 		Relic.BANNER:
 			var fly=raised(q.pos.direction_to(q.end))
 			if fly==Vector2.ZERO:fly=Vector2.UP
-			pt=project(q.pos,1.136+.246*sin(u*6.28))
+			pt=project(view.motion.relic(q),1.136+.246*sin(u*6.28))
 			var tail=pt-fly*26.+fly.orthogonal()*sin(q.mode+u*13.)*8.213
 			if q.big and forged.has(q.id) and not spare:
 				var base=forged[q.id]
@@ -433,7 +444,7 @@ func live_craft(q:Relic.Cast):
 				relic_pose(q.id,project(q.base,.592+.411*rise),size,q.direction.x*.198,q.age,k)
 		Relic.BASKET:
 			var lift=.264 if small else .396+.137*sin(t*5.11+q.base.y)
-			pt=project(q.pos,.816+sin(q.age/.285*PI)*2.48 if q.phase==0 else lift)
+			pt=project(view.motion.relic(q),.816+sin(q.age/.285*PI)*2.48 if q.phase==0 else lift)
 			if q.big and not q.phase and forged.has(q.id):
 				var throw_age=clampf(q.age/.285,.0,1.)
 				pt+=(forged[q.id]-project(q.base,.816))*(1.-throw_age)
@@ -441,7 +452,7 @@ func live_craft(q:Relic.Cast):
 					var tail=pt.lerp(forged[q.id],.353)
 					splinter(tail,pt,2.346,fade(PLUM,.769))
 			if q.phase:
-				var base=project(q.pos)
+				var base=project(view.motion.relic(q))
 				ellipse(base,8.,d,fade(INK,.813),2.39,.0,TAU,14)
 				ellipse(base,8.,d,fade(GOLD,.994),1.18,.0,TAU,14)
 				draw_line(pt,base,fade(MINT,.786))
@@ -471,7 +482,7 @@ func live_craft(q:Relic.Cast):
 			var upper=MARINE if cold else MULBERRY
 			var turn=raised(q.direction+q.direction.orthogonal()*cos(u*PI)*(-.638 if not cold else .638))
 			var normal=turn.orthogonal()
-			pt=project(q.pos,1.113+sin(u*PI)*.647)
+			pt=project(view.motion.relic(q),1.113+sin(u*PI)*.647)
 			if small and leading:
 				still_prop(SmallProp.YIN if cold else SmallProp.YANG,pt,41.*s,1.,turn.angle())
 				return
@@ -500,9 +511,9 @@ func live_craft(q:Relic.Cast):
 			draw_circle(head-turn*4.,1.131,fade(INK,1.))
 		Relic.BAMBOO:bamboo(q)
 		Relic.BOOTS:
-			var base=project(q.base.lerp(q.pos,.374),.761)
+			var base=project(q.base.lerp(view.motion.relic(q),.374),.761)
 			if not spare:
-				dab(MaterialMark.STEAM,project(q.pos)-dir*9.,Vector2(54.,31.),u,.88)
+				dab(MaterialMark.STEAM,project(view.motion.relic(q))-dir*9.,Vector2(54.,31.),u,.88)
 				dab(MaterialMark.WIND,pt-dir*11.,Vector2(56.,51.),u,.932,a)
 			hollow_arc(pt-dir*16.,26.776,a-1.224,2.45,5.11 if spare else 2.34,LAGOON,MINT,.839)
 			burnish(base,pt,2.43,ICE,WHITE,.846)

@@ -102,7 +102,7 @@ def source_pack():
     with ZipFile(source) as archive:
         check_zip(archive)
         require(archive.comment.decode()==git('rev-parse','HEAD'), '源代码提交不一致')
-        for item in ['kunlun/project.godot','kunlun/assets/sprites/atlas.json','kunlun/scripts/game.gd','art/swordplay.blend','art/icons/vault.blend','art/ancients.blend','kunlun/assets/court/insights.png','kunlun/assets/court/boons.png','kunlun/assets/sound/score/rush.ogg','kunlun/assets/Earshot-notices.txt','tools/shortcut.vbs','kunlun/scripts/easy_play.gd','docs/press/gate.png','docs/press/streak.png','docs/press/choice.png','README.md']:
+        for item in ['kunlun/project.godot','kunlun/assets/sprites/atlas.json','kunlun/scripts/game.gd','art/swordplay.blend','art/icons/vault.blend','art/ancients.blend','art/wardens.blend','kunlun/assets/swordplay/duelist.res','kunlun/assets/yao/yao_36.png','kunlun/scripts/ridge.gd','kunlun/scripts/gpu_brush.gd','kunlun/shaders/strike_spray.gdshader','kunlun/shaders/weather_ink.gdshader','kunlun/assets/court/insights.png','kunlun/assets/court/boons.png','kunlun/assets/sound/score/rush.ogg','kunlun/assets/Earshot-notices.txt','tools/shortcut.vbs','kunlun/scripts/easy_play.gd','docs/press/gate.png','docs/press/streak.png','docs/press/hd-choice.png','docs/press/ridge-fight.png','docs/press/ridge-map.png','docs/press/ridge-stats.png','README.md']:
             require(archive.read(PREFIX+'/'+item)==(ROOT/item).read_bytes(), '源码包文件有异 '+item)
     require((DIST / (PREFIX + '-Gameplay.mp4')).stat().st_size > 1000000, '缺少演示视频')
     files=sorted(DIST.glob(PREFIX+'-*'))

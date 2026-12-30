@@ -11,6 +11,7 @@ uniform float moment;
 uniform int district=0;
 uniform float arrival=.0;
 uniform float blur;
+uniform float sample_scale=1.;
 uniform sampler2D rice : repeat_enable,filter_linear;
 void fragment(){
     vec2 uv=UV;
@@ -22,7 +23,7 @@ void fragment(){
     if(z>.008){
        // Access the built-in canvas texture directly. Passing TEXTURE as a
        // sampler argument is unsupported by the headless shader compiler.
-       vec2 tap=TEXTURE_PIXEL_SIZE*(.922+z*5.476);
+       vec2 tap=TEXTURE_PIXEL_SIZE*(.922+z*4.67)*sample_scale;
        vec3 m=rgb*.188;
        m+=texture(TEXTURE,uv+tap*vec2(1.,0.)).rgb*.085;
        m+=texture(TEXTURE,uv+tap*vec2(-1.,0.)).rgb*.085;
@@ -47,7 +48,7 @@ void fragment(){
     out_rgb*=1.-impact*.234*(1.-vermilion);
     out_rgb+=vec3(.038,.031,.024)*(texture(rice,uv*vec2(1.53,.91)).a-.51);
     // Selective luminous diffusion. Warm lanterns separate from cold stone.
-    vec2 dx=TEXTURE_PIXEL_SIZE*3.97;
+    vec2 dx=TEXTURE_PIXEL_SIZE*(3.97*sample_scale);
     vec3 lamp=rgb*.292;
     lamp+=texture(TEXTURE,uv+dx).rgb*.177;
     lamp+=texture(TEXTURE,uv-dx).rgb*.177;

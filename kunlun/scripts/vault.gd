@@ -143,7 +143,7 @@ func answer_target(b,id:int,here:Vector2,reach:float):
 
 func cast(b,id:int,big:bool):
 	var tier:int=b.kit.level[id]
-	var strong=(1.+b.kit.rank*.093+maxi(0,tier-1)*.139)*(1.87 if big else 1.)
+	var strong=(1.+b.kit.rank*.093+clampi(tier-1,0,2)*.139)*(1.87 if big else 1.)
 	var area:float=b.kit.stat.area
 	var here:Vector2=b.p
 	var reach_limit=10.4 if id==WINE else 14.49 if id==LOT else 16.8
@@ -295,12 +295,12 @@ func cast(b,id:int,big:bool):
 				q.mode=0 if fish_cold else 1
 				fish_cold=not fish_cold
 		WINE:
-			var n=(6 if big else 2 if plus else 1)+(1 if perfect and b.hp<=50. else 0)
+			var n=(6 if big else 2 if plus else 1)+(1 if perfect and b.hp<=b.max_hp*.5 else 0)
 			for j in n:
 				var q=reserve(id,tier,big,here,aim,strong,2.66*area,.091+.115*j)
 				if not j:q.target=reply
 				q.mode=j%2
-				q.charge=clampf(1.-b.hp*.01,.0,1.)
+				q.charge=clampf(1.-b.hp/b.max_hp,.0,1.)
 		BAMBOO:
 			for j in (3 if big else 1):
 				var at=aim+dir*(j-1 if big else 0.)*3.16
@@ -435,7 +435,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 	var a=q.direction.angle()
 	var force=q.strong
 	var big=q.big
-	var perfect=q.tier==3
+	var perfect=q.tier>=3
 	var elapsed=q.age>=q.life-.0001
 	var u=minf(1.,q.age/maxf(.001,q.life))
 	match id:

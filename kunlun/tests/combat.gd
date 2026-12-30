@@ -115,10 +115,10 @@ func support():
 	assert(b.lotus_health>=8. and b.hp>hp)
 	print("Echo, parry, lotus healing PASS")
 func _initialize():
-	for level in [1,2,3]:
+	for level in [1,2,3,4,5]:
 		for id in range(18):attack(id,level)
 	all_together()
 	styles()
 	support()
-	print("PASS 18 normal and 18 ultimate attacks × 3 grades + all 42 together")
+	print("PASS 18 normal and 18 ultimate attacks × 5 grades + all 42 together")
 	quit()

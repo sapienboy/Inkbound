@@ -1,7 +1,8 @@
-"""Author the 33 living ink figures, in Blender 4.4 (Z up, forward X).
+"""Author the 36 living ink figures, in Blender 4.4 (Z up, forward X).
 Full rebuild: blender -b --factory-startup --python-exit-code 1 -P authoring/yao_build.py
 Run once without args for menagerie.blend (1..15), then -- pacts for pacts.blend (16..27).
 The -- native option builds the new wolf, raven and horned charger in native.blend (28..30).
+Use -- wardens for the three ridge challengers in wardens.blend (34..36).
 Use -- ancients for the raven, moon wolf and mountain lord in ancients.blend (31..33).
 Bake each collection in Godot before producing the next binary export.
 Use -- followed by ids for a scratch preview, or -- source to export edited original parts.
@@ -20,14 +21,14 @@ root=here.parent
 outdir=root/'review'
 outdir.mkdir(exist_ok=True)
 exec(compile((here/'mesh_primitives.py').read_text('utf8'),'mesh_primitives.py','exec'))
-for sheet in ('yao_common.py','yao_animals.py','yao_elites.py','yao_lords.py','yao_regions.py','yao_captains.py','yao_native.py','yao_ancients.py'):
+for sheet in ('yao_common.py','yao_animals.py','yao_elites.py','yao_lords.py','yao_regions.py','yao_captains.py','yao_native.py','yao_ancients.py','yao_wardens.py'):
     filename=here/sheet
     if filename.exists():exec(compile(filename.read_text('utf8'),sheet,'exec'))
 
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-pack=next((group_id for group_id in ('pacts','native','ancients') if group_id in args),'menagerie')
+pack=next((group_id for group_id in ('pacts','native','ancients','wardens') if group_id in args),'menagerie')
 if pack in args:args.remove(pack)
-ids={'menagerie':range(1,16),'pacts':range(16,28),'native':range(28,31),'ancients':range(31,34)}[pack]
+ids={'menagerie':range(1,16),'pacts':range(16,28),'native':range(28,31),'ancients':range(31,34),'wardens':range(34,37)}[pack]
 file=root/'art'/(pack+'.blend')
 if 'source' in args:
     bpy.ops.wm.open_mainfile(filepath=str(file),load_ui=False,use_scripts=False)

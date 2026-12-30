@@ -436,6 +436,7 @@ func _can_land(a:GroundAttack)->bool:
 	return true
 
 func wild_imminent()->bool:
+	if ridge.imminent(self):return true
 	for a:GroundAttack in wild_casts:
 		if not a.live() or a.damage<=0:continue
 		if not a.resolved and (not a.owner.alive or a.owner.stun>0.):continue

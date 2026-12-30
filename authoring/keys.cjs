@@ -11,10 +11,37 @@ const scan=`
 from PIL import Image
 import sys
 im=Image.open(sys.argv[1]).convert('RGB')
-pts=[(x,y) for y in range(401,497) for x in range(481,610) if all(abs(a-b)<6 for a,b in zip(im.getpixel((x,y)),(159,53,38)))]
-assert len(pts)>125,('no map',len(pts))
+# The dashed route shares the marker's red. Retain pixels whose
+# six-pixel cross and diagonals are inside the solid 8px player disc.
+def red(x,y):
+    return sum(abs(a-b) for a,b in zip(im.getpixel((x,y)),(159,53,38))) < 35
+taps=[(-6,0),(6,0),(0,-6),(0,6),(4,4),(-4,-4),(-4,4),(4,-4)]
+pts=[(x,y) for y in range(401,497) for x in range(481,610) if red(x,y) and all(red(x+i,y+j) for i,j in taps)]
+# If a drop arrived during the hold, the choice overlay intercepts M.
+# Identify the two card tabs and the dark reroll button on this 1600x900 view.
+if not pts and all(sum(abs(a-b) for a,b in zip(im.getpixel(q),(18,38,51)))<24 for q in [(650,282),(1038,282),(550,710)]):
+    print('offer')
+    sys.exit(0)
+assert 2<=len(pts)<=29,('no unique player marker',len(pts))
 print(*(round(sum(a)/len(a),3) for a in zip(*pts)))
 `
+async function readMarker(page,name,allowOffer=true){
+ const file=path.join(here,(process.env.URL?'net-':'local-')+name+'.png')
+ await page.screenshot({path:file,timeout:22000})
+ const p=spawnSync('python',['-c',scan,file],{encoding:'utf8',windowsHide:true})
+ assert.equal(p.status,0,name+': '+p.stderr)
+ if(allowOffer&&p.stdout.trim()==='offer'){
+   // Keep the same run and offer. This does not grant equipment or move the player.
+   await page.mouse.click(335,723)
+   await page.waitForTimeout(156)
+   await page.keyboard.press('m')
+   await page.waitForTimeout(695)
+   return readMarker(page,name+'-after-offer',false)
+ }
+ const pair=p.stdout.trim().split(' ').map(Number)
+ assert.ok(pair.length===2&&pair.every(Number.isFinite),name+' not a map')
+ return pair
+}
 async function run(){
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--autoplay-policy=no-user-gesture-required']})
  try{
@@ -28,18 +55,21 @@ async function run(){
    await page.locator('#status').waitFor({state:'hidden',timeout:64000})
    await page.waitForTimeout(1299)
    await page.mouse.click(266,549)
-   await page.waitForTimeout(238)
+   // Compare two captures of the same run. The map now covers four
+   // times the area, so measure its origin at the current display scale.
+   await page.waitForTimeout(186)
+   await page.keyboard.press('m')
+   await page.waitForTimeout(694)
+   const [x0,y0]=await readMarker(page,suffix+'-origin')
+   await page.keyboard.press('m')
+   await page.waitForTimeout(96)
    await page.keyboard.down(suffix)
-   await page.waitForTimeout(606)
+   await page.waitForTimeout(801)
    await page.keyboard.press('m')
    await page.keyboard.up(suffix)
-   await page.waitForTimeout(433)
-   const file=path.join(here,(process.env.URL?'net-':'local-')+suffix+'.png')
-   await page.screenshot({path:file,timeout:13000})
-   const p=spawnSync('python',['-c',scan,file],{encoding:'utf8',windowsHide:true})
-   assert.equal(p.status,0,p.stderr)
-   const [x,y]=p.stdout.trim().split(' ').map(Number)
-   const dx=x-545,dy=y-450
+   await page.waitForTimeout(671)
+   const [x,y]=await readMarker(page,suffix)
+   const dx=x-x0,dy=y-y0
    console.log('KEY',suffix,'rendered movement',dx.toFixed(2),dy.toFixed(2))
    const [sx,sy]=[[0,-1],[-1,0],[0,1],[1,0]][['w','a','s','d','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].indexOf(suffix)%4]
    assert.ok(sx*dx+sy*dy>3.5&&Math.abs(sx*dy-sy*dx)<5)

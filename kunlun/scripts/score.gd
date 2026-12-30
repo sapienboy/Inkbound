@@ -29,7 +29,7 @@ func _ready():
 func hush(group:Array):
 	for v in group:
 		if v.playing or v.stream_paused:v.stop()
-		v.volume_db= -70.
+		if v.volume_db!= -70.:v.volume_db= -70.
 
 func stop_all():
 	hush(songs)

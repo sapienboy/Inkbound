@@ -13,16 +13,15 @@ func vault_layer(lead:int,busy:bool):
 	var seen_hits=0
 	var pairs=0
 	var trails=0
-	var max_spells=(5 if small else 8) if busy else 22
-	var max_marks=(6 if small else 10) if busy else 42
+	var max_spells=(5 if small else 6 if packed_scene else 8) if busy else 22
+	var max_marks=(6 if small else 7 if packed_scene else 10) if busy else 42
 	amount=1.
 	ink_room=0 if small else 2 if busy else 14
 	lead_room=0 if small else 11 if busy else 28
-	for e in b.events:
-		if e.name=="ultimate":
-			leading=e.id==lead
-			amount=1. if leading else .43 if busy else .68
-			rising(e,lead)
+	for e in cast_events:
+		leading=e.id==lead
+		amount=1. if leading else .43 if busy else .68
+		rising(e,lead)
 	# A formation of fish and a row of thrown petals should leave room for
 	# the next weapon. All collectible blossoms and protective walls remain.
 	for j in range(b.vault.casts.size()-1,-1,-1):
@@ -33,11 +32,11 @@ func vault_layer(lead:int,busy:bool):
 		var defend=q.id==Relic.SHIELD
 		var space=busy and not focus and not pickup and not defend
 		if space and count_other>=max_spells:continue
-		if not visible_point(project(q.pos),212.):continue
+		if not visible_point(project(q.pos),107. if space else 212.):continue
 		if space:
 			var bit=1<<(q.id-Relic.HALBERD)
 			if seen_casts&bit:
-				if small or twins&bit:continue
+				if small or twins&bit or packed_scene and count_other>=3:continue
 				twins|=bit
 			seen_casts|=bit
 			count_other+=1
@@ -52,8 +51,7 @@ func vault_layer(lead:int,busy:bool):
 	# ticks, then fragment outwards, without extending simulation hit-stop.
 	var impacts=0
 	var limit=0 if small else 2 if busy else 5
-	for i in range(b.events.size()-1,-1,-1):
-		var e=b.events[i]
+	for e in mark_events:
 		if e.name=="hit" and e.id==lead and lead>=Relic.HALBERD and lead<=Relic.COMPASS and impacts<limit:
 			leading=true
 			spare=false
@@ -72,12 +70,12 @@ func vault_layer(lead:int,busy:bool):
 			if e.id!=Relic.BRUSH:
 				var bit=1<<(e.id-Relic.HALBERD)
 				if seen_hits&bit:
-					if small or pairs&bit:continue
+					if small or pairs&bit or packed_scene and trails>=3:continue
 					pairs|=bit
 				seen_hits|=bit
 		if not focus:trails+=1
 		if small:amount*=.86
-		after_craft(e,clampf(e.age/e.life,.0,1.))
+		after_craft(e,clampf((e.age-lag)/e.life,.0,1.))
 	amount=1.
 	spare=false
 	leading=false

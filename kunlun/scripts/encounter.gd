@@ -19,6 +19,7 @@ class Creature:
 	var id:int
 	var kind:int
 	var species=0
+	var ridge=-1
 	var vigor_until=.0
 	var cast_life=.0
 	var action_time=-10.
@@ -65,6 +66,7 @@ class Creature:
 	var eye:float:
 		get:return eye_level if eye_level>0. else EYES[kind]
 
+var ridge=preload("res://scripts/ridge.gd").new()
 var rng=RandomNumberGenerator.new()
 var world:Land
 var kit:Gear
@@ -75,6 +77,14 @@ var travel=.04
 var momentum=Vector2.ZERO
 var push=Vector2.ZERO
 var hp=100.
+var max_hp:int:
+	get:return Gear.life_at(kit.grade)
+var defense:float:
+	get:return clampf(kit.stat.guard+(kit.stat.still if kit.still_time>1. else .0),.0,.621)
+const HERB_CHANCE=[.0075,.013,.09]
+const HERB_LIFE=18.
+const HERB_HEAL=12.
+var drops=RandomNumberGenerator.new()
 var energy=65.
 var dash=0.
 var dash_cd=0.
@@ -130,7 +140,7 @@ var mushrooms=0
 var foraged=0
 var medicine_left=.0
 var herb_spot=Vector2.ZERO
-var herbs_next=22.
+var herbs_next=.0
 var shard_cd=.0
 var attack_pause_until=.0
 var in_volley=false
@@ -150,11 +160,12 @@ var aim_site=-1
 var remaining:float:
 	get:return maxf(0.,kit.boss_at-time)
 var power:float:
-	get:return kit.power(boss!=null)+(kit.stat.risk if hp<40. else 0.)
+	get:return kit.power(boss!=null)+(kit.stat.risk if hp<max_hp*.4 else 0.)
 
 func _init(the_land:Land,run_seed:int):
 	world=the_land
 	seed_value=run_seed
+	drops.seed=run_seed^0x453a4e83
 	kit=Gear.new(run_seed)
 	rng.seed=run_seed
 	for i in 37:
@@ -210,6 +221,9 @@ func hit_player(damage:int,angle:float,cause:int):
 	if shield>0. or dash>0.:
 		blocks[0 if dash>0. else 1]+=1
 		return
+	if ridge.parry(self):
+		blocks[2]+=1
+		return
 	if spend_spring():
 		blocks[2]+=1
 		sounds.append("ward")
@@ -223,9 +237,7 @@ func hit_player(damage:int,angle:float,cause:int):
 		shield=.842
 		fx("gift",p,.459,.0,2.415,3)
 		return
-	var scaling=1.+.029*(furor-1)+ferocity*.039
-	var block_rate=kit.stat.guard+(kit.stat.still if kit.still_time>1. else .0)
-	var amount=maxi(1,roundi(damage*scaling*(1.-clampf(block_rate,0.,.621))))
+	var amount=maxi(1,roundi(damage*Road.damage_scale(time)*(1.-defense)))
 	hp=maxf(.0,hp-amount)
 	got_hit[cause]+=1
 	hurt_sum[cause]+=amount
@@ -241,7 +253,7 @@ func hit_player(damage:int,angle:float,cause:int):
 	fx("hurt",p,.314,angle,1.,2,true,Vector2.ZERO,1.17)
 	if hp<=0 and 5 in kit.boons and not reborn:
 		reborn=true
-		hp=100.
+		hp=float(max_hp)
 		shield=2.1
 		energy=100.
 		for enemy in active:
@@ -308,7 +320,6 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 		if won:message_left=0.
 		fx("vanish",v.pos,1.1,angle,7.,id,true)
 	elif v.kind==ELITE:
-		hp=minf(100.,hp+bounty())
 		elite_drop(v)
 		pause_hit(.39,.041)
 	chain+=1
@@ -324,10 +335,17 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 			shield_kills=0
 			ward_ready=time+21.
 	restore_ultimate(6. if v.kind==ELITE else .082)
-	if v.kind!=KING:kit.add_xp([1,2,10][v.kind],remaining)
+	if v.kind!=KING:
+		var before=max_hp
+		kit.add_xp([1,2,10][v.kind],remaining)
+		if max_hp>before:
+			# Gain only the new capacity. Wounds, including fractional ones, persist.
+			hp+=max_hp-before
+			if message_left<.24:notify("气血上限 +4　·　灵砂 +1",1.46)
+		maybe_drop_herb(v)
 	if v.id%3==1 or v.kind>=ELITE:
 		marks.append({"p":v.pos,"a":angle,"age":.0,"k":v.phase,"radius":1.34 if v.kind>=ELITE else .49+v.phase*.256})
-	if not won and Road.drop_ready(loot_index,kills,time) and kit.capacity()>kit.boxes:
+	if not won and Road.drop_ready(loot_index,kills,time) and kit.capacity()>kit.boxes+chests.size():
 		chests.append({"p":world.free_point(v.pos,.52),"age":0.,"first":loot_index==0,"moving":false})
 		loot_index+=1
 		fx("find",v.pos,.673,angle,1.,id)
@@ -336,7 +354,23 @@ func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false
 func defeat_guardian(_v:Creature):
 	won=true
 
-func bounty()->float:return 4.
+func heal(amount:float)->float:
+	if hp<=0. or amount<=.0:return .0
+	var old=hp
+	hp=minf(float(max_hp),hp+amount)
+	return hp-old
+
+func maybe_drop_herb(v:Creature):
+	# No periodic or low-health spawning. A dedicated stream keeps rewards
+	# independent of formation RNG, box contents, and player decisions.
+	if v.kind>=KING or v.ridge>=0 or medicine_left>0. or time<herbs_next:return
+	if drops.randf()>=HERB_CHANCE[v.kind]:return
+	var edge=world.LIMIT-1.2
+	herb_spot=world.free_point(v.pos.clampf(-edge,edge),.461)
+	medicine_left=HERB_LIFE
+	herbs_next=time+23.
+	mushrooms+=1
+	if hp<max_hp and message_left<.12:notify("妖落灵芝　·　靠近拾取",1.26)
 
 func elite_drop(_v:Creature):
 	pass
@@ -352,13 +386,8 @@ func tick_loot(dt:float):
 			chest.p=chest.p.move_toward(p,dt*maxf(13.,dist*5.5))
 			if dist<.49:
 				chests.remove_at(i)
-				var item=kit.found()
-				if item>=0:
-					shield=maxf(shield,.72)
-					notify(Gear.NAMES[item]+"　·　"+Gear.USE[item],2.26)
-					fx("gift",p,.671,0.,2.79,item)
-				elif item==-1:
-					notify("收得宝匣")
+				if kit.found()==-1:
+					notify("收得宝匣　·　可选法宝",1.31)
 					fx("find",p,.367)
 
 func form_pack(_dt:float):
@@ -464,6 +493,10 @@ func species_steering(_v:Creature,_distance:float)->float:
 	return 1.
 
 func move_one(v:Creature,dt:float):
+	if v.gone:return
+	if v.ridge>=0 and v.alive:
+		ridge.move(self,v,dt)
+		return
 	v.recoil=maxf(.0,v.recoil-dt)
 	v.chill=maxf(.0,v.chill-dt)
 	v.winding=maxf(.0,v.winding-dt)
@@ -490,7 +523,7 @@ func move_one(v:Creature,dt:float):
 	v.cooldown-=dt
 	v.stun=maxf(0.,v.stun-dt)
 	v.ward=maxf(0.,v.ward-dt)
-	var speed=v.speed*(1.+minf(1.86,ferocity*.154+.011*(furor-1)))
+	var speed=v.speed*Road.speed_scale(time)
 	var rush=v.leap>0.
 	if v.stun>0.:
 		speed=0.
@@ -561,7 +594,7 @@ func advance_hostiles(dt:float):
 					var d2=vec.length_squared()
 					if d2>r*r or d2<.000001:continue
 					pressure+=vec*(r/sqrt(d2)-1.)
-		if v.kind!=KING and pressure.length_squared()>.000005:
+		if v.kind!=KING and v.ridge<0 and pressure.length_squared()>.000005:
 			v.pos=world.walk(v.pos,pressure.limit_length(1.84)*(dt*7.1),v.radius,1.33 if v.kind==CROW else .0)
 		if not bins.has(cell):bins[cell]=[]
 		bins[cell].append(v)

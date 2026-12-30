@@ -3,6 +3,8 @@ extends RefCounted
 const SETS=[
  [0,2,37],[1,8,21],[3,13,24],[4,12,20],[5,19,34],[6,22,28],[7,11,30],
  [9,18,39],[10,23,36],[14,27,41],[15,29,40],[16,31,38],[17,32,33],[25,26,35]]
+# Constant-time lookup also used on each relic hit. Cross-checked with SETS by tests.
+const GROUP=[0,1,0,2,3,4,5,6,1,7,8,6,3,2,9,10,11,12,7,4,3,1,5,8,2,13,13,9,5,10,6,11,12,12,4,13,8,0,11,7,10,9]
 const NAMES=["踏影留锋","雷鼓撼岳","牵星入瓮","焰心渡厄","霜海凝川","穿月连弩","云涌潮生",
  "斧钺开山","竹隐千羽","星罗烛照","墨客分身","借伞听雨","花间迟日","蚀骨回魂"]
 const TIPS=[
@@ -12,9 +14,7 @@ const TIPS=[
  "借身边的棋路，在远处交错截杀","分身掠向强敌，留下墨龙回咬","展开护伞，挡下飞羽并反打",
  "花雨凝滞妖群，琴声破开包围","处决残血小妖，用余力追击强敌"]
 static func of(id:int)->int:
-	for i in SETS.size():
-		if id in SETS[i]:return i
-	return -1
+	return GROUP[id] if id>=0 and id<GROUP.size() else -1
 
 static func active_members(level:Array,id:int)->Array:
 	var idx=of(id)
@@ -54,7 +54,7 @@ static func cast(b,id:int,tier:int):
 	var dir=Vector2.from_angle(a)
 	var cross=dir.orthogonal()
 	var r=minf(b.kit.stat.area,1.33)
-	var force=(1.+b.kit.rank*.14)*(1.41 if tier>=3 else 1.)
+	var force=(1.+b.kit.rank*.14)*(2.02 if tier>=3 else 1.43)
 	var index=of(id)
 	match index:
 		0:
@@ -71,7 +71,7 @@ static func cast(b,id:int,tier:int):
 		3:
 			b.ignite(at,3.63*r,2.33,1.37)
 			b.fx("lotus",at,.51,a,3.681*r,12,true)
-			if b.blast(id,at,21.*force,4.2*r,true)>0:b.hp=minf(100.,b.hp+tier)
+			if b.blast(id,at,21.*force,4.2*r,true)>0:b.heal(float(tier))
 		4:
 			b.impulse(at,5.21*r,16.*force,5,false)
 			for i in mini(5,pool.size()):

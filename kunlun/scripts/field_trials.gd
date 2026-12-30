@@ -57,11 +57,7 @@ func prize(request:int=-1,refine:bool=false,caption:String=""):
 	else:
 		var before=energy
 		restore_ultimate(13.)
-		var before_hp=hp
-		if chapter<3 or hp<62.:hp=minf(100.,hp+7.)
-		var reward=""
-		if hp>before_hp:reward="气血 +%d"%ceili(hp-before_hp)
-		if energy>before:reward+=("　·　" if reward else "")+"蓄气 +%d"%ceili(energy-before)
+		var reward="蓄气 +%d"%ceili(energy-before) if energy>before else ""
 		notify(caption+(reward if reward else "法宝尽满"))
 	return id
 
@@ -234,9 +230,9 @@ func trial_tick(dt:float):
 	if trial_progress>=trial_goal-.001 and not ended:
 		optional+=1
 		completed.append(trial)
-		hp=minf(100.,hp+16.)
+		heal(8.)
 		if kit.stat.pilgrim>0:
-			hp=100.
+			hp=float(max_hp)
 			protections=mini(2,protections+1)
 		energy=100.
 		shield=maxf(shield,1.)
@@ -246,22 +242,14 @@ func trial_tick(dt:float):
 	end_trial()
 
 func field_supplies(dt:float):
-	# A visible detour offers recovery to players who have not reached the healing landmark.
-	if ended or kit.gate>=0:return
-	if medicine_left>0.:
-		medicine_left=maxf(.0,medicine_left-dt)
-		if p.distance_squared_to(herb_spot)<2.26 and hp<99.9:
-			var amount=22. if chapter==0 else 17.
-			var recovered=ceili(minf(100.-hp,amount))
-			hp=minf(100.,hp+amount)
-			medicine_left=.0
-			foraged+=1
-			fx("gift",p,.69,.0,2.38,11)
-			notify("灵芝　·　气血 +%d"%recovered,1.)
-		return
-	if time<herbs_next or hp>62. or time<17.:return
-	herbs_next=time+(24. if chapter==0 else 38.)
-	medicine_left=17.
-	herb_spot=opening(p,5.4,travel+(1. if mushrooms%2 else -1.)*.57,.689)
-	mushrooms+=1
-	if message_left<.12:notify("青光处有灵芝　·　靠近回血",1.4)
+	if ended or kit.gate>=0 or medicine_left<=.0:return
+	medicine_left=maxf(.0,medicine_left-dt)
+	if medicine_left<=.0 or medicine_left>HERB_LIFE-.35:return
+	if p.distance_squared_to(herb_spot)>2.26 or hp>=max_hp:return
+	var gained=heal(HERB_HEAL)
+	if gained<=.0:return
+	medicine_left=.0
+	foraged+=1
+	fx("gift",p,.69,.0,2.38,11)
+	sounds.append("gem")
+	notify("灵芝　·　气血 +%d"%ceili(gained),1.16)

@@ -33,7 +33,7 @@ func reset(zone:int):
 	for id in k.BARE:
 		if id not in order:order.append(id)
 	for id in order:
-		for tier in 3:k.learn_item(id)
+		for tier in k.MAX_TIER:k.learn_item(id)
 	for i in [0,1,2,3,4,6,8,11,12,15,16,17,23]:
 		k.stat[k.INSIGHTS[i][2]]+=k.INSIGHTS[i][3]
 	k.stat.power+=1.458
@@ -124,10 +124,9 @@ func play():
 			last=Time.get_ticks_usec()
 		print("BARRAGE ",width,"px ",cap," frames ",periods.size()," normal intervals mean/p50/p95/max ms ",stats(periods)," >33.4 ",periods.filter(func(z):return z>33.4).size()," real ",stats(sim)," tick ",stats(logic)," tick+setup ",stats(cpu)," render ",stats(post)," mobs ",high," marks ",main," fx ",most," slow ",slow)
 		print("Total ",b.kills," casts ",b.bursts.slice(0,42).reduce(func(x,z):return x+z,0)," sound ",g.sounds.rendered)
-	g.sounds.hush()
-	g.sounds.score.stop_all()
-	for voice in g.sounds.voices:voice.stream=null
-	for i in 6:await process_frame
+	g.sounds.retire()
+	var until=Time.get_ticks_msec()+241
+	while Time.get_ticks_msec()<until:await process_frame
 	g.queue_free()
 	await process_frame
 	quit()

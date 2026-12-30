@@ -30,7 +30,7 @@ def version_info(version):
         "FileVersion": version,
         "InternalName": "Inkbound",
         "OriginalFilename": "Inkbound.exe",
-        "ProductName": "一念斩万妖 · Inkbound",
+        "ProductName": "一念斩万妖 · Inkbound HD",
         "ProductVersion": version,
     }
     fields = [version_record(name, s) for name, s in metadata.items()]

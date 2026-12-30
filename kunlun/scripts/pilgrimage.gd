@@ -94,7 +94,7 @@ func summon(b):
 func grant(b):
 	if selection==1:
 		var before=b.hp
-		b.hp=minf(100.,b.hp+16.)
+		b.heal(16.)
 		reserve_hit=b.protections==0
 		result="灵泉　·　气血 +%d"%roundi(b.hp-before)+("　护体一次" if reserve_hit else "　两次回锋挡羽")
 	else:
@@ -103,7 +103,7 @@ func grant(b):
 		var group=b.Sets.of(leader)
 		if group>=0:
 			var list=b.Sets.SETS[group]
-			for tier in 3:
+			for tier in kit.MAX_TIER:
 				for id in list:
 					if kit.level[id]==tier and id not in kit.reserve:
 						goal=id

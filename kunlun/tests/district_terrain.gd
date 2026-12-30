@@ -31,8 +31,8 @@ func _initialize():
 		digest[code]=true
 		var counts=[0,0,0,0,0,0,0]
 		var coords=[[],[],[],[],[],[],[]]
-		for y in range(-71,72):
-			for x in range(-71,72):
+		for y in range(-144,145):
+			for x in range(-144,145):
 				var p=Vector2(x,y)
 				var key=layout.zone_at(chapter,p)
 				counts[key]+=1

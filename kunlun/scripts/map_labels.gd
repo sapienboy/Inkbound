@@ -1,10 +1,10 @@
 extends RefCounted
 ## Place stable callouts in chart coordinates. The player, marked locations,
 ## side trails and the compass all own space, including when sharing a point.
-const SCALE=Vector2(4.6,-3.24)
+const SCALE=Vector2(2.39,-1.681)
 const RECT=Rect2(175.,191.5,740.,520.)
-const TAG=Vector2(114.,55.)
-const ROUTE=Vector2(98.,52.)
+const TAG=Vector2(97.,47.)
+const ROUTE=Vector2(87.,46.)
 const OPTIONS=[Vector2(0,-1),Vector2(0,1),Vector2(-1,0),Vector2(1,0),Vector2(1,-1),Vector2(-1,-1),Vector2(-1,1),Vector2(1,1)]
 static func placement(center:Vector2,dim:Vector2,avoid:Array)->Rect2:
 	var safe=RECT.grow(-9.)
@@ -23,10 +23,29 @@ static func placement(center:Vector2,dim:Vector2,avoid:Array)->Rect2:
 				best=score
 	return pick
 
-static func compose(person:Vector2,sites:Array,routes:Array)->Array:
+static func medallions(person:Vector2,points:Array)->Array:
+	var pins=[]
+	var dot=RECT.get_center()+person*SCALE
+	for point in points:
+		var at=RECT.get_center()+point*SCALE
+		if dot.distance_squared_to(at)<54.*54.:
+			# Keep the red player marker and the entire hit area separate.
+			# Shift inward along the open side of the chart.
+			var to_center=(RECT.get_center()-at).normalized()
+			var d=dot.direction_to(at)
+			if d.dot(to_center)<.15:
+				d=to_center.orthogonal()*(-1. if d.dot(to_center.orthogonal())<0. else 1.)
+			at=dot+d*56.
+			if not RECT.grow(-31.).has_point(at):at=dot+to_center*56.
+		pins.append(at)
+	return pins
+
+static func compose(person:Vector2,sites:Array,routes:Array,pins:Array=[],sand:Array=[])->Array:
 	var origin=RECT.get_center()
 	var dot=origin+person*SCALE
 	var avoid=[Rect2(dot-Vector2.ONE*22.,Vector2.ONE*44.),Rect2(RECT.position,Vector2(52.,53.))]
+	for pin in pins:avoid.append(Rect2(pin-Vector2.ONE*32.,Vector2.ONE*64.))
+	for mark in sand:avoid.append(Rect2(mark-Vector2.ONE*21.,Vector2.ONE*42.))
 	var anchors=[]
 	for point in sites+routes:
 		var at=origin+point*SCALE

@@ -7,10 +7,11 @@ const STEPS=["run","walk","turnL","turnR"]
 var pages={}
 var tracks={}
 
-func install(stage):
+func install(stage,echoes_only:bool=false):
 	var data=JSON.parse_string(FileAccess.get_file_as_string(INDEX))
 	for name in data:
 		var page=data[name]
+		if echoes_only and not page.clips.has("dash"):continue
 		var material=stage.pigment(stage.CAST,false)
 		var bytes=Marshalls.base64_to_raw(page.regions)
 		var table=Image.create_from_data(int(page.dir)*3,int(page.rows),false,Image.FORMAT_RGBA8,bytes)

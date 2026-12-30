@@ -105,6 +105,12 @@ void fragment(){
     float distance_to_player=length((SCREEN_UV-vec2(.5,.484))*vec2(1.,.61));
     float clear=1.-smoothstep(.046,.181,distance_to_player);
     pigment=max(pigment,.97*clear*smoothstep(.0,.241,phase));
+    // Only the canopy vanishes near the hero. The lower post, trunk
+    // and stone contact always show where the collision begins.
+    if(!overhead){
+        float retain=1.-smoothstep(.09,tree?1.32:monument?1.58:.83,w.y);
+        pigment=min(pigment,1.-.94*retain);
+    }
     vec3 haze_color=mix(sky_hue,vec3(.334,.428,.507),evening*.624);
     color=mix(color,haze_color,smoothstep(.04,.87,pigment)*.583);
     ALPHA=(1.-pigment)*(1.-.166*sin(3.14159265*pigment));
