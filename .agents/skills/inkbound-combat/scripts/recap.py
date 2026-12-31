@@ -41,10 +41,11 @@ def opening(runs):
         groups[key.split("-", 1)[-1]].append(record["metrics"])
     out = []
     for style, entries in groups.items():
-        out.append([style, len(entries), span(entries, "first_level_s"),
+        reached = [row for row in entries if row.get("survived_opening", row.get("level_at_120") is not None)]
+        out.append([style, len(entries), len(reached), span(entries, "first_level_s"),
                     min(row["shortest_interval_s"] for row in entries),
-                    span(entries, "level_at_120"), sum(row["forced"] for row in entries)])
-    table(["走法", "局数", "首次升级（秒）", "最短间隔（秒）", "两分钟等级", "强制弹窗"], out)
+                    span(reached, "level_at_120"), sum(row["forced"] for row in entries)])
+    table(["走法", "局数", "两分钟存活", "首次升级（秒）", "最短间隔（秒）", "存活局两分钟等级", "强制弹窗"], out)
 
 
 def campaign(runs):
@@ -104,9 +105,21 @@ def describe(report):
     if not runs or report.get("planned", len(runs)) != len(runs):
         raise ValueError("报告还未完成")
     failures = [str(k) for k, row in runs.items() if not row.get("ok")]
-    if failures:
-        raise ValueError("复测未通过 " + "、".join(failures))
     case = report["case"]
+    if failures:
+        # A lethal hit is still a failed survival check. Preserve its timing
+        # and show the full sample size when the probe actually reached an end.
+        required = {"first_level_s", "shortest_interval_s", "forced", "battle_s", "min_hp", "survived_opening"}
+        if (case == "opening" and
+                all(required.issubset(row.get("metrics", {})) for row in runs.values()) and
+                all(runs[k]["metrics"]["survived_opening"] is False and
+                    runs[k]["metrics"]["min_hp"] == 0 for k in failures)):
+            print("开局对照有提前阵亡，仍按失败记录。")
+            opening(runs)
+            for key in failures:
+                row = runs[key]
+                print(key, f'战斗 {row["metrics"]["battle_s"]:.2f} 秒时阵亡', row.get("log", ""))
+        raise ValueError("复测未通过 " + "、".join(failures))
     print("##", report["version"], "·", report["label"], "·", case,
           "· 天劫" if report.get("tempest") else "")
     if report.get("baseline"):

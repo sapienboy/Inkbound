@@ -36,6 +36,18 @@ func run():
 	var last_realm=0
 	var casual="casual" in args
 	var circle="circle" in args
+	# Optional counterfactual. Keep the same input policy until the chosen
+	# instant, then hold an outward direction for one second of field time.
+	var outward_at=INF
+	var outward=Vector2.ZERO
+	for arg in args:
+		if not arg.begins_with("outward="):continue
+		var stamp=arg.trim_prefix("outward=")
+		if not opening or not circle or not stamp.is_valid_float() or stamp.to_float()<=.0 or stamp.to_float()>119.:
+			push_error("outward needs an opening circle and a start time between 0 and 119 s")
+			quit(2)
+			return
+		outward_at=stamp.to_float()
 	var spent=0
 	var rolled=0
 	var lowest=1.
@@ -166,6 +178,11 @@ func run():
 		pilot.last=b.p
 		var v=Vector2.ZERO if stationary else pilot.roam(b)
 		if mix and b.tide.waiting>0. and b.trial<0:v=pilot.track(b,b.tide.seal)
+		if b.time>=outward_at and b.time<outward_at+1.:
+			if outward==Vector2.ZERO:
+				outward=b.p.normalized() if b.p!=Vector2.ZERO else Vector2.RIGHT
+				print("OUTWARD ",snappedf(b.time,.01)," hp ",b.hp," pos ",b.p," kills ",b.kills," rng ",b.rng.state," items ",k.picked)
+			v=outward
 		g.held=1
 		g.anchor=Vector2(169.,717.)
 		g.cursor=g.anchor+v*Vector2(77.,-77.)

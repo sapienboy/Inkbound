@@ -28,6 +28,10 @@ python .agents/skills/inkbound-combat/scripts/recap.py review/combat/old.json re
 - `range` 使用固定装备与移动靶。单看一个目标旁的伤害会低估穿透、聚怪、拦截。按靶型、阶数、常招和绝式比较。复测动靶要保留旧 CSV。
 - `rules` 验证领取、猎阵、相生、节奏、存档和声音。测试场地可以预置目标和装备。正常通关样本不发测试奖励。先定位第一个异常，避免为通过测试减怪或改断言。
 
+### 保留开局的失利记录
+
+0.2.1 的种子 2 按圆圈原路走，在 118.67 秒被扑倒。按 `opening` 规则，这局检查失败，仍要记录实际受击和倒地时刻。可运行 `godot --headless --path kunlun --script res://tests/easy_run.gd -- 2 opening circle collect outward=117.95`。这次只在指定时刻朝外走一秒。去掉最后一个参数可重放原路线。若完整报告中的失败均为提前阵亡，`recap.py` 仍会列出存活数、倒地时间和对应日志，并返回非零状态。不要用改向对照替换原始样本。
+
 ## 读报告
 
 每次运行把原始日志放在 `review/combat/标签/`，汇总写入同级的 `标签.json`。把一个或多个已完成的 JSON 传给 `scripts/recap.py`，可以直接生成中文对照表。若有失败先处理对应日志。换标签才能重跑。将上一次同条件的 JSON 传入 `--baseline`，逐个比较相同种子与打法。两版本间也保留原始候选和规则变化带来的差异，不把整局差值都归到单个数值上。

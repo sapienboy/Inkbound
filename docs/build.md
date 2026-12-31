@@ -125,6 +125,13 @@ godot --path kunlun --script res://tests/realtime.gd -- 9 2200 1920
 godot --path kunlun --script res://tests/barrage.gd --disable-vsync -- 1920 nosave
 ```
 
+种子 2 的两条开局命令可复核一次擦身而过。第一条沿原来的圆圈走，角色会在 118.67 秒被扑倒，检查按原规则返回 1。第二条仅在战斗时钟跨过 117.95 秒时朝圈外走一秒，之后恢复原控制。两次都从空手开始。该参数只由测试角色读取。
+
+```powershell
+godot --headless --path kunlun --script res://tests/easy_run.gd -- 2 opening circle collect
+godot --headless --path kunlun --script res://tests/easy_run.gd -- 2 opening circle collect outward=117.95
+```
+
 - `--all-runs` 逐个跑 4、9、1、2、5、23 六个种子。它检查整局通关、七处地标、角色位置与每关新增敌人的首次出现时刻。每局的 `ENCOUNTERS` 按妖谱编号记录关卡和战斗秒数，关卡从零开始。无窗口的加速模拟不能用于估算真人用时。
 - `interface.gd` 走实际交互入口，部分战斗用固定布置加快覆盖。`album.gd` 用固定选项和连斩数检查桌面、手机横屏和竖握旋转。核对控制台的报错和断言，再打开输出图检查字距、点击热区与构图。
 - 在没有空闲显卡的机器上可先设置 `$env:INKBOUND_SOFTWARE_CHECK = "1"`，再运行网页或离线测试。`play.cjs` 根据实机画面中的红签判断首次收匣，检查从宝匣进入相生谱能否看到八个图章，返回后三件候选的名称是否一致，再检查暂存、从暂停页开匣、领宝后继续暂停和恢复战斗。桌面还会在战场直接按 K，再按回车收起。此时只在本机用 SwiftShader 核对界面及输入。软件渲染的速度不能代表显卡实测。
