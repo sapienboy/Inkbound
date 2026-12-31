@@ -34,7 +34,7 @@ async function check(br,w,h,dpr,name,mobile=false){
      const ext=gl.getExtension('WEBGL_debug_renderer_info')
      return [c.width,c.height,gl.drawingBufferWidth,gl.drawingBufferHeight,
              gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)]
-   })
+   },undefined,{timeout:renderTimeout(30000)})
    const size=page.viewportSize()
    assert.ok(data.slice(0,4).every((n,i)=>Math.abs(n-dpr*(i%2?size.height:size.width))<2),name+' actual canvas '+data)
    console.log(name,size,'DPR',dpr,'buffer',data.slice(2,4),'renderer',data[4])

@@ -64,13 +64,16 @@ void vertex(){
         p=axis*(radius*distance_*speed);
         float fall=u*u*29.-sin(u*3.141593)*(6.+9.*speed);
         if(kind<.5 || kind>4.5){
-            p+=axis*(1.-u)*3.;
-            sz=vec2((1.-u)*3.,.83);
+            // The first glint catches up with the blow, then breaks apart.
+            float flare=1.-smoothstep(.07,.66,u);
+            p+=axis*(1.-u)*(3.+speed);
+            p.y+=fall*.18;
+            sz=vec2((1.-u)*(2.4+2.17*speed*flare),.76+flare*.32);
             if(kind>4.5)paint.rgb=HOT;
         }else if(kind<1.5){
-            float w=(.756+1.53*grain(key-7.1))*(1.-u*.54);
+            float w=(.93+1.806*grain(key-7.1))*(1.-u*.62);
             p+=vec2(0.,fall)+side*(scatter*11.73*distance_);
-            float trail=1.42+distance_*3.14;
+            float trail=(1.86+distance_*4.64)*(1.-smoothstep(.38,.921,u)*.733);
             p-=axis*trail;
             sz=vec2(trail+w,w);
             paint.rgb=INK;
@@ -113,7 +116,11 @@ void fragment(){
     }else{
         float shape=abs(y)+abs(x+.186)*(.84+.131*sign(-x));
         if(kind>.5 && kind<1.5){
-            shape=min(shape,length(vec2((x-.529)*2.24,y)));
+            float bend=data.z*(1.-x*x)*.267;
+            float drop=length(vec2((x-.492)*2.413,y+bend));
+            shape=min(abs(y+bend)+abs(x-.318)*.73,drop);
+            ink.rgb=mix(INK,vec3(.091,.252,.291),step(.38,data.z)*step(.2,x));
+            ink.rgb=mix(ink.rgb,ICE,.57*step(length(vec2((x-.53)*3.,y+.29+bend)),.227));
         }else if((kind>1.5 && kind<2.5) || (kind>3.5 && kind<4.5)){
             ink.rgb=mix(ink.rgb,kind<2.5?INK:vec3(.08,.34,.4),step(.64,shape));
             ink.rgb=mix(ink.rgb,WHITE,step(shape,.242));

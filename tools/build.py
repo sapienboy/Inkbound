@@ -61,11 +61,13 @@ def build():
                            ('resonance','PASS elemental'), ('tempo','PASS tide'),
                            ('stored_rewards','Confirmed desktop shutdown'), ('ridge_trial','PASS ridge voluntary'),
                            ('ridge_fight','RIDGE trials 27 issues 0'), ('ridge_journey','PASS walked all three'),
+                           ('sword_ink_review','PASS brush techniques 32 profiles'), ('relic_ink_gestures','PASS 18 relic gestures'),
+                           ('vault_ink_rhythm','PASS inked relics 24 forms 24 full-volley poses 24 canvases 1344'),
                            ('impact_review','Pile-up'), ('vault','PASS relic vault'),('vault_audio','issues []'),
                            ('rivers','PASS 94'),('waystone','PASS checkpoint restore'),('menagerie','PASS 60'),
                            ('yao_pacts','PASS 38'), ('district_terrain','District terrain checks passed'),
                            ('footprints','Footfalls OK'),('vault_tactics','Tactical errors []')]:
-            invoke(base + ['--script', f'res://tests/{name}.gd', '--quit-after','2000' if name in ('stored_rewards','hover_guide') else '4'], name, mark)
+            invoke(base + ['--script', f'res://tests/{name}.gd', '--quit-after','2000' if name in ('stored_rewards','hover_guide','sword_ink_review','relic_ink_gestures','vault_ink_rhythm') else '4'], name, mark)
         if args.all_runs:
             invoke(base + ['--script','res://tests/run.gd','--quit-after','5','--','--all'], 'runs', 'PASS full runs', timeout=4200)
         if args.test_only:

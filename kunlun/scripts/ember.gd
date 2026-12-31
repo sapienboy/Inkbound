@@ -28,6 +28,8 @@ const STROKE=[
 	[.024,.144,.15,.07],[.0,.269,.36,.17],[.0,.483,.67,.34],[.0,.742,.89,.68],
 	[.0,.968,1.,.98],[.048,1.036,.973,1.],[.157,1.061,.836,.87],[.26,1.08,.68,.69],
 	[.408,1.095,.54,.49],[.517,1.11,.328,.28],[.692,1.122,.154,.14],[.871,1.13,.052,.034]]
+const BRISTLE=preload("res://assets/swordplay/sumi_trails.png")
+const Hand=preload("res://scripts/sword_ink.gd")
 const Relief=preload("res://scripts/valley.gd")
 var gpu=preload("res://scripts/gpu_brush.gd").new()
 var view
@@ -58,10 +60,13 @@ var quad=PackedVector2Array([Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO
 var triangle=PackedVector2Array([Vector2.ZERO,Vector2.ZERO,Vector2.ZERO])
 var one_ink=PackedColorArray([Color.WHITE])
 var no_uv=PackedVector2Array()
+var straight_uv={}
+var strip_uv={}
 var cast_events=[]
 var mark_events=[]
 var ornament_events=[]
 var contact_events=[]
+var accent_left:=0
 var surface_events=[]
 var foreground=[]
 var selected_hits={}
@@ -138,7 +143,7 @@ func visible_point(v:Vector2,margin:float=32.)->bool:
 	return v.x> -margin and v.x<640.+margin and v.y> -margin and v.y<360.+margin
 
 func randj(i:float)->float:
-	var n=sin(i*127.15+7.72)*48122.2367
+	var n:=sin(i*127.15+7.72)*48122.2367
 	return n-floorf(n)
 
 func fade(c:Color,q:float)->Color:
@@ -184,17 +189,62 @@ func splinter(start:Vector2,end:Vector2,width:float,c:Color,bias:float=.273):
 	one_ink[0]=c
 	draw_primitive(quad,one_ink,no_uv)
 
+# One draw for a complete stroke. Reuse stable atlas coordinates across
+# animation frames, including at the point where a slow strike freezes.
+func brush(at:Vector2,end:Vector2,half_width:float,ink:Color,seed:int=0,style:int=0):
+	if ink.a<.032 or half_width<=.0:return
+	var delta:Vector2=end-at
+	if delta.length_squared()<.068:return
+	var side:Vector2=delta.orthogonal().normalized()*maxf(.36,half_width)
+	quad[0]=at-side
+	quad[1]=end-side
+	quad[2]=end+side
+	quad[3]=at+side
+	var sheet:=(seed&3)+4*clampi(style,0,2)
+	if not straight_uv.has(sheet):
+		var top:=sheet/12.
+		var bottom:=top+1./12.
+		straight_uv[sheet]=PackedVector2Array([Vector2(.0,top),Vector2(1.,top),Vector2(1.,bottom),Vector2(.0,bottom)])
+	one_ink[0]=ink
+	draw_primitive(quad,one_ink,straight_uv[sheet],BRISTLE)
+
 func strip(left:PackedVector2Array,right:PackedVector2Array,col:Color):
 	if col.a<.032:return
 	var n=left.size()
 	if n<2 or n!=right.size():return
-	if not strips_cache.has(n):
-		var indices=PackedInt32Array()
-		for j in n-1:indices.append_array(PackedInt32Array([j,j+n,j+1,j+1,j+n,j+1+n]))
-		strips_cache[n]=indices
+	index_strip(n)
 	var points=left.duplicate()
 	points.append_array(right)
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),strips_cache[n],points,PackedColorArray([col]))
+	one_ink[0]=col
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),strips_cache[n],points,one_ink)
+
+func index_strip(n:int):
+	if strips_cache.has(n):return
+	var indices=PackedInt32Array()
+	for j in n-1:indices.append_array(PackedInt32Array([j,j+n,j+1,j+1,j+n,j+1+n]))
+	strips_cache[n]=indices
+
+# Conform the same brush to a curved edge. Each pair of points is sampled
+# at the same instant on the two banks, so the bristles cannot swim.
+func ribbon(left:PackedVector2Array,right:PackedVector2Array,ink:Color,seed:int=0,style:int=0):
+	if ink.a<.032:return
+	var n=left.size()
+	if n<2 or n!=right.size():return
+	index_strip(n)
+	var row=(seed&3)+4*clampi(style,0,2)
+	var key=n*12+row
+	if not strip_uv.has(key):
+		var uv=PackedVector2Array()
+		uv.resize(n*2)
+		for j in n:
+			var x=float(j)/(n-1)
+			uv[j]=Vector2(x,row/12.)
+			uv[j+n]=Vector2(x,(row+1.)/12.)
+		strip_uv[key]=uv
+	var points=left.duplicate()
+	points.append_array(right)
+	one_ink[0]=ink
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),strips_cache[n],points,one_ink,strip_uv[key],PackedInt32Array(),PackedFloat32Array(),BRISTLE.get_rid())
 
 func glint(p:Vector2,weight:float,col:Color,q:float,ang:float=.15):
 	if weight<.51 or q<.041:return
@@ -220,7 +270,10 @@ func flame_tip(p:Vector2,tail:Vector2,r:float,k:float,phase:float):
 	if k>.47:splinter(p,p+tail*.379,r*.204,fade(WHITE,k*.943))
 
 func weapon_arc(e,u:float):
-	var fire=e.id==4 or e.get("fire_edge",false)
+	if e.id==b.BARE:
+		Hand.sword(self,e,u)
+		return
+	var fire:bool=e.id==4 or e.get("fire_edge",false)
 	# Continuous travel between the hand-painted key profiles.
 	var stamp=clampf(u*(STROKE.size()-1),.0,STROKE.size()-1.)
 	var head=mini(int(stamp),STROKE.size()-2)
@@ -228,49 +281,60 @@ func weapon_arc(e,u:float):
 	var key1=STROKE[head+1]
 	var key=Vector4(lerpf(key0[0],key1[0],stamp-head),lerpf(key0[1],key1[1],stamp-head),lerpf(key0[2],key1[2],stamp-head),lerpf(key0[3],key1[3],stamp-head))
 	var alpha=clampf((1.-u)*1.82,.0,1.)
-	var side=e.get("side",1)
-	var base=project(e.p,e.z)
-	var radius=e.r*pp
-	var span=3.55 if e.big else 2.81
-	var strength=(.115 if not e.big else .162)*radius*key[2]
+	var side:float=e.get("side",1)
+	var base:Vector2=project(e.p,e.z)
+	var radius:float=e.r*pp
+	var span:float=3.55 if e.big else 2.81
+	var strength:float=(.115 if not e.big else .162)*radius*key[2]
 	if fire:strength*=1.247
-	var path=PackedVector2Array()
-	var inner=PackedVector2Array()
-	var outer=PackedVector2Array()
-	var core=PackedVector2Array()
-	var width=PackedVector2Array()
-	var warm=PackedVector2Array()
-	var fibers=PackedVector2Array()
-	var luxury=not small and not simple and (e.id==b.BARE or not dense and (e.big or fire))
+	var path:=PackedVector2Array()
+	var inner:=PackedVector2Array()
+	var outer:=PackedVector2Array()
+	var core:=PackedVector2Array()
+	var width:=PackedVector2Array()
+	var warm:=PackedVector2Array()
+	var fibers:=PackedVector2Array()
+	var luxury:bool=not small and not simple and not dense and (e.big or fire)
 	var phase=u*9.
-	var steps=24 if small else 32 if dense and not luxury else 52
-	var tint=SPARKS[4] if fire else [INK,JADE,PALE if e.big else MINT] if e.id==b.BARE else SPARKS[e.id]
-	for i in range(steps+1):
-		var f=float(i)/steps
-		var frac=lerpf(key[0],key[1],f)
-		var ang=e.a+side*(frac-.485)*span
-		var h=pow(maxf(0.,sin(f*PI)),.738)
-		var drag=sin(8.*frac+u*3.)*(.031 if e.big else .014)
-		var dir=Vector2(cos(ang),-sin(ang)*d)
-		var normal=Vector2(cos(ang)*d,-sin(ang)).normalized()
-		var v=base+dir*(radius*(.853+.095*frac+drag))
+	var steps:int=24 if small else 32 if dense and not luxury else 52
+	var tint=SPARKS[4] if fire else SPARKS[e.id]
+	var first_angle:float=e.a
+	var tag:int=e.n
+	var heavy:bool=e.big
+	path.resize(steps+1)
+	inner.resize(steps+1)
+	outer.resize(steps+1)
+	core.resize(steps+1)
+	width.resize(steps+1)
+	warm.resize(steps+1)
+	for i:int in range(steps+1):
+		var f:float=float(i)/steps
+		var frac:float=lerpf(key[0],key[1],f)
+		var ang:float=first_angle+side*(frac-.485)*span
+		var h:float=pow(maxf(0.,sin(f*PI)),.738)
+		var drag:float=sin(8.*frac+u*3.)*(.031 if heavy else .014)
+		var ca:=cos(ang)
+		var sa:=sin(ang)
+		var dir:Vector2=Vector2(ca,-sa*d)
+		var normal:Vector2=Vector2(ca*d,-sa).normalized()
+		var v:Vector2=base+dir*(radius*(.853+.095*frac+drag))
 		v.y+=(frac-.44)*strength*.822*side
-		var width_at=h*(.24+.83*f)*strength
-		var scar=(.214*randj(i+e.n*7.)-.09)*width_at
-		var broken=sin(36.*frac+u*8.)*.35+.31*randj(21.*f+e.n)
-		var cutoff=broken*width_at if fire else scar+(.11*width_at*sin(27.*frac+2.*u))
-		path.append(v)
-		outer.append(v+normal*(width_at*.238+scar*.3))
-		warm.append(v-normal*width_at*(.49+broken*.23))
-		inner.append(v-normal*(width_at*1.07+cutoff))
-		core.append(v-normal*(width_at*.197+scar*.661))
-		width.append(v+normal*(width_at*.521+scar))
+		var width_at:float=h*(.24+.83*f)*strength
+		var scar:float=(.214*randj(i+tag*7.)-.09)*width_at
+		var broken:float=sin(36.*frac+u*8.)*.35+.31*randj(21.*f+tag)
+		var cutoff:float=broken*width_at if fire else scar+(.11*width_at*sin(27.*frac+2.*u))
+		path[i]=v
+		outer[i]=v+normal*(width_at*.238+scar*.3)
+		warm[i]=v-normal*width_at*(.49+broken*.23)
+		inner[i]=v-normal*(width_at*1.07+cutoff)
+		core[i]=v-normal*(width_at*.197+scar*.661)
+		width[i]=v+normal*(width_at*.521+scar)
 		if luxury:
-			var wind=sin(15.2*f-2.7*u)*.084
+			var wind:float=sin(15.2*f-2.7*u)*.084
 			fibers.append(v-normal*(width_at*(1.28+wind)+h*2.15))
 		if fire and i%4==0 and i>2 and i<steps-1 and not small:
-			var tail= -normal*width_at*(.611+1.019*randj(i))+dir.orthogonal()*side*width_at*2.08
-			flame_tip(inner[-1],tail,width_at*.506,key[3],phase*.181+f*2.)
+			var tail:Vector2= -normal*width_at*(.611+1.019*randj(i))+dir.orthogonal()*side*width_at*2.08
+			flame_tip(inner[i],tail,width_at*.506,key[3],phase*.181+f*2.)
 	if not small:
 		draw_polyline(inner,fade(INK,.66*alpha),2.14)
 		draw_polyline(width,fade(tint[0],.76*alpha),1.52)
@@ -279,7 +343,7 @@ func weapon_arc(e,u:float):
 	strip(core,width,fade(GOLD if fire else tint[2],alpha))
 	strip(core,outer,fade(WHITE,alpha))
 	if not small:
-		draw_polyline(path,fade(WHITE,alpha),1.68 if e.id==b.BARE else 1.25)
+		draw_polyline(path,fade(WHITE,alpha),1.25)
 		for i in range(2,steps-4,3):
 			var start=width[i]+(width[i]-inner[i])*.311
 			splinter(start,start+width[i+3]-width[i],.68,fade(ORANGE if fire else tint[2],alpha*.826))
@@ -288,21 +352,7 @@ func weapon_arc(e,u:float):
 		# Dry brush filaments taper away from the cutting edge. The white
 		# seam leads, then breaks into drifting flecks on the recovery.
 		var rim=PALE if fire else tint[2]
-		# White fibres on the exposed side. Short, intermittent bristle
-		# marks break the interior into streaks instead of a flat colour band.
-		if e.id==b.BARE and strength>.9:
-			for j in range(5,steps-5,3):
-				var along=path[j+1]-path[j-1]
-				var cut=inner[j].lerp(path[j],.16+.47*randj(j+e.n))
-				var end=inner[j+3].lerp(path[j+3],.11+.38*randj(j+e.n))
-				var ink=INK if j%2 else MINT
-				splinter(cut,end,maxf(.37,1.22*key[2]),fade(ink,alpha*.74),.27)
-				if j%2:
-					var wake=inner[j]+(inner[j]-core[j])*(.271+.27*randj(j))
-					splinter(wake,wake+along*.32,.79,fade(GOLD,alpha))
-			var spark=path[steps-9]
-			var tangent=(path[steps-8]-path[steps-10]).normalized()
-			splinter(spark-tangent*9.,spark+tangent*24.,2.2,fade(WHITE,alpha))
+		ribbon(inner,width,fade(rim,alpha*.79),e.n,2)
 		for piece in [[4,12],[16,31],[33,43]]:
 			var brush=fibers.slice(piece[0],piece[1])
 			draw_polyline(brush,fade(tint[0],alpha*.75),1.19,false)
@@ -315,29 +365,46 @@ func weapon_arc(e,u:float):
 		for j in 5:
 			var slot=mini(steps-2,7+j*9)
 			var axis=(path[slot+1]-path[slot-1]).normalized()
-			var normal=(width[slot]-inner[slot]).normalized()
+			var normal:Vector2=(width[slot]-inner[slot]).normalized()
 			var peel=width[slot]+normal*((1.-pow(1.-u,2.))*randj(slot)*13.+1.78)
 			var fleck=axis*(3.77+5.*randj(slot+e.n))
 			splinter(peel-fleck*.48,peel+fleck,.586,fade(WHITE,alpha*.875))
 
+# Profile constants depend only on how many swords the current tier draws.
+# Packed doubles preserve the previous per-frame angle and random offsets.
+var sword_profiles={}
+func sword_profile(n:int)->PackedFloat64Array:
+	if sword_profiles.has(n):return sword_profiles[n]
+	var data=PackedFloat64Array()
+	for i:int in n:
+		var f:=float(i)/n
+		var spread:=randj(i+138.)-.5
+		data.append_array(PackedFloat64Array([f*2.364,.152*spread,5.91*spread,
+			spread*48.*sin(f*4.),7.3*cos(f*3.73),7.3*cos(f*3.73+1.),
+			10.+(1.-f)*14.36+randj(22.+i)*7.,(1.-f)*1.85+.417,.646+.345*randj(i)]))
+	sword_profiles[n]=data
+	return data
+
 func swarm(at:Vector2,age:float):
-	var radius=pp*(2.461+2.119*sin(minf(age*4.785,1.57))+2.544*smoothstep(.41,1.16,age))
-	var center=project(at,1.442)
-	var alpha=(1.-smoothstep(1.08,1.489,age))*smoothstep(.0,.153,age)
-	for side in 2:
-		var spin=age*5.725+side*PI
-		var n=14 if small else 29 if dense else 47
-		for i in range(n):
-			var f=float(i)/n
-			var spread=randj(i+138.)-.5
-			var q=spin-f*2.364+.152*spread
-			var dx=Vector2(cos(q),-sin(q)*d)
-			var tip=center+dx*(radius+spread*48.*sin(f*4.)+7.3*cos(f*3.73+side))
-			tip.y-=13.11*sin(q+age*2.201)+5.91*spread
-			var dir=Vector2(-sin(q),-cos(q)*d).normalized()
-			var end=tip-dir*(10.+(1.-f)*14.36+randj(22.+i)*7.)
-			var width=(1.-f)*1.85+.417
-			var k=alpha*(.646+.345*randj(i))
+	var radius:=pp*(2.461+2.119*sin(minf(age*4.785,1.57))+2.544*smoothstep(.41,1.16,age))
+	var center:=project(at,1.442)
+	var alpha:=(1.-smoothstep(1.08,1.489,age))*smoothstep(.0,.153,age)
+	var n:=14 if small else 29 if dense else 47
+	var data:=sword_profile(n)
+	for side:int in 2:
+		var spin:=age*5.725+side*PI
+		for i:int in n:
+			var s:=9*i
+			var q:=spin-data[s]+data[s+1]
+			var ca:=cos(q)
+			var sa:=sin(q)
+			var dx:=Vector2(ca,-sa*d)
+			var tip:=center+dx*(radius+data[s+3]+data[s+4+side])
+			tip.y-=13.11*sin(q+age*2.201)+data[s+2]
+			var dir:=Vector2(-sa,-ca*d).normalized()
+			var end:=tip-dir*data[s+6]
+			var width:=data[s+7]
+			var k:=alpha*data[s+8]
 			glow(tip,11.,7.,MINT,k*.415)
 			splinter(end,tip,width+.845,fade(LAGOON,k),.27)
 			splinter(end+dir*1.12,tip,width,fade(JADE,k),.422)
@@ -351,68 +418,10 @@ func swarm(at:Vector2,age:float):
 		ellipse(center,r,.48,fade(MINT,.68*alpha),1.,age*4.,age*4.+4.53)
 
 func electric(e,u:float):
-	var strong=e.big
-	var branch=e.name=="arc"
-	var start=project(e.p,.89 if branch else .136)
-	var end=project(e.q,e.z) if branch else Vector2(start.x+(randj(e.n)-.5)*86.,-38.)
-	var seg=8 if branch else 21
-	var path=PackedVector2Array([start])
-	var dir=end-start
-	var width=(1.468 if branch else 4.625 if strong else 2.13)*(1.-u*.79)
-	var k=1.-smoothstep(.126,.908,u)
-	var offset=0. if small else floorf(minf(.267,u)*4.)
-	for i in range(1,seg):
-		var f=float(i)/seg
-		var jitter=1. if i%2==0 else .48
-		var x=(randj(17*i+e.n+offset*91.)-.5)*minf(34. if not branch else 14.,.21*dir.length())
-		path.append(start+dir*f+dir.orthogonal().normalized()*x*jitter)
-	path.append(end)
-	if not small:
-		draw_polyline(path,fade(Color("412c61"),.41*k),width*3.65)
-		draw_polyline(path,fade(LILAC,.839*k),width*2.015)
-	draw_polyline(path,fade(WHITE,k),maxf(.948,width*.878))
-	if not branch:
-		var radius=pp*e.r
-		var r=radius*(1.-(1.-u)**4)
-		glow(start,radius,radius*.611,LILAC,k*.781)
-		ellipse(start,r,d,fade(WHITE,k),1.32)
-		glint(start,16.47+u*21.8,LILAC,k,.28)
-		if not small and (not dense or e.id==b.ultimate_id):
-			for i in range(3,seg,4):
-				var shift=path[i]+Vector2((randj(i)-.5)*107.,33.+28.*randj(i*1.39))
-				draw_polyline(PackedVector2Array([path[i],shift.lerp(path[i],.59)+Vector2(4.,-9.),shift]),fade(LILAC,k),1.235)
-			for i in 8:
-				var a=i*TAU/8.-u*.46
-				var x=start+Vector2(cos(a),sin(a)*d)*r
-				splinter(x,x+Vector2(-5.*cos(a),-19.*randj(i+1.)),1.3,fade(WHITE,k))
+	Hand.bolt(self,e,u)
 
 func dash_line(e,u:float):
-	var start=project(e.p,e.z)
-	var end=project(e.q,e.z)
-	var vec=end-start
-	if vec.length_squared()<1.:return
-	var begin=start+vec*u*.381
-	var goal=start+vec*(.762+.238*smoothstep(.0,.24,u))
-	var k=1.-smoothstep(.143,.92,u)
-	var wide=12.74 if e.name=="sunder" else 6.1 if e.name=="dash" else 5.1 if e.big else 3.23
-	var w=wide*(.802+.351*sin(u*PI))
-	var colors=[INK,JADE,PALE] if e.id==b.BARE else [INK,LILAC,WHITE] if e.id==2 else SPARKS[e.id]
-	var n=vec.orthogonal().normalized()
-	if not small:
-		splinter(begin,goal,w*2.17,fade(colors[0],k*.46),.492)
-		splinter(begin,goal,w*1.341,fade(colors[0],.773*k),.521)
-		splinter(begin+n*w*1.23,goal+n*w*.962,1.026,fade(colors[1],k),.713)
-		splinter(begin-n*w*1.41+vec*.15,goal-n*w*.97,.872,fade(GOLD,k),.621)
-	splinter(begin,goal,w*.93,fade(colors[1],k),.51)
-	splinter(begin,goal,w*.522,fade(colors[2],k),.61)
-	splinter(begin,goal,w*.221,fade(WHITE,k),.553)
-	if e.big:
-		glint(goal-vec*.144,29.,colors[2],k,vec.angle()-.13)
-		if e.name=="sunder":
-			for i in 24:
-				var pt=start+vec*(float(i)/24.)
-				var sp=n*((randj(i*6.992)-.51)*67.*u)
-				splinter(pt+sp,pt+sp+vec.normalized()*15.,1.18,fade(WHITE,k))
+	Hand.footwork(self,e,u)
 
 func break_seal(e,u:float):
 	# Two halves of a broken seal shear apart from the landing point.
@@ -424,9 +433,11 @@ func break_seal(e,u:float):
 		var az=a+u*.49
 		var start=az-.92
 		var end=az+1.34-.61*u
-		ellipse(at,span,d,fade(INK,.94*k),4.2,start,end)
-		ellipse(at,span,d,fade(GOLD,k),2.57,start,end)
-		ellipse(at,span-1.,d,fade(WHITE,k),1.12,start,end)
+		Hand.crescent(self,at,span,d,start,end-start,10.6,fade(INK,.94*k),e.n)
+		Hand.crescent(self,at,span,d,start,end-start,6.96,fade(GOLD,k),e.n,1)
+		Hand.crescent(self,at,span,d,start,end-start,3.53,fade(WHITE,k),e.n,1)
+		if not small and not simple:
+			Hand.crescent(self,at,span-7.1,d,start-.17,end-start+.16,6.,fade(MINT,k),e.n,2)
 		if small:continue
 		for i in 7:
 			var dir=Vector2(cos(start+.27*i),sin(start+.27*i)*d)
@@ -470,6 +481,11 @@ func pulse(e,u:float):
 			else:
 				splinter(pt,pt+Vector2(5.*cos(q),-13.-8.*randj(i)),1.12,fade(color[2],k))
 
+# Only the numbers used by the contact painter are positive.
+# Negative values identify contacts without testing five string patterns.
+const EVENT_CODES={"hit":-1,"kill":-2,"block":-3,"hurt":-4,"ice":-5,"slash":1,"pierce":2,"palm":3,"bloom":4}
+const FOREGROUND_NAMES={"dash":true,"palm":true,"tag":true}
+const SWORD_NAMES={"slash":true,"sunder":true,"ghost":true,"counter":true}
 func choose_impacts()->Dictionary:
 	# Traverse in creation order to associate the cut with its contact.
 	# Only project hits that can still win a slot, starting with the hero.
@@ -489,27 +505,27 @@ func choose_impacts()->Dictionary:
 	foreground.clear()
 	ornament_events.clear()
 	contact_events.clear()
+	var bare:int=b.BARE
 	for e:Dictionary in b.events:
-		if absf(e.age-age)>.00001:
+		var next_age:float=e.age
+		if absf(next_age-age)>.00001:
 			mode=0
-			age=e.age
+			age=next_age
 		var key:String=e.name
-		match key:
-			"hit","kill","block","hurt","ice":
-				var form:int=mode if e.id==b.BARE or (mode==1 and e.id==4) else 0
-				if form>0:forms[e.n]=form
-				var priority:=4 if key=="hurt" else 3 if key=="block" and e.big else 2 if form>0 or e.id==lead and e.big else 1 if key=="kill" or e.id==lead else 0
-				order[priority].append(e)
-				if key=="hit" and e.id==lead:mark_events.append(e)
-				continue
-			"slash":mode=1
-			"pierce":mode=2
-			"palm":mode=3
-			"bloom":mode=4
-			_:mode=0
+		var kind:int=EVENT_CODES.get(key,0)
+		var id:int=e.id
+		if kind<0:
+			var form:=mode if id==bare or (mode==1 and id==4) else 0
+			if form>0:forms[e.n]=form
+			var priority:=4 if kind==-4 else 3 if kind==-3 and e.big else 2 if form>0 or id==lead and e.big else 1 if kind==-2 or id==lead else 0
+			order[priority].append(e)
+			if kind==-1 and id==lead:mark_events.append(e)
+			continue
+		mode=kind
 		if key=="craft":mark_events.append(e)
 		elif key=="ultimate":cast_events.append(e)
-		elif key=="dash" or e.id==b.BARE and key in ["slash","sunder","ghost","counter"]:foreground.append(e)
+		elif FOREGROUND_NAMES.has(key) or (kind==2 and id==6) or (kind==4 and id==17) or (id==bare and SWORD_NAMES.has(key)):
+			foreground.append(e)
 		elif FLASH_NAMES.has(key):ornament_events.append(e)
 		else:surface_events.append(e)
 	mark_events.reverse()
@@ -582,7 +598,10 @@ func contact(e,u:float,form:int=0):
 	if k*amount<.034 and e.name!="hurt":return
 	var travel=1.-pow(1.-u,2.718)
 	var radius=(19.4 if e.big else 12.9)*(.78 if crowd and not form else 1.)*(.771 if small else 1.)
-	var count=2 if small else 3 if crowd else 5 if e.big else 4
+	var count=2 if small else 3 if crowd else 7 if e.big else 5
+	if accent_left>0 and u<(.37 if e.name=="kill" else .722) and (form>0 or e.name=="block" or e.name=="kill" and e.big):
+		Hand.impact(self,e,p,dir,form,u,radius)
+		accent_left-=1
 	if e.name=="hit" or (e.name=="kill" and form>0 and u<.57):
 		strike_mark(p,dir,form,k if e.name=="hit" else k*(1.-smoothstep(.19,.57,u)),radius,u,e.big)
 		if e.name=="hit" and (small or crowd):return
@@ -615,10 +634,11 @@ func scarlet(e,u:float):
 	var shift=p+edge*(c*9.)
 	var r=pp*e.r
 	glow(shift,r*1.25,r*.72,ORANGE,.462*k)
+	var torso:=project(b.p,1.316)
 	for i in (1 if small else 4):
 		var offset=(randj(i+e.n)-.5)*r
 		var base=shift+Vector2(offset,-absf(offset)*.27)
-		if (base-project(b.p,1.316)).length()<34.:continue
+		if (base-torso).length()<34.:continue
 		var dir=edge*(16.+6.*randj(i))-Vector2(0.,15.+16.*randj(e.n-i))
 		flame_tip(base,dir*(.36+.911*sqrt(u)),(5.+randj(e.n+i*17.)*7.)*k,k,c+float(i)/5.)
 
@@ -796,13 +816,20 @@ func _draw():
 	# Silhouettes of the actual hero's hand and counter come last. Never
 	# spend this budget on a secondary shadow from the relic pool.
 	amount=1.
+	Hand.gather(self)
 	for e in foreground:
 		var phase=clampf((e.age-lag)/e.life,.0,1.)
-		if e.name=="slash":weapon_arc(e,phase)
-		elif e.name=="counter":break_seal(e,phase)
-		else:dash_line(e,phase)
+		match e.name:
+			"slash":weapon_arc(e,phase)
+			"counter":break_seal(e,phase)
+			"pierce":Hand.spear(self,e,phase)
+			"palm":Hand.palm(self,e,phase)
+			"tag":Hand.seal(self,e,phase)
+			"bloom":Hand.stamp(self,e,phase)
+			_:dash_line(e,phase)
 	# A spear or seal can cross the target in the same frame. Keep the
 	# contact scar above the stroke but below the danger indicators.
+	accent_left=0 if small or simple else 1 if urgent else 4 if lavish else 2 if dense else 3
 	for e in contact_events:
 		var main=e.id==b.BARE or e.id==prominent
 		amount=1. if main else secondary*((.48 if e.big else .319) if dense else .713 if e.big or not busy else .492)

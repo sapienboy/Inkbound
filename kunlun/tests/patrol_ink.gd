@@ -7,6 +7,7 @@ const Battle=preload("res://scripts/combat.gd")
 const Ink=preload("res://scripts/patrol_ink.gd")
 const Alert=preload("res://scripts/threat_ink.gd")
 const Footprint=preload("res://scripts/patrol_footprint.gd")
+const Wash=preload("res://scripts/enemy_wash.gd")
 const I=preload("res://scripts/incursion.gd")
 const DT=1./60.
 
@@ -31,6 +32,9 @@ var charges=0
 var peacock=0
 var bodies={}
 var cover_checks=0
+var boundary_checks=0
+var adjusted_checks=0
+var mixed=[]
 
 func empty():
 	var b=Battle.new(land,842)
@@ -38,6 +42,108 @@ func empty():
 	b.clearing=100.
 	b.p=Vector2.ZERO
 	return b
+
+# The wash may soften the outline, but all bristles point into the
+# hazardous capsule. Check every cap and bank sample in world units.
+func blade_boundaries():
+	var h=Hill.new()
+	h.world=land
+	var e=Alert.new()
+	root.add_child(e)
+	var b=empty()
+	var a=Vector2(-2.62,-2.013)
+	for scale in [1.,4.]:
+		e.precision=scale
+		e.set_frame(h,b,scale==1.)
+		var error=.032/(scale*e.d)
+		for turn in 16:
+			var z=a+Vector2.from_angle(float(turn)*PI/8.)*9.833
+			for radius in [.571,.858,1.214,1.817]:
+				var rim=e.field.capsule(e,a,z,radius)
+				var outline=Wash.banks(rim,e.project(a),e.project(z),18)
+				var edge:PackedVector2Array=outline[0]
+				var middle:PackedVector2Array=outline[1]
+				assert(edge.size()==61 and edge[0]==edge[-1] and middle[0]==middle[-1])
+				for j in edge.size():
+					var pt=(edge[j]-Vector2(320.,180.))/Vector2(e.pp,-e.pp*e.d)
+					var d=pt.distance_to(Geometry2D.get_closest_point_to_segment(pt,a,z))
+					assert(absf(d-radius)<error,"stroke moved "+str([turn,j,d,radius]))
+					var inner=edge[j].lerp(middle[j],.454)
+					inner=(inner-Vector2(320.,180.))/Vector2(e.pp,-e.pp*e.d)
+					assert(inner.distance_to(Geometry2D.get_closest_point_to_segment(inner,a,z))<radius*.7)
+					boundary_checks+=1
+	e.free()
+
+# Reuse the same fixed stroke while walking, zooming or crossing the
+# arched bridge. Test ordinary radii, an inner gap and both clipped ends.
+func reproject():
+	var e=Alert.new()
+	root.add_child(e)
+	var h=Hill.new()
+	h.world=land
+	var b=empty()
+	e.precision=4.
+	e.set_frame(h,b)
+	var v=b.create_species(I.JELLY,Vector2(4.,.0))
+	for base in [Vector2(141.,-103.),Land.BRIDGE-Vector2(.47,1.277)]:
+		var a=base-Vector2(5.36,4.1)
+		var z=base+Vector2(5.061,4.221)
+		var lane=Wash.Lane.new(e,a,z,1.042)
+		var stroke=b._place(v,I.JELLY,base,8.42,.781,12)
+		stroke.gap=2.11
+		var ring=Footprint.new(land,stroke)
+		var arc=Wash.Arc.new(e,ring)
+		for width in [28.4,32.,33.117]:
+			h.eye=base-Vector2(.23*width,.113*width)
+			h.focus=land.terrain(h.eye)
+			h.zoom=width
+			e.set_frame(h,b)
+			assert(lane.matches(e,a,z,1.042) and arc.aligned(e))
+			assert(not lane.matches(e,a,z,1.2))
+			var matrix=lane.view(e)
+			var reference=e.field.capsule(e,a,z,1.042)
+			for i in reference.size():
+				# e.project() snaps to a quarter pixel in this capture.
+				assert(reference[i].distance_to(matrix*lane.rim[i])<.18)
+				adjusted_checks+=1
+			matrix=arc.view(e)
+			for g in ring.groups:
+				for j in range(g.x,g.y):
+					assert(e.project(ring.outer[j]).distance_to(matrix*arc.bands[g][1][j-g.x])<.18)
+					assert(e.project(ring.inner[j]).distance_to(matrix*arc.bands[g][0][j-g.x])<.18)
+					adjusted_checks+=2
+	e.free()
+
+# Staged mix of the pre-existing warnings with a committed later hit.
+# The old and new marks must share one drawing surface without claiming
+# each other's counters, firing the attack or mutating the combat clock.
+func continuity(after:bool,low:bool):
+	var b=empty()
+	var v=b.create(b.KING,Vector2(3.,.61))
+	var t=b.create_species(I.YAKSHA,Vector2(-4.,.71))
+	b.telegraph(v,b.p,3.219,.892,14,b.SLAM)
+	b.telegraph(v,b.p,.25,.913,9,b.FEATHER)
+	b.telegraph(v,b.p,1.817,.731,13,b.RUSH)
+	for w in b.warnings:w.age=.523
+	b._cross(v,b.TALON,b.p,Vector2.LEFT,8.,1.07,.712,11)
+	b._cross(v,b.SILK,b.p,Vector2.UP,4.,.573,.712,6,1.36)
+	b._ring(v,b.TIDE,b.p,1.839,5.47,.712,11)
+	b._firebreath(v,b.p,.712,.54)
+	for a in b.wild_casts:
+		a.age=.758 if after else .643
+		a.resolved=after
+	var follow=b._place(t,I.BULL,b.p,2.58,1.573,13)
+	follow.committed=true
+	follow.age=.851
+	var h=Hill.new()
+	h.world=land
+	var e=Alert.new()
+	e.precision=4.
+	e.scale=Vector2.ONE*(390./360. if low else 4.)
+	e.decoration_mode=2 if low else 1
+	root.add_child(e)
+	e.set_frame(h,b,low)
+	mixed.append([e,b.time,b.rng.state,b.hp,follow])
 
 func obstacles():
 	land.grid.clear()
@@ -198,6 +304,14 @@ func verify(entry):
 		sprays+=1
 	if v.leap>.0:charges+=1
 	if id==I.PEACOCK and e.shots>0:peacock+=1
+	for a in e.patrol.tracks:
+		assert(a in b.wild_casts)
+		if a.start!=a.end:assert(e.patrol.tracks[a].rim.size()==26)
+	var casts=b.wild_casts.duplicate()
+	b.wild_casts.clear()
+	e.patrol.prepare(e)
+	assert(e.patrol.tracks.is_empty() and e.patrol.fields.is_empty())
+	b.wild_casts.assign(casts)
 	e.queue_free()
 
 func stages(e:Alert)->Array:
@@ -211,8 +325,12 @@ func stages(e:Alert)->Array:
 
 func _initialize():call_deferred("run")
 func run():
+	blade_boundaries()
 	obstacles()
 	land.grid.clear()
+	reproject()
+	for low in [false,true]:
+		for after in [false,true]:continuity(after,low)
 	committed()
 	priority()
 	for id in range(I.FIRST,I.LAST+1):
@@ -222,10 +340,16 @@ func run():
 					for low in [false,true]:shot(id,beat,phase>0,offset,low)
 	await process_frame
 	await process_frame
+	for sample in mixed:
+		var e=sample[0]
+		assert(e.grounded==1 and e.lanes==2 and e.patrol.painted==1)
+		assert(e.b.time==sample[1] and e.b.rng.state==sample[2] and e.b.hp==sample[3])
+		assert(e.b.wild_casts.size()==5 and sample[4].committed and not sample[4].resolved)
+		e.queue_free()
 	for i in range(0,prepared.size(),2):
 		assert(stages(prepared[i][0])==stages(prepared[i+1][0]),"lost low-motion warning")
 	for entry in prepared:verify(entry)
 	assert(bodies.size()==24 and gliding==2 and sprays>=6 and charges>=4 and peacock==4)
 	await process_frame
-	print("PASS patrol cues ",prepared.size()," canvases, ",cover_checks," radial samples, ",sprays," fans, ",charges," charges, committed casts and silhouettes")
+	print("PASS patrol cues ",prepared.size()," canvases, ",cover_checks," radial samples, ",sprays," fans, ",charges," charges, committed casts and silhouettes, ",boundary_checks," edge samples, ",adjusted_checks," projections, ",mixed.size()," legacy mixes")
 	quit()

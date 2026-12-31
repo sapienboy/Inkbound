@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="208" height="192" viewBox="0 0 208 192">
+<!-- Inkstone guardian, in flight. Neck at (80,80), mouth towards +X.
+     Cut at y=144. The lower margin is reserved for the curved scaled skin. -->
+<g stroke-linejoin="round" stroke-linecap="round">
+<!-- Far antler, with a short backward tine. -->
+<path d="M127 56 Q110 46 103 36 Q93 20 99 8 Q102 26 114 31 Q124 27 127 13 Q132 27 121 39 L138 51 Z" fill="#9e532c" stroke="#0d1b27" stroke-width="4"/>
+<path d="M99 12 Q104 30 117 33 L125 26 L119 36 L128 46 Q99 32 99 12" fill="#f6c860"/>
+<!-- Heavy forked near antler. -->
+<path d="M105 65 Q87 54 70 41 Q55 40 43 32 Q25 34 11 17 Q30 28 46 26 Q35 17 36 4 Q45 21 62 28 Q58 17 64 9 Q64 28 87 34 L123 48 Z" fill="#9e532c" stroke="#0d1b27" stroke-width="4"/>
+<path d="M16 21 Q31 28 49 27 Q39 18 36 6 Q43 20 65 31 Q61 20 64 12 Q64 26 81 34 L110 44 L98 52 Q85 40 70 38 L51 32 Q34 33 16 21" fill="#f6c860"/>
+<path d="M27 27 Q42 31 53 28 L72 34 L69 36 Q55 31 50 31 Q40 33 27 27 M44 19 Q52 26 64 31 L60 32 Z M65 21 Q70 31 92 37 L87 39 Q68 33 65 21" fill="#fffbe3"/>
+<!-- The neck fades into a row of hooked, swept-back locks. -->
+<path d="M126 47 Q99 55 92 43 Q77 25 69 26 L73 37 Q60 29 42 38 Q28 44 19 36 Q22 52 54 54 Q42 57 20 56 Q30 65 42 65 Q25 67 17 76 Q10 85 3 81 Q12 96 32 88 L19 99 Q37 101 50 92 Q42 105 28 104 Q42 115 61 103 Q57 118 36 125 Q62 128 79 109 Q75 122 67 128 Q87 125 94 109 Q102 126 91 139 Q117 132 118 109 L143 96 L131 72 Z" fill="#0d1b27" stroke="#0d1b27" stroke-width="3"/>
+<path d="M109 56 Q78 24 66 41 Q50 35 41 43 Q31 48 22 41 Q39 54 60 48 Q84 53 92 66 Q61 60 55 68 Q29 67 22 77 L11 85 Q30 88 42 74 Q37 85 28 92 Q54 77 73 87 Q61 98 47 103 Q73 103 83 90 Q77 105 55 119 Q80 109 91 97 Q93 116 80 121 Q96 118 97 102 Q109 115 103 130 Q119 110 107 100 L128 91 Z" fill="#145767"/>
+<path d="M78 45 Q58 32 43 42 L30 46 Q41 48 54 44 Q79 45 92 60 Z M78 61 Q51 66 38 59 Q42 67 58 68 L33 76 Q60 72 78 80 L65 80 Q82 86 90 71 Z M30 92 Q57 69 78 85 Q46 79 30 92 M57 116 Q80 98 83 88 L90 90 Q80 109 57 116 M92 93 Q92 110 80 120 L92 112 L97 104 Z" fill="#2cbbb3"/>
+<path d="M31 45 Q56 32 67 41 Q53 38 31 45 M49 70 Q64 62 77 64 L65 68 Z M27 80 Q44 68 55 71 Q40 75 27 80 M69 109 L85 91 L83 99 Z" fill="#9af8de"/>
+<!-- Behind the cheek, a slit ear inlaid with a short warm cut. -->
+<path d="M114 63 Q92 43 54 45 Q76 66 96 71 L108 80 Z" fill="#145767" stroke="#0d1b27" stroke-width="4"/>
+<path d="M103 63 Q87 48 62 48 Q85 57 91 68 L102 70" fill="#2cbbb3"/>
+<path d="M72 51 L96 60 L102 67 L88 61 Z" fill="#f6c860"/>
+<!-- Cinnabar mouth, lower jaw and beard. -->
+<path d="M108 95 L138 68 L182 76 Q178 85 165 97 L183 101 Q171 118 144 116 L120 111 Z" fill="#662229" stroke="#0d1b27" stroke-width="4"/>
+<path d="M140 97 Q148 92 158 94 Q168 96 181 90 Q170 106 155 103 L147 107 Z" fill="#f45424"/>
+<path d="M120 99 Q128 115 148 118 Q129 119 122 115 Q125 132 110 138 Q114 125 107 115 L111 102 Z" fill="#145767" stroke="#0d1b27" stroke-width="3"/>
+<path d="M105 91 Q123 86 137 97 Q155 106 167 102 L178 98 L185 103 Q179 120 160 118 Q142 121 124 111 Q116 111 118 125 L108 118 Z" fill="#145767" stroke="#0d1b27" stroke-width="4"/>
+<path d="M119 97 Q133 111 161 110 L181 104 Q175 113 164 114 L170 110 Q144 119 132 108 L138 115 Q120 103 116 121 Z" fill="#9af8de"/>
+<path d="M170 105 Q170 93 165 91 Q174 91 177 101 Z M149 105 L145 96 L155 105 Z" fill="#fffbe3" stroke="#0d1b27" stroke-width="1.6"/>
+<!-- Crown, brow bridge and hooked snout. -->
+<path d="M84 69 Q98 60 100 48 Q111 33 132 42 L125 48 L141 51 Q151 53 154 63 Q163 67 173 59 Q183 54 195 66 Q205 78 194 85 L175 81 Q159 85 146 78 Q132 80 131 91 Q114 96 109 113 L98 101 Q90 108 79 111 Q85 101 83 95 L67 98 L80 85 L60 82 Z" fill="#0d1b27" stroke="#0d1b27" stroke-width="3"/>
+<path d="M90 69 Q104 65 107 47 L121 43 L117 49 L136 54 L147 69 Q165 73 174 62 Q183 60 193 68 L195 79 Q181 71 173 76 L140 72 Q127 76 125 85 L113 92 L107 102 L98 92 L85 102 L88 91 L77 94 L93 79 L71 82 Z" fill="#145767"/>
+<path d="M122 52 Q142 47 152 65 Q166 67 174 61 L166 74 Q152 80 141 68 L144 70 Z M110 79 L123 81 Q113 87 106 98 L105 89 L90 96 Q96 83 110 79" fill="#2cbbb3"/>
+<path d="M119 46 Q127 42 138 45 L130 49 L148 55 L151 61 L132 54 L138 59 L114 55 Z M166 73 L177 62 Q187 59 194 72 L183 69 L179 75 L162 76 Z M89 76 Q107 71 119 83 L105 80 L89 88 L96 80 Z" fill="#9af8de"/>
+<path d="M187 64 Q194 66 194 72 L190 75 L182 70 Z M162 74 L146 73 L145 69 Z" fill="#0d1b27"/>
+<path d="M172 66 Q183 51 197 71 Q182 57 172 66 M151 66 Q157 69 169 65 L164 71 Z" fill="#fffbe3"/>
+<!-- Arched temple and a hot, narrow iris. -->
+<path d="M107 66 Q122 55 149 67 Q138 88 117 74 L111 71 L98 73 Z" fill="#0d1b27"/>
+<path d="M116 64 Q131 65 141 69 Q130 80 119 71 Z" fill="#f6c860"/>
+<path d="M119 66 L141 69 Q130 73 126 72 Z" fill="#fffbe3"/>
+<path d="M132 66 L129 75 L126 65 Z" fill="#662229"/>
+<path d="M84 53 Q105 59 114 48 L111 54 Q127 53 146 68 L130 63 L135 65 Q122 62 115 63 L98 68 L107 61 Z" fill="#ffe595" stroke="#0d1b27" stroke-width="1.9"/>
+<path d="M95 57 Q113 61 119 55 L138 64 Q121 58 104 62 L111 59 Z" fill="#fffbe3"/>
+<!-- Fangs, lip and curled whisker. -->
+<path d="M179 78 L191 79 Q184 92 172 96 Q180 88 179 78 M153 78 L166 79 Q161 89 154 89 Q158 84 153 78 M142 80 L149 81 L144 88 Z" fill="#fffbe3" stroke="#0d1b27" stroke-width="2"/>
+<path d="M138 78 Q152 72 164 76 Q179 68 192 80 Q179 73 168 79 Q153 76 138 78" fill="#f6c860"/>
+<path d="M171 75 C204 62 206 39 189 33 C174 27 166 40 174 47 Q181 51 184 44" fill="none" stroke="#0d1b27" stroke-width="4.1"/>
+<path d="M171 75 C204 62 206 39 189 33 C174 27 166 40 174 47 Q181 51 184 44" fill="none" stroke="#ffe595" stroke-width="2.33"/>
+<path d="M193 62 Q211 45 190 34" fill="none" stroke="#fffbe3" stroke-width="1.2"/>
+<path d="M124 75 Q107 87 106 100 Q93 89 107 80 Z M180 106 Q175 114 155 116 L146 113 L162 113 Z" fill="#f6c860"/>
+<path d="M122 78 Q109 90 106 95 L105 89 Z" fill="#fffbe3"/>
+</g>
+<!--SCALES-->
+</svg>

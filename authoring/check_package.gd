@@ -31,6 +31,27 @@ func audit():
 			if not region.has_area() or not bounds.encloses(region):return reject("region "+str(id))
 			poses+=1
 	if poses!=15440:return reject("poses "+str(poses))
+	# Check imported alpha, including every bristle variant in the sheet.
+	var brushes={"sumi_trails":Vector2i(320,576),"mountain_hand":Vector2i(384,480),
+		"soul_talisman":Vector2i(144,372),"soul_stamp":Vector2i(198,198),"ink_dragon":Vector2i(312,288)}
+	for name in brushes:
+		var asset=load("res://assets/swordplay/"+name+".png")
+		if not asset is Texture2D:return reject(name)
+		var bitmap=asset.get_image()
+		if bitmap==null or bitmap.is_empty() or bitmap.get_size()!=brushes[name]:return reject(name)
+		var bounds=bitmap.get_used_rect()
+		if not bounds.has_area() or bitmap.detect_alpha()==Image.ALPHA_NONE:return reject(name+" alpha")
+		if name=="ink_dragon":
+			if not bitmap.get_region(Rect2i(0,0,312,216)).get_used_rect().has_area():return reject("dragon head")
+			if not bitmap.get_region(Rect2i(0,216,312,72)).get_used_rect().has_area():return reject("dragon scales")
+		if name=="sumi_trails":
+			var bands={}
+			for i in 12:
+				var band=bitmap.get_region(Rect2i(0,i*48,320,48))
+				var extent=band.get_used_rect()
+				var key=hash(band.get_data())
+				if bands.has(key) or extent.size.x<204 or extent.size.y<15:return reject("brush "+str(i))
+				bands[key]=true
 	var manual=load("res://scripts/manual.gd")
 	var entries=0
 	for topics in manual.PAGES:entries+=topics.size()
@@ -49,5 +70,5 @@ func audit():
 	await process_frame
 	await process_frame
 	if missing or n!=164:return reject("sounds "+str(n)+" "+missing)
-	print("PASS packaged ",expected[0]," creatures ",catalog.size()," poses ",poses," entries ",entries," sounds ",n)
+	print("PASS packaged ",expected[0]," creatures ",catalog.size()," poses ",poses," entries ",entries," sounds ",n," brush bands 12, seals 3, dragon 2")
 	quit()

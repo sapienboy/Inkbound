@@ -4,6 +4,8 @@ extends RefCounted
 ## not alter a ground radius. End caps here are projected in world space as well.
 const Bestiary=preload("res://scripts/bestiary.gd")
 const PactMarks=preload("res://scripts/yao_pact_marks.gd")
+const Wash=preload("res://scripts/enemy_wash.gd")
+const Brush=preload("res://scripts/patrol_brush.gd")
 const Pact=preload("res://scripts/yao_pacts.gd")
 
 static func draw(e):
@@ -40,40 +42,33 @@ static func _aura(e,at:Vector2,r:float,heading:float,span:float,n:int):
 	for i in range(n+1):pts[i]=e.view.project(at+Vector2.from_angle(heading+span*i/n)*r)*.4
 	return pts
 
-static func _band(e,ring:PackedVector2Array,alpha:float,accent:Color):
-	e.draw_polyline(ring,e.fade(e.BERRY,alpha*.978),2.87)
-	e.draw_polyline(ring,e.fade(accent,alpha),1.382)
-
 static func _stroke(e,a:Bestiary.GroundAttack,u:float,k:float):
-	var begin=e.project(a.start,.058)
-	var end=e.project(a.end,.058)
+	var begin=e.project(a.start)
+	var end=e.project(a.end)
 	var direction=(end-begin).normalized()
 	if direction.length_squared()<.16:return
 	var normal=Vector2.from_angle(a.heading).orthogonal()*a.radius
-	var x1=e.project(a.start-normal,.058)
-	var x2=e.project(a.start+normal,.058)
-	var x3=e.project(a.end+normal,.058)
-	var x4=e.project(a.end-normal,.058)
-	# Draw a rectangular slash with round tips, including when the player sees
-	# it almost edge-on. The hit test measures the exact distance to the line.
-	e.draw_primitive(PackedVector2Array([x1,x2,x3,x4]),PackedColorArray([e.fade(e.RED,(.145+.18*u)*k)]),PackedVector2Array())
-	var rim=_aura(e,a.start,a.radius,a.heading+PI*.5,PI,9)
-	rim.append_array(_aura(e,a.end,a.radius,a.heading-PI*.5,PI,9))
-	rim.append(rim[0])
-	_band(e,rim,k*(.729+.271*u),e.HOT)
-	var width=maxf(2.13,minf(15.,absf(direction.cross(x2-x1))*.381))
+	var width=clampf(absf(direction.cross(e.project(a.start+normal)-begin)),1.08,26.)
 	var side=direction.orthogonal()
 	var goal=begin.lerp(end,u)
+	var seed=a.owner.id*5+a.shape+roundi(a.heading*13.)
+	var hot=not a.resolved and a.delay-a.age<=.21
+	if a.live():Wash.lane(e,a.start,a.end,a.radius,u,k,hot,seed)
 	if not a.resolved:
-		e.splinter(begin,goal,1.69,e.fade(e.RED,k*.92),.681)
-		e.splinter(begin,goal,1.015,e.fade(e.PALE,.873*k),.829)
-		e.glint(goal,4.+u*3.,e.ORANGE,k,direction.angle())
+		Wash.write(e,begin,end,width,u,k,hot,seed)
+		if not e.small:e.glint(goal,3.5+u*2.5,e.ORANGE,k,direction.angle())
 	else:
-		e.splinter(begin,end,width*.959,e.fade(e.BERRY,.932*k),.509)
-		e.splinter(begin,end,width*.645,e.fade(e.HOT,.883*k),.48)
-		e.splinter(begin,end,width*.235,e.fade(e.PALE,.916*k),.632)
+		var accent=e.PAPER if a.shape==Bestiary.MIRAGE else e.PALE
+		Wash.cut(e,begin,end,width*.814,e.BERRY,e.HOT,accent,k,seed,width*.367)
+		if a.shape!=Bestiary.SILK and not e.small:
+			var age=(a.age-a.delay)*4.71
+			Wash.spray(e,end,-direction,width*1.14,age,k,seed,accent,4)
 	if a.shape==Bestiary.SILK:
 		var n=clampi(roundi(begin.distance_to(end)/11.168),3,17)
+		var x1=e.project(a.start-normal)
+		var x2=e.project(a.start+normal)
+		var x3=e.project(a.end+normal)
+		var x4=e.project(a.end-normal)
 		var web=PackedVector2Array([x1])
 		for i in range(1,n):
 			var q=float(i)/n
@@ -99,53 +94,33 @@ static func _stroke(e,a:Bestiary.GroundAttack,u:float,k:float):
 		for j in [-1.,1.]:
 			e.splinter(icon,icon+side*5.*j-direction*9.,2.147,e.fade(e.PALE,k),.471)
 			e.splinter(icon+side*3.*j,icon+side*5.*j-direction*8.,1.477,e.fade(e.BERRY,k))
-	if not e.small and a.resolved and a.shape!=Bestiary.SILK:
-		var salt=a.owner.id*6.189
-		for j in 7:
-			var p=begin.lerp(end,(j+.44)/7.)
-			var drift=side*(8.+width*e.randj(j+salt))*(1. if j%2 else -1.)-direction*8.
-			e.splinter(p,p+drift*(1.63-k),1.133,e.fade(e.ORANGE,k))
 
 static func _surge(e,a:Bestiary.GroundAttack,u:float,k:float):
 	var pos=e.project(a.start)
 	var r=e.pp*a.radius
 	if not e.visible_point(pos,r+16.):return
 	var buff=a.damage<=0
-	var dark=e.NIGHT if buff else e.BERRY
-	var bright=e.GOLD if buff else e.HOT
-	var n=32 if r<88. else 52
+	var hot=not buff and not a.resolved and a.delay-a.age<=.21
+	var bright=e.GOLD if buff else e.PALE if hot else e.HOT
+	var seed=a.shape*7+a.owner.id*17
+	var n=clampi(ceili(a.radius*7.93),32,84)
 	var outer=_aura(e,a.start,a.radius,.0,TAU,n)
-	var inner_radius=a.gap if a.gap>.0 else 0.
-	var inner=_aura(e,a.start,inner_radius,.0,TAU,n) if a.gap>.0 else PackedVector2Array()
-	if a.gap==.0:
-		e.glow(pos,r,r*e.d,bright,(.321 if buff else .381+.212*u)*k)
-		if not buff:
-			var center=PackedVector2Array()
-			center.resize(n+1)
-			center.fill(pos)
-			e.strip(center,outer,e.fade(e.RED,(.083+.077*u)*k))
+	var inner=PackedVector2Array()
+	if a.gap>.0:
+		inner=_aura(e,a.start,a.gap,.0,TAU,n)
 	else:
-		e.strip(inner,outer,e.fade(e.RED,(.125+.121*u)*k))
-		_band(e,inner,k,bright)
-	_band(e,outer,k,bright)
-	var step=4 if r<63. else 5
-	for i in range(0,n-step+1,step):
-		var point=outer[i]
-		var toward=pos-point
-		if toward.length_squared()<1.:continue
-		toward=toward.normalized()
-		e.splinter(point+toward*5.,point-toward*4.,2.04,e.fade(dark,k),.64)
-		e.splinter(point+toward*3.,point-toward*3.,1.346,e.fade(e.PALE,k),.641)
-		if a.gap>.0:
-			e.splinter(inner[i]-toward*4.,inner[i]+toward*3.,2.086,e.fade(e.RED,k),.538)
+		inner.resize(n+1)
+		inner.fill(pos)
+	if a.live():
+		if not buff:e.strip(inner,outer,e.fade(e.RED,(.208 if hot else .083+.06*u)*k))
+		if a.gap>.0:Wash.hem(e,inner,outer,k,bright,seed+9,hot)
+		Wash.hem(e,outer,inner,k,bright,seed,hot)
 	if not a.resolved:
-		if buff:
-			e.ellipse(pos,11.,e.d,e.fade(e.PALE,k),2.4,.0,TAU,22)
+		if buff:e.ellipse(pos,11.,e.d,e.fade(e.PALE,k),2.4,.0,TAU,22)
 		var progress=lerpf(a.gap,a.radius,u)
 		if progress>.154:
 			var arc=_aura(e,a.start,progress,.0,TAU,n)
-			e.draw_polyline(arc,e.fade(dark,.953*k),2.158)
-			e.draw_polyline(arc,e.fade(e.PALE if buff else e.HOT,k),1.107)
+			Wash.curl(e,arc,e.PALE if buff or hot else e.ORANGE,seed,k,1.876)
 		if a.shape==Bestiary.VENOM:
 			var origin=e.view.beasts.anchors.get(a.owner.id,e.project(a.owner.pos,a.owner.eye))
 			var at=origin.lerp(pos,u)-Vector2(0.,sin(u*PI)*e.pp*1.989)
@@ -163,14 +138,12 @@ static func _surge(e,a:Bestiary.GroundAttack,u:float,k:float):
 	if a.shape==Bestiary.TIDE:
 		var radius=lerpf(a.gap,a.radius,1.-k)
 		var edge=_aura(e,a.start,radius,.0,TAU,n)
-		e.draw_polyline(edge,e.fade(e.LAGOON,k*.934),5.316)
-		e.draw_polyline(edge,e.fade(e.ICE,k*.951),2.745)
-		e.draw_polyline(edge,e.fade(e.WHITE,k*.96),1.159)
-		for i in range(0,n,4):
+		Wash.curl(e,edge,e.ICE,seed,k,4.32)
+		var step=maxi(1,roundi(n/7.))
+		for i in range(0,n,step):
 			var loc=edge[i]
-			var tip=loc+(loc-pos).normalized()*7.-Vector2(0.,14.)*k
-			e.splinter(loc,tip,3.431,e.fade(e.LAGOON,k))
-			e.splinter(loc+Vector2(0.,2.),tip,1.484,e.fade(e.ICE,k))
+			var head=(loc-pos).normalized()*.571+Vector2.UP
+			Brush.wave(e,loc,head.normalized(),(8.15+e.randj(i)*7.17)*k,k)
 		return
 	for j in (4 if e.small else 8):
 		var dir=Vector2.from_angle(j*2.4+a.heading)*Vector2(1.,e.d)
@@ -194,29 +167,29 @@ static func _surge(e,a:Bestiary.GroundAttack,u:float,k:float):
 static func _flame_fan(e,a:Bestiary.GroundAttack,u:float,k:float):
 	var start=e.project(a.start)
 	var arc=_aura(e,a.start,a.radius,a.heading-a.half_arc,a.half_arc*2.,24)
-	var rim=PackedVector2Array([start])
-	rim.append_array(arc)
-	rim.append(start)
-	_band(e,rim,k,e.HOT)
+	var hot=not a.resolved and a.delay-a.age<=.21
+	var seed=a.owner.id+a.shape
 	var center=PackedVector2Array()
 	center.resize(arc.size())
 	center.fill(start)
-	e.strip(center,arc,e.fade(e.RED,k*(.183+.152*u)))
+	if a.live():
+		var bright=e.PALE if hot else e.HOT
+		e.strip(center,arc,e.fade(e.RED,k*(.143+.098*u)))
+		Wash.hem(e,arc,center,k,bright,seed,hot)
+		for j in [0,-1]:Wash.cut(e,start,arc[j],2.67,e.BERRY,e.RED,bright,k,seed+j)
 	if a.shape==Pact.CIVET:
 		PactMarks.wind(e,a,start,arc,u,k)
 		return
 	if not a.resolved:
 		var front=_aura(e,a.start,a.radius*u,a.heading-a.half_arc,a.half_arc*2.,20)
-		e.draw_polyline(front,e.fade(e.BERRY,k),2.762)
-		e.draw_polyline(front,e.fade(e.PALE,k),1.323)
+		Wash.curl(e,front,e.PALE,seed,k,2.323)
 		for j in [1,8,16,23]:
 			var pt=start.lerp(arc[j],u)
 			e.splinter(start,pt,1.115,e.fade(e.HOT,k),.836)
 	else:
 		for i in range(1,24,4 if e.small else 2):
 			var end=arc[i]
-			e.splinter(start,end,8.77,e.fade(e.BERRY,k*.647),.785)
-			e.splinter(start,end,4.418,e.fade(e.HOT,k*.825),.634)
+			Wash.cut(e,start,end,7.21,e.BERRY,e.RED,e.HOT,k*.861,seed+i,4.71*sin(i))
 			for j in 2:
 				var at=start.lerp(end,fposmod(a.age*1.87+j*.432+i*.275,1.))
 				e.flame_tip(at,(end-start)*.134-Vector2(0.,14.),5.1,k,i+a.age*5.)

@@ -1,6 +1,7 @@
 extends "res://scripts/ember.gd"
 ## Draw threats above allied ink in final screen coordinates. The mask that
 ## clears the sword arm must never erase the last part of an incoming attack.
+const Wash=preload("res://scripts/enemy_wash.gd")
 const Wild=preload("res://scripts/wild_marks.gd")
 var lanes=0
 var shots=0
@@ -51,8 +52,7 @@ func _draw():
 			continue
 		var at=project(v.pos)
 		var dir=Vector2(cos(v.yaw),-sin(v.yaw)*d).normalized()
-		splinter(at-dir*23.,at+dir*6.,4.73,BERRY,.73)
-		splinter(at-dir*17.,at+dir*5.,2.18,HOT,.73)
+		Wash.cut(self,at-dir*24.,at+dir*4.,4.22,INK,RED,ORANGE,.91,v.id)
 		ellipse(at,v.bite_reach*pp,d,PALE,1.3,.0,TAU,24)
 
 func slam(w,u:float):
@@ -60,18 +60,32 @@ func slam(w,u:float):
 	var r=(w.r+.181)*pp
 	if not visible_point(center,r+6.):return
 	grounded+=1
-	if not small:glow(center,r,r*d,RED,.134+.15*u)
-	ellipse(center,r,d,INK,4.02)
-	ellipse(center,r,d,HOT,2.4)
-	var progress=clampf(1.-(w.life-w.age)/.21,.0,1.)
-	ellipse(center,r,d,PALE,1.54,-PI*.5,-PI*.5+TAU*u)
-	ellipse(center,r*u,d,fade(BERRY,.86),2.9)
-	ellipse(center,r*u,d,ORANGE,1.24)
-	for i in 8:
-		var dir=Vector2(cos(i*PI/4.),sin(i*PI/4.)*d)
-		splinter(center+dir*r,center+dir*r*.74,3.18,BERRY)
-		splinter(center+dir*r*.982,center+dir*r*.776,1.58,ORANGE.lerp(WHITE,progress))
-	if progress>.0:ellipse(center,r-3.,d,PALE,1.1)
+	var hot=w.life-w.age<=.21
+	var seed=w.owner.id
+	var tone=PALE if hot else HOT
+	var n=clampi(ceili(r*.521),28,58)
+	var outer=PackedVector2Array()
+	var inner=PackedVector2Array()
+	var clock=PackedVector2Array()
+	for i in n+1:
+		var ray=Vector2.from_angle(TAU*i/n)*(w.r+.181)
+		outer.append(project(w.p+ray))
+		inner.append(center)
+		clock.append(project(w.p+ray*u))
+	strip(inner,outer,fade(RED,.177 if hot else .106))
+	Wash.hem(self,outer,inner,1.,tone,seed,hot)
+	if u>.052:Wash.curl(self,clock,WHITE if hot else ORANGE,seed,.918,1.881)
+	# A claw print runs into the drop. Its front moves with the same
+	# clock as the warning, leaving the player's feet unobscured.
+	var dir=Vector2(.537,-.84)
+	var side=dir.orthogonal()
+	var nib=minf(1.,r/49.)
+	for i in [-1,0,1]:
+		var root=center+side*(i*7.2*nib)
+		var from=root-dir*(9.5-abs(i)*3.)*nib
+		var tip=root+dir*(5.3+3.1*u)*nib
+		Wash.cut(self,from,tip,2.512*nib,BERRY,RED,tone,.937,seed+i,1.27)
+	if hot and not small:glint(center,4.931,HOT,.69,-.78)
 
 func crest(v,u:float):
 	# Only members of the coordinated pack carry this split red pennant.
@@ -103,24 +117,17 @@ func charge(w,u:float):
 	var hand=v.hunt>=0
 	var dir=axis.normalized()
 	var tip=PALE if near else ORANGE
-	var path=field.capsule(self,v.pos,w.p,radius)
-	path.append(path[0])
-	# Offset the two banks on the ground, then project them. A screen-space
-	# width would overstate the danger on vertical and diagonal lanes.
-	var side=v.pos.direction_to(w.p).orthogonal()*radius
-	var a=project(v.pos-side)
-	var z=project(v.pos+side)
-	var end_a=project(w.p-side)
-	var end_z=project(w.p+side)
-	var tint=Color(RED,.245 if near else .166 if hand else .109)
-	draw_primitive(PackedVector2Array([a,z,end_z,end_a]),PackedColorArray([tint]),no_uv)
-	draw_polyline(path,Color(INK,.91),2.42 if hand else 2.04,true)
-	draw_polyline(path,tip if near else HOT,1.39 if hand else 1.02,true)
-	draw_line(start,dest,Color(BERRY,.82),1.55)
-	draw_line(start,start.lerp(dest,u),tip,1.27)
-	var span=clampf(axis.length()*.08,2.3,5.13)
-	chevron(dest-dir*1.2,dir,span,tip)
-	if axis.length_squared()>1400.:chevron(start.lerp(dest,.22+.48*u),dir,span*.86,tip)
+	# The projected ellipse caps are part of the damage volume.
+	var offset=v.pos.direction_to(w.p).orthogonal()*radius
+	var width=absf(dir.cross(project(v.pos+offset)-start))
+	Wash.lane(self,v.pos,w.p,radius,u,1.,near,v.id,hand)
+	Wash.write(self,start,dest,width,u,1.,near,v.id)
+	var span=clampf(axis.length()*.08,2.39,5.15)
+	var nib=dest-dir*1.36
+	for sign_side in [-1.,1.]:
+		var shoulder=nib-dir*span*1.419+dir.orthogonal()*sign_side*span
+		splinter(shoulder,nib,span*.492,BERRY,.612)
+		splinter(shoulder+(nib-shoulder)*.084,nib,span*.243,tip,.477)
 	crest(v,u)
 	patrol.charge(self,w,u)
 	lanes+=1
@@ -143,8 +150,7 @@ func feathers(w,u:float):
 		var z=raised-.837*length/(10.986+minf(3.,b.ferocity*.893))
 		var end=project(target,maxf(.784,z-view.world.terrain(target)))
 		if pos.distance_squared_to(end)<1.:continue
-		draw_dashed_line(pos,end,INK,2.66,5.7)
-		draw_dashed_line(pos,end,tint,1.3,5.7)
+		Wash.flight(self,pos,end,tint,v.id+i,patrol.narrow)
 		if i==floori(spread*.5):chevron(pos.lerp(end,.23+.51*u),pos.direction_to(end),3.2,tint)
 	var size=.78 if v.species>0 else 1.
 	ellipse(pos,(7.+3.*(1.-u))*size,1.,BERRY,2.25,.0,TAU,18)

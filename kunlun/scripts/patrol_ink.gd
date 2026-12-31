@@ -7,10 +7,12 @@ const I=preload("res://scripts/incursion.gd")
 const Beasts=preload("res://scripts/bestiary.gd")
 const P=preload("res://scripts/patrol.gd")
 const Brush=preload("res://scripts/patrol_brush.gd")
+const Wash=preload("res://scripts/enemy_wash.gd")
 const Footprint=preload("res://scripts/patrol_footprint.gd")
 const ANSWER=.21
 const HIT=.183
 var fields={}
+var tracks={}
 var salvos={}
 var moving=[]
 var delayed=[]
@@ -28,6 +30,7 @@ var bright=0
 
 func reset():
 	fields.clear()
+	tracks.clear()
 	salvos.clear()
 	clear_frame()
 
@@ -55,6 +58,9 @@ func prepare(e:Layer):
 	if fields:
 		for a in fields.keys():
 			if a not in casts:fields.erase(a)
+	if tracks:
+		for a in tracks.keys():
+			if a not in casts:tracks.erase(a)
 	if not casts:return
 	for w:Dictionary in e.b.warnings:
 		if w.owner.alive and w.owner.stun<=.0:
@@ -84,6 +90,7 @@ func prepare(e:Layer):
 		else:moving.append(a)
 		if a.start==a.end and (not fields.has(a) or not fields[a].matches(a)):
 			fields[a]=Footprint.new(e.b.world,a)
+			tracks.erase(a)
 
 func underpaint(e:Layer):
 	prepare(e)
@@ -122,13 +129,32 @@ func paint(e:Layer,a:Beasts.GroundAttack):
 	if not sparse:e.glow(p,size*1.69,size*1.69,e.HOT,k*.336)
 	e.glint(p,size,e.ORANGE,k if soon else k*.71,dir.angle())
 
+# Pressure samples and dash endpoints are fixed in world coordinates,
+# shared between the delayed outline and its solid continuation.
+func fixed_stroke(e:Layer,a:Beasts.GroundAttack):
+	if a.start!=a.end:
+		if not tracks.get(a) is Wash.Lane or not tracks[a].matches(e,a.start,a.end,a.radius):
+			tracks[a]=Wash.Lane.new(e,a.start,a.end,a.radius)
+	elif not tracks.get(a) is Wash.Arc or not tracks[a].aligned(e):
+		tracks[a]=Wash.Arc.new(e,fields[a])
+	return tracks[a]
+
 # Delayed strokes have an open interior and a broken outline until the
 # preceding attack has passed. The first decision is always the boldest.
 func later(e:Layer,a:Beasts.GroundAttack,k:float):
-	var dots=PackedVector2Array()
+	var page=fixed_stroke(e,a)
+	if page.dashes.is_empty():page.dashes=dash_points(a,page)
+	if page.dashes.is_empty():return
 	var alpha=clampf((.61+.26*smoothstep(.0,.44,.97-a.delay+a.age))*k,.35,.853)
+	if narrow:alpha=minf(.91,alpha+.162)
+	e.draw_set_transform_matrix(page.view(e))
+	Wash.broken(e,page.dashes,alpha,e.HOT,a.shape*13+a.owner.id,narrow,page.taper[int(narrow)])
+	e.draw_set_transform(Vector2.ZERO)
+
+func dash_points(a:Beasts.GroundAttack,page)->PackedVector2Array:
+	var dots=PackedVector2Array()
 	if a.start!=a.end:
-		var rim=e.field.capsule(e,a.start,a.end,a.radius)
+		var rim=page.rim
 		for j in [0,13]:
 			var left=rim[j]
 			var right=rim[25-j]
@@ -142,7 +168,7 @@ func later(e:Layer,a:Beasts.GroundAttack,k:float):
 	else:
 		var rim:Footprint=fields[a]
 		for group in rim.groups:
-			var bands=rim.projected(e,group)
+			var bands=page.bands[group]
 			var hi=bands[1]
 			var lo=bands[0]
 			var stride=2 if a.radius<4.7 or a.half_arc>.0 else 3
@@ -159,10 +185,7 @@ func later(e:Layer,a:Beasts.GroundAttack,k:float):
 					for i in n:
 						dots.append(lo[j].lerp(hi[j],float(i)/n))
 						dots.append(lo[j].lerp(hi[j],(i+.634)/n))
-	if dots:
-		if narrow:alpha=minf(.91,alpha+.162)
-		e.draw_multiline(dots,e.fade(e.INK,alpha),2.712 if narrow else 2.18)
-		e.draw_multiline(dots,e.fade(e.HOT,alpha),1.37 if narrow else .993)
+	return dots
 
 func lane(e:Layer,a:Beasts.GroundAttack,u:float,k:float,soon:bool,impact:float):
 	var start=e.project(a.start)
@@ -173,42 +196,20 @@ func lane(e:Layer,a:Beasts.GroundAttack,u:float,k:float,soon:bool,impact:float):
 	var normal=(a.end-a.start).normalized().orthogonal()*a.radius
 	var width=clampf(absf(axis.cross(e.project(a.start+normal)-start)),1.19,32.)
 	var boss=a.shape>=I.ROYAL
-	var edge=e.PALE if soon else e.HOT
 	var spent=a.resolved and not a.live()
 	var guide=axis.orthogonal()
+	var seed=a.owner.id*3+a.shape*7+roundi(15.*a.heading)
 	if not spent:
-		var rim=e.field.capsule(e,a.start,a.end,a.radius)
-		# Use triangular strips with round ends. In particular, a vertical
-		# lane is not as thin as a horizontal lane in an oblique view.
-		var row_a=PackedVector2Array()
-		var row_b=PackedVector2Array()
-		for j in 7:
-			row_a.append(rim[6-j])
-			row_b.append(rim[6+j])
-		for j in 7:
-			row_a.append(rim[25-j])
-			row_b.append(rim[13+j])
-		e.strip(row_a,row_b,e.fade(e.RED,(.329 if soon else .148+.076*u)*k))
-		rim.append(rim[0])
-		Brush.edge(e,rim,e.INK,edge,k,1.76 if soon else 1.29)
+		Wash.lane(e,a.start,a.end,a.radius,u,k,soon,seed,boss,fixed_stroke(e,a))
 		if not a.resolved:
+			# A single stroke winds forward. The wash remains inside the
+			# real path, so the bright return cannot enlarge its footprint.
 			var point=start.lerp(end,u)
-			e.splinter(start,point,1.801,e.fade(e.BERRY,k),.724)
-			e.splinter(start,point,.914,e.fade(e.ORANGE if soon else e.PALE,k),.789)
+			Wash.write(e,start,end,width,u,k,soon,seed)
 			if length>22. and (not sparse or boss):
-				Brush.seal(e,a.shape,point,axis,clampf(width*1.34,10.,17.),k,u)
-			if soon:
-				var side=normal*clampf((a.delay-a.age)/ANSWER,.12,.918)
-				for hand in [-1.,1.]:
-					var swing=side*hand
-					var left=e.project(a.start+swing)
-					var right=e.project(a.end+swing)
-					e.splinter(left,right,1.976,e.fade(e.HOT,k*.962),.49)
-					for t in [.244,.759]:
-						var at=left.lerp(right,t)
-						e.splinter(at+guide*hand*width*.287,at-guide*hand*1.83,2.372,e.fade(e.PALE,k),.41)
+				Brush.seal(e,a.shape,point,axis,clampf(width*1.281,9.,16.),k,u)
 			if a.committed and not a.owner.alive:
-				e.splinter(point-guide*4.,point+guide*4.,3.13,e.fade(e.PALE,k),.5)
+				e.splinter(point-guide*4.,point+guide*4.,2.01,e.fade(e.PALE,k),.5)
 	if a.shape==I.GLIDER:glide(e,a,k)
 	if impact<=.04 and not spent and a.resolved:
 		# Lightning or coals still capable of a second tick.
@@ -217,13 +218,18 @@ func lane(e:Layer,a:Beasts.GroundAttack,u:float,k:float,soon:bool,impact:float):
 	var opacity=impact*(.66 if e.small else .91)
 	var school=Brush.school(a.shape)
 	var core=[e.ICE,e.MINT,e.ORANGE,e.ICE,e.PALE,e.PAPER][school]
-	e.splinter(start,end,width*.615,e.fade(e.INK,opacity),.481)
-	e.splinter(start,end,width*.41,e.fade(core,opacity),.511)
-	e.splinter(start,end,width*.142,e.fade(e.WHITE,opacity),.681)
+	var phase=clampf((a.age-a.delay)/HIT,.0,1.)
+	var strength=width*(.481+.296*(1.-phase))
+	Wash.cut(e,start,end,strength,e.INK,core,e.WHITE,opacity,seed,.179*strength)
 	if e.small or a.shape==I.GLIDER or length<14.:return
+	if not sparse:
+		e.brush(start,end,width*1.178,e.fade(core,opacity*.776),seed,2)
+		e.brush(start,end,width*.711,e.fade(e.PAPER,opacity*.81),seed+1,2)
+	if not sparse and length>60.:
+		Wash.spray(e,end,-axis,width*1.632,phase,opacity,seed,core,5 if boss else 3)
 	match a.shape:
 		I.STAG,I.HEDGEHOG:Brush.fracture(e,a,start,end,width,opacity,sparse)
-		I.PEACOCK:Brush.vane(e,start,end,width,opacity,sparse)
+		I.PEACOCK:Brush.vane(e,start,end,width,opacity,sparse,phase)
 		I.JELLY,I.CARP,I.TURTLE:Brush.breaker(e,a,start,end,width,opacity,sparse)
 		I.BULL,I.YAKSHA,I.SCORPION:Brush.bolt(e,start,end,width*.457,opacity,a.owner.id,true)
 		I.SUN,I.SABER,I.MIRROR,I.PUPPET:Brush.scythe(e,a,start,end,width,opacity,sparse)
@@ -267,28 +273,34 @@ func radial(e:Layer,a:Beasts.GroundAttack,u:float,k:float,soon:bool,impact:float
 	var spent=a.resolved and not a.live()
 	var n=rim.outer.size()
 	var boss=a.shape>=I.ROYAL
-	for group in rim.groups:
-		if not spent:
-			var bands=rim.projected(e,group)
+	var seed=a.shape*7+a.owner.id*3+roundi(27.*a.delay)
+	if not spent:
+		var page:Wash.Arc=fixed_stroke(e,a)
+		e.draw_set_transform_matrix(page.view(e))
+		for group in rim.groups:
+			var bands=page.bands[group]
 			var lo=bands[0]
 			var hi=bands[1]
-			if not buff:e.strip(lo,hi,e.fade(e.RED,k*(.283 if soon else .112+.102*u)))
-			Brush.edge(e,hi,e.INK,edge,k,1.47 if soon else 1.076)
-			if a.gap>.0:Brush.edge(e,lo,e.INK,edge,k,1.47 if soon else 1.076)
+			if not buff:e.strip(lo,hi,e.fade(e.RED,k*(.202 if soon else .076+.061*u)))
+			Wash.hem(e,hi,lo,k,edge,seed,soon,false,bands[2][int(soon)])
+			if a.gap>.0:Wash.hem(e,lo,hi,k,edge,seed+9,soon,false,bands[3][int(soon)])
 			if fan or lo[0].distance_squared_to(lo[-1])>3.:
 				for j in [0,-1]:
-					Brush.edge(e,PackedVector2Array([lo[j],hi[j]]),e.INK,edge,k,1.07)
+					Wash.cut(e,lo[j],hi[j],2.531 if soon else 1.86,e.INK,e.RED,edge,k,seed+j)
+		e.draw_set_transform(Vector2.ZERO)
+	for group in rim.groups:
+		if not spent:
 			if not a.resolved:
 				var q=1.-u if pull else u
 				if q>.031:
 					var arc=rim.progress(e,group,q)
-					Brush.edge(e,arc,e.NIGHT if buff else e.BERRY,e.PALE if soon or buff else e.ORANGE,.91*k)
+					Wash.curl(e,arc,e.PALE if soon or buff else e.ORANGE,seed,.942*k,1.718,pull)
 			elif a.linger>.0:
 				# The dark interior is still dangerous. Track the next
 				# damage beat independently of any pre-hit countdown.
 				var phase=clampf(1.-(a.next_tick-a.age)/.167,.0,1.)
 				var pulse=rim.progress(e,group,.67+.24*phase)
-				e.draw_polyline(pulse,e.fade(e.ORANGE,k*.74),1.2)
+				Wash.curl(e,pulse,e.ORANGE,seed,.811*k,1.449)
 		if impact>.053:
 			# Motion remains within the ring, even where an arch or tree
 			# cuts it into several independent curves.
@@ -299,9 +311,9 @@ func radial(e:Layer,a:Beasts.GroundAttack,u:float,k:float,soon:bool,impact:float
 			var pulse=rim.progress(e,group,1.-q if pull else q)
 			if not sparse:
 				var wash=rim.progress(e,group,1.-q+.314 if pull else q-.314)
-				e.strip(wash,pulse,e.fade(shade,impact*.347))
-				e.draw_polyline(wash,e.fade(shade,impact*.701),1.35)
-			Brush.edge(e,pulse,e.LAGOON if school in [0,1,3] else e.BERRY,shade,impact*.924,2.62 if boss else 1.86)
+				Wash.fibre(e,wash,pulse,e.fade(shade,impact*.61),seed,true)
+				Wash.curl(e,wash,shade,seed+5,.754*impact,1.939,pull)
+			Wash.curl(e,pulse,shade,seed,.924*impact,3.892 if boss else 2.608,pull)
 	if buff or n<2:return
 	if repeat.has(a):
 		var p=e.project(rim.outer[floori(n*.827)])
@@ -349,7 +361,9 @@ func radial(e:Layer,a:Beasts.GroundAttack,u:float,k:float,soon:bool,impact:float
 				if a.gap==.0 and j==0:
 					at=center
 					size=36. if e.small else 79. if boss else 51.
-					if not e.small:e.glow(at,35.,21.,e.LILAC,impact*.413)
+					if not e.small:
+						e.glow(at,35.,21.,e.LILAC,impact*.413)
+						Wash.spray(e,at,Vector2.UP,18.5,(a.age-a.delay)/HIT,impact,seed,e.PALE,7)
 				else:size*=1.73
 			if a.shape==I.STAG and not e.small:
 				var height=size*(.81+.432*vary)
@@ -357,9 +371,70 @@ func radial(e:Layer,a:Beasts.GroundAttack,u:float,k:float,soon:bool,impact:float
 			else:Brush.impact(e,a.shape,at,launch,size*(.736+vary*.385),impact*(.61 if e.small else .947),a.age)
 	if not fan and a.gap==.0 and not a.resolved:heart(e,a,center,u,k,soon)
 
+# Each ribbon follows neighbouring rays from the same unbroken sector.
+# The furnace draws ash back to its mouth, then throws molten streaks
+# outward. A post between sectors still cuts a blank escape lane.
+func furnace(e:Layer,a:Beasts.GroundAttack,rim:Footprint,pull:bool,impact:float):
+	var beat=clampf((a.age-a.delay)/HIT,.0,1.)
+	var heat=1.-(1.-beat)*(1.-beat)
+	var dark=e.INK if pull else e.BERRY
+	var light=e.GOLD if pull else e.PALE
+	var total=rim.outer.size()
+	var flat=rim.flat
+	var plane=rim.plane(e)
+	for group in rim.groups:
+		var count=group.y-group.x
+		var cols=maxi(1,roundi((3. if sparse else 5.)*count/total))
+		for j in cols:
+			var seed=a.owner.id+j*13+group.x*3
+			var t=Wash.PRESSURE[seed&31]
+			var slot=clampi(group.x+floori((j+.33+t*.318)*count/cols),group.x,group.y-1)
+			var sign_side=1. if j%2 else -1.
+			var samples=7 if sparse else 11
+			var from=1.-.4*heat if pull else .08+.254*heat
+			var to=.383-.351*heat if pull else .706+.23*heat
+			var low=PackedVector2Array()
+			var high=PackedVector2Array()
+			var lip=PackedVector2Array()
+			var center=PackedVector2Array()
+			for i in samples+1:
+				var p=float(i)/samples
+				var wave=sin(PI*p)
+				var roll=sin(PI*(p*2.53+t)-beat*2.891)*sign_side*wave
+				var f=lerpf(from,to,p)
+				var arm=wave*(.41+1.34*p)*(1. if pull else 1.46)
+				var middle=slot+roll*arm
+				var amount=arm*(.476+Wash.PRESSURE[(seed+i)&31]*.657)
+				var l=maxf(group.x,minf(group.y-1,middle-amount))
+				var h=maxf(group.x,minf(group.y-1,middle+amount))
+				var left=floori(l)
+				var right=floori(h)
+				var p0=rim.origin.lerp(rim.outer[left].lerp(rim.outer[mini(group.y-1,left+1)],l-left),f)
+				var p1=rim.origin.lerp(rim.outer[right].lerp(rim.outer[mini(group.y-1,right+1)],h-right),f)
+				var a0=plane*p0 if flat else e.project(p0)
+				var a1=plane*p1 if flat else e.project(p1)
+				low.append(a0)
+				high.append(a1)
+				lip.append(a0.lerp(a1,.287+.127*roll))
+				center.append(a0.lerp(a1,.542))
+			e.strip(low,high,e.fade(dark,impact*.667))
+			e.strip(lip,high,e.fade(e.RED if pull else e.HOT,.721*impact))
+			if not sparse:
+				Wash.fibre(e,low,high,e.fade(e.ORANGE,impact*.853),seed)
+				Wash.fibre(e,lip,high,e.fade(light,impact*.796),seed+1,true)
+			Wash.curl(e,center,light,seed,.968*impact,1.621 if pull else 2.172)
+			var nib=center[roundi(samples*.751)]
+			var dir=center[0].direction_to(nib)
+			if not sparse and dir.length_squared()>.9:
+				if not pull:Brush.embers(e,nib,(dir+Vector2.UP*.836).normalized(),12.+6.*t,impact,t+beat)
+				Wash.spray(e,nib,dir,10.+8.*t,beat,impact,seed,light,3)
+
 func breath(e:Layer,a:Beasts.GroundAttack,rim:Footprint,pull:bool,impact:float):
+	if a.shape==I.TAOTIE:
+		furnace(e,a,rim,pull,impact)
+		return
 	var n=rim.outer.size()
-	var count=3 if sparse else 9 if a.shape==I.TAOTIE else 6
+	var count=3 if sparse else 5
 	var phase=clampf((a.age-a.delay)*6.3,.0,1.)
 	for i in count:
 		var seed_value=e.randj(a.owner.id+11*i)
@@ -370,22 +445,14 @@ func breath(e:Layer,a:Beasts.GroundAttack,rim:Footprint,pull:bool,impact:float):
 		var dir=root.direction_to(end)
 		var wide=clampf(root.distance_to(end)*.061,1.41,7.12)
 		if pull:
-			var drift=dir.orthogonal()*(seed_value-.5)*wide*2.141
 			var point=end.lerp(root,.52+.41*phase)
-			var curve=PackedVector2Array([end,end.lerp(point,.426)+drift,point])
-			var side=dir.orthogonal()*(1. if i%2 else -1.)
-			var shade=e.GOLD if a.shape==I.TAOTIE else e.MINT
-			e.splinter(end,point,wide*.544,e.fade(e.LAGOON,impact*.871),.636)
-			Brush.edge(e,curve,e.INK,shade,.911*impact,1.55)
-			e.splinter(curve[1],point,wide*.47,e.fade(e.PALE,.849*impact),.728)
-			e.splinter(point+dir*wide*1.927+side*wide*.872,point,wide*.41,e.fade(shade,impact),.62)
+			Wash.cut(e,end,point,wide,e.INK,e.LAGOON,e.MINT,impact,a.owner.id+i,wide*(seed_value-.5)*2.91)
+			Wash.spray(e,point,dir,wide*1.772,phase,impact,a.owner.id+i,e.MINT,3)
 		else:
 			var pulse=root.lerp(end,.413+.392*phase)
-			var tint=e.GOLD if a.shape in [I.TAOTIE,I.BOAR] else e.MINT
-			e.splinter(root,end,wide,e.fade(e.INK,.662*impact),.671)
-			e.splinter(root,end,wide*.61,e.fade(tint,.842*impact),.716)
-			if a.shape in [I.TAOTIE,I.BOAR]:
-				e.flame_tip(pulse,dir*wide*4.6-Vector2(.0,wide*2.1),wide,impact,i*.79+phase)
+			var hot=a.shape==I.BOAR
+			Wash.cut(e,root,end,wide,e.INK,e.RED if hot else e.LAGOON,e.GOLD if hot else e.MINT,impact,a.owner.id+i,wide*1.236)
+			if hot:Brush.embers(e,pulse,(dir+Vector2.UP*.623).normalized(),wide*3.388,impact,i*.79+phase)
 
 func heart(e:Layer,a:Beasts.GroundAttack,loc:Vector2,u:float,k:float,soon:bool):
 	if not e.visible_point(loc):return
@@ -403,8 +470,12 @@ func heart(e:Layer,a:Beasts.GroundAttack,loc:Vector2,u:float,k:float,soon:bool):
 			for j in 2:
 				var a0=j*PI+frame
 				var a1=a0+2.496
-				e.ellipse(loc,r,.723,e.fade(e.INK,k),3.5,a0,a1,22)
-				e.ellipse(loc,r,.723,e.fade(e.PALE,k),1.24,a0,a1,22)
+				var curl=PackedVector2Array()
+				for step in 14:
+					var f=step/13.
+					var tip=loc+Vector2.from_angle(lerpf(a0,a1,f))*Vector2(r,r*.723)*(.628+.406*f)
+					curl.append(tip)
+				Wash.curl(e,curl,e.PALE,15*j,k,2.146)
 			if soon:e.glint(loc,r*.74,e.HOT,.93*k,-.77)
 		I.KILN,I.TAOTIE,I.BOAR:
 			Brush.embers(e,loc,Vector2.UP,r,k,u)
@@ -504,8 +575,7 @@ func spray(e:Layer,w,u:float)->bool:
 		var end=e.project(at)
 		var len=root.distance_to(end)
 		if len<=1.:continue
-		e.draw_dashed_line(root,end,e.fade(e.INK,.887),2.459,6.71)
-		e.draw_dashed_line(root,end,col,1.039,6.71)
+		Wash.flight(e,root,end,col,v.id,narrow)
 		if len>23. and not e.small:
 			var pos=root.lerp(end,.153+.59*u)
 			var front=root.direction_to(end)
