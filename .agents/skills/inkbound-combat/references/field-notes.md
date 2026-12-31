@@ -30,7 +30,15 @@ python .agents/skills/inkbound-combat/scripts/recap.py review/combat/old.json re
 
 ### 保留开局的失利记录
 
-0.2.1 的种子 2 按圆圈原路走，在 118.67 秒被扑倒。按 `opening` 规则，这局检查失败，仍要记录实际受击和倒地时刻。可运行 `godot --headless --path kunlun --script res://tests/easy_run.gd -- 2 opening circle collect outward=117.95`。这次只在指定时刻朝外走一秒。去掉最后一个参数可重放原路线。若完整报告中的失败均为提前阵亡，`recap.py` 仍会列出存活数、倒地时间和对应日志，并返回非零状态。不要用改向对照替换原始样本。
+0.2.1 的 54 件正式版中，种子 1 按圆圈原路走，在 93.28 秒阵亡。按 `opening` 规则，这局检查失败，仍要记录实际受击和倒地时刻。可运行 `godot --headless --path kunlun --script res://tests/easy_run.gd -- 1 opening circle collect outward=92.3`。这次只在指定时刻朝外走一秒，仍在 94.42 秒倒下。另在 60 秒和 85 秒提前变向，分别在 83.08 秒和 91.50 秒倒下。去掉最后一个参数可重放原路线。若完整报告中的失败均为提前阵亡，`recap.py` 仍会列出存活数、倒地时间和对应日志，并返回非零状态。不要用改向对照替换原始样本。
+
+### 试配与寻宝
+
+复测首关可以运行 `godot --headless --path kunlun --script res://tests/easy_run.gd -- 1 opening circle collect seek=48`。脚本会用 I、方向键和 F 标记玄潮闸，出现时优先选它，仍然要消耗正常掉落的宝匣。去掉 `seek=48` 即为原来的绕圈对照。比较选宝策略时不要同时改变走位参数。拿到不同的法宝后，击杀时点、后续掉落、目标和瞬步时机也可能随之分岔。
+
+单件移动靶按 54 件、三个阶数、四组摆法合计 648 行。与 42 件版本比较时，先按编号、阶数和摆法对齐旧的 504 行。比较新法宝另看命中方向、控场、转火、截羽和能否形成相生。只比较伤害总量会遗漏这些差异。脚本使用由 0 开始的编号，旧版的 42 是空手，新版的 42 是七星灯，新空手为 54。
+
+普通关卡以 `authoring/relic_journey.gd` 记录第一次收齐两件、第一次真正打出合招、三件齐聚与首次相生。开匣测试和预设高血量场景单独记录。操作与测试条件见[同档试配](../../../../docs/build.md#同档试配)。
 
 ## 读报告
 

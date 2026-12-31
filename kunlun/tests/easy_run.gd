@@ -71,6 +71,28 @@ func run():
 	var b=g.battle
 	var k=b.kit
 	assert(g.tempest==b.tempest)
+	# Optional counterfactual for the opening. Use real inventory inputs.
+	# No extra drop or free item. Pick the mark only the first time it appears.
+	var wanted=-1
+	for arg in args:
+		if not arg.begins_with("seek="):continue
+		var token=arg.trim_prefix("seek=")
+		if not token.is_valid_int() or token.to_int()<0 or token.to_int()>=k.BARE or wanted!=-1 or not opening or not collect or refine or defer or mix:
+			push_error("Pass one seek=<id> with opening and collect")
+			quit(2)
+			return
+		wanted=token.to_int()
+	if wanted>=0:
+		var old_rng=k.roll.state
+		tap(g,KEY_I)
+		assert(g.page=="inventory")
+		for j in posmod(k.BARE-wanted,k.BARE):tap(g,KEY_LEFT)
+		assert(g.selected==wanted)
+		tap(g,KEY_F)
+		assert(k.seek_id==wanted and old_rng==k.roll.state and k.picked.is_empty())
+		tap(g,KEY_I)
+		assert(g.page=="")
+		print("MARK ",wanted," held without a roll or new gear ",k.picked.size())
 	var pilot=Pilot.new(g.world,"circle" if circle else "trials")
 	var opens=0
 	var studies=0
@@ -126,6 +148,9 @@ func run():
 							if not k.level[k.reserve[jx]]:
 								desired=jx
 								break
+					if wanted>=0 and not k.level[wanted] and wanted in k.reserve:
+						desired=k.reserve.find(wanted)
+						print("FOUND ",wanted," at ",snappedf(b.time,.01)," box ",opens)
 					if mix:
 						var best_value=-100
 						for ix in k.reserve.size():

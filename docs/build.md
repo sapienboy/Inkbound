@@ -165,6 +165,20 @@ Remove-Item Env:OFFLINE
 
 用 `--terms` 或 `terms.cjs` 分别从本地网页和离线 HTML 入山。桌面用鼠标依次指向合招、绝式、领招和寻宝，移开检查提示消失。从释义页用键盘翻页并返回，再从相生谱第二卷点进山君符，标记寻宝，来回检查选中位置。横屏触控用模拟点击打开暂停菜单的招式释义并换一条。脚本比较画布中的色块，需人工复看截图中文字、增伤与冷却。两轮分别使用独立的浏览器上下文。
 
+### 同档试配
+
+`authoring/relic_offers.gd` 单独抽取 768 个种子，每次开 48 匣，只取首项。逐匣统计三张里见过新法宝和真正收下新法宝的样本数。不计地标、神通和其他掉落。随后用相同的 96 个种子只开八匣，比较标记与未标记时的凑组情况。
+
+`authoring/relic_journey.gd` 从空手起步，按优先顺序标记未得法宝、开匣收取并设为领招。0 至 3 依次对应七曜连珠、鹰扬虎啸、倒卷沧溟和一炉开山。第二个参数是种子。默认跑到结案，也可追加第三个参数缩短观察秒数。计时和强制退出只用于测试。结果中 `duo` 是收齐两件的时间，`first_pair` 是该组合首次显示合招的时间，`trio` 是持有第三件的时间。战斗秒数和命中停顿分开记录。连续齐鸣时，同一步内最后显示的一次合招才会计入 `pair_ticks`，总合招次数读 `all_pairs`。
+
+```powershell
+godot --headless --audio-driver Dummy --path kunlun --script "$PWD/authoring/relic_offers.gd"
+godot --headless --audio-driver Dummy --path kunlun --script "$PWD/authoring/relic_stress.gd"
+godot --headless --audio-driver Dummy --path kunlun --script "$PWD/authoring/relic_journey.gd" -- 0 4
+```
+
+`authoring/relic_stress.gd` 是另一项压力测试。它直接赋予全套法宝、设置耐打目标、护体、水面及来袭的飞羽，在同一场战斗内验证十六种相生。不得用此结果估计关卡掉率与通关难度。
+
 ## 制作离线万宝录
 
 导入游戏并建立导出目录后，在仓库根目录运行。第一条命令读取正式战斗表、基础冷却与 54 张物品图，在同版发行目录生成单个 HTML。第二条用 Chrome 和 `playwright-core` 检查本地打开、原图、跨页、试配与查缺件，截图写入 `review/wanbaolu/`。
