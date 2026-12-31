@@ -60,6 +60,10 @@ class Creature:
 	var duration:float=.0
 	var jump_speed:float=.0
 	var chill:float=.0
+	var ice_until=.0
+	var venom_until=.0
+	var heat_until=.0
+	var cracked_until=.0
 	var ice_tick:float=.0
 	var fire_tick:float=.0
 	var smash:float=.0
@@ -72,6 +76,8 @@ class Creature:
 
 var ridge=preload("res://scripts/ridge.gd").new()
 var pack=preload("res://scripts/hunting_pack.gd").new()
+var tide=preload("res://scripts/tide.gd").new()
+var weave=preload("res://scripts/resonance.gd").new()
 var rng=RandomNumberGenerator.new()
 var world:Land
 var kit:Gear
@@ -214,6 +220,11 @@ func create(kind:int,at:Vector2)->Creature:
 	unit.cooldown=1.18 if kind==KING else .594+1.62*rng.randf()
 	mobs.append(unit)
 	return unit
+
+func frost(v:Creature,seconds:float):
+	if not v.alive or v.ward>0.:return
+	v.chill=maxf(v.chill,seconds)
+	v.ice_until=maxf(v.ice_until,time+seconds)
 
 func restore_ultimate(gain:float):
 	energy=minf(100.,energy+gain*kit.stat.gain*(.066 if in_volley else 1.))
@@ -475,7 +486,7 @@ func resolve_threats(dt:float):
 		warnings.remove_at(i)
 		if not v.alive or v.stun>0.:continue
 		var aim=(w.p-v.pos).angle()
-		if v.hunt>=0 and v.brace>0.:
+		if w.has("volley"):
 			pack.sent+=1
 			v.brace=.0
 		if w.kind==FEATHER:

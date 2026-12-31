@@ -163,7 +163,8 @@ func moving(q):
 				splinter(p0+f*8.,p0-f*10.,2.48,fade(WHITE,1.),.52)
 		10:
 			feather(pt,front,size,sin(q.age*18.))
-		11:fan_gust(q,front,u)
+		11:
+			if not q.get("ablaze",false) or q.age>q.get("rekindle",INF):fan_gust(q,front,u)
 		15:dragon(q,pt,front,size)
 
 

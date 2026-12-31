@@ -66,6 +66,9 @@ func bench(id:int,level:int,shape:int,mode:int,seed_value:int):
 	return [b.total_damage[id],b.counts[id],stun,chill,shield,b.hp-50.,b.energy-(60. if mode==1 else 100.)]
 func _initialize():
 	var out=ProjectSettings.globalize_path("res://../review/relic-moving.csv" if moving else "res://../review/relic-range.csv")
+	# The skill runs simultaneous comparisons with a private player profile.
+	if OS.get_environment("INKBOUND_PRIVATE_RANGE")=="1" and moving:
+		out=ProjectSettings.globalize_path("user://relic-moving.csv")
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var file=FileAccess.open(out,FileAccess.WRITE)
 	file.store_line("id,name,level,fixture,dps,casts,stun_target_s,chill_target_s,cover_s,heal,ult_damage,ult_stun_s,ult_chill_s,ult_cover_s,ult_heal,ult_qi")

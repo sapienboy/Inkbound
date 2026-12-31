@@ -72,6 +72,7 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 		v.bolt_count+=1
 		if v.bolt_count>3:base*=.59
 	super.strike(v,base,angle,id,strong,kick)
+	if kit.bonds and v.hp<before:weave.landed(self,v,id,angle)
 	if kit.level[Vault.KILN] or kit.level[Vault.BANNER]:vault.from_hit(self,v,before,id)
 	if id==13 or link_ttl<=0. or v not in linked or ended:return
 	var echo=minf(base,float(before))*echo_weight
@@ -95,6 +96,7 @@ func intercept(feather,dest:Vector2)->bool:
 	var speed=dest.distance_to(to)/22.
 	throw_path(16,dest,to,clampf(speed,.12,.57),43.+kit.mastery*3.,.424,true)
 	reflect_fx(dest,feather.angle)
+	weave.guard_echo(self,dest,16)
 	return true
 
 func reflect_fx(dest:Vector2,angle:float):
@@ -286,7 +288,7 @@ func resolve_path(q,dt:float)->bool:
 	q.prev=q.p
 	var flight=q.end-q.from
 	var bend=sin(phase*PI)*q.bend
-	var light=q.id in [6,7,9,10,16]
+	var light=q.id in [6,7,9,10,11,16]
 	if q.id==9:
 		if q.ret:q.end=p
 		step=(phase*phase if q.ret else 1.-(1.-phase)*(1.-phase))
@@ -355,11 +357,13 @@ func resolve_path(q,dt:float)->bool:
 		q.cool-=dt
 		if q.cool<=0.:
 			q.cool=.153
+			weave.wind(self,q)
 			for unit:Creature in active:
 				if not unit.alive or unit.pos.distance_squared_to(q.p)>q.w*q.w:continue
+				if not weave.clear_path(self,q.p,unit.pos):continue
 				if unit.kind<KING:
 					unit.velocity=(q.p-unit.pos)*8.64+Vector2.from_angle(q.a)*3.78
-					unit.chill=.421
+					unit.chill=maxf(unit.chill,.421)
 				strike(unit,q.dmg,q.a,q.id,q.big,.0)
 		if done and (kit.level[11]>=3 or q.big):impulse(q.p,4.127,q.dmg*2.683,11,q.big)
 	if q.id==15:
@@ -457,7 +461,7 @@ func more_relics(dt:float):
 				if not unit.alive:continue
 				var yaw=(unit.pos-p).angle()
 				strike(unit,binding_power,yaw,13,binding_storm,.098)
-				if binding_storm and unit.alive:unit.chill=.406
+				if binding_storm and unit.alive:unit.chill=maxf(unit.chill,.406)
 		if link_ttl<=0.:linked.clear()
 	if shade>0.:
 		shade-=dt

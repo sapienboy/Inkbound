@@ -33,6 +33,7 @@ var gpu=preload("res://scripts/gpu_brush.gd").new()
 var view
 var b
 var small:=false
+const Flourish=preload("res://scripts/weave_ink.gd")
 var effect_mode:=0
 var secondary:=1.
 var urgent:=false
@@ -715,6 +716,7 @@ func _draw():
 		gpu.finish()
 		return
 	RidgeArt.site(self)
+	Flourish.water(self)
 	var at=project(b.p)
 	if b.shield>.0:
 		ellipse(at,.93*pp,d,fade(WHITE,clampf(b.shield*4.,0.,1.)),1.42)
@@ -788,6 +790,7 @@ func _draw():
 				embers+=1
 	amount=1.
 	ornaments()
+	Flourish.draw(self)
 	# Silhouettes of the actual hero's hand and counter come last. Never
 	# spend this budget on a secondary shadow from the relic pool.
 	amount=1.

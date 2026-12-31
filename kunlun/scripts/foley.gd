@@ -15,8 +15,11 @@ const COMMON=["ui","sealburst","counteredge","stamp","unfold","rebound","draw","
  "crystal","fire","gong","spear","palm","seal","bow","gem","chop","wind","seed","chain","stone",
  "roar","umbrella","pulse","draw2","draw3","impact2","impact3","plate","finish","block","windup",
  "breakseal","alarm","icepath","bamboo","redmaple","stream","stomp","ripcut","rage","dispel","vanish"]
+const PAIRS=preload("res://scripts/resonance.gd").STINGS
+const SEALS=["tidecall","tidedraw","tidecut0","tidecut1","tidecut2"]
 const FOOT=["powder","twigs","puddle","stone","leaves","snow","gravel","wood"]
-const GAIN={"unfold":-14.7,"stamp":-10.4,"rebound":-10.7,"sealburst":-9.4,"counteredge":-4.9,"spear":-11.1,"damage":-4.4,"finish":-9.3,"plate":-12.556,"impact":-11.2,"fall":-15.3,"alarm":-5.9,
+const GAIN={"tidecall":-8.1,"tidedraw":-7.1,"tidecut0":-10.4,"tidecut1":-10.6,"tidecut2":-10.8,
+ "unfold":-14.7,"stamp":-10.4,"rebound":-10.7,"sealburst":-9.4,"counteredge":-4.9,"spear":-11.1,"damage":-4.4,"finish":-9.3,"plate":-12.556,"impact":-11.2,"fall":-15.3,"alarm":-5.9,
  "draw":-9.2,"dash":-7.71,"quake":-10.5,"fire":-13.3,"gong":-15.8,"crystal":-15.2,
  "ui":-8.8,"gift":-9.3,"wing":-12.9,"gem":-12.9,"breakseal":-5.39,"vanish":-5.7,
  "windup":-10.8,"dispel":-6.3,"rage":-6.6,"roar":-13.8,"ripcut":-10.2}
@@ -44,14 +47,14 @@ func acquire(name_:String):
 func _ready():
 	add_child(score)
 	noise.seed=171
-	for x in COMMON:acquire(x)
+	for x in COMMON+PAIRS+SEALS:acquire(x)
 	for id in 42:
 		acquire("ult"+str(id))
 		if id>=18:acquire("charm"+str(id))
 	for i in 6:acquire("lord"+str(i))
 	for key in FOOT:
 		for i in 2:acquire("foot_"+key+str(i))
-	for i in 20:
+	for i in 23:
 		var v=AudioStreamPlayer.new()
 		voices.append(v)
 		add_child(v)
@@ -80,6 +83,14 @@ func select_voice(key:String,now:float):
 	if key=="damage":return 2
 	if key in ["ui","stamp","unfold"]:return 3
 	if key in ["rebound","sealburst"]:return 19
+	# One bounded texture at a time for reactions. Sword retrieval may
+	# finish ringing while the first stroke lands. Neither borrows alarms.
+	if key.begins_with("bind"):
+		if recent.get("pair",-1.)+.372>now:return -1
+		recent["pair"]=now
+		return 20
+	if key in ["tidecall","tidedraw"]:return 21
+	if key.begins_with("tidecut"):return 22
 	if key=="counteredge":return 6
 	if key in ["alarm","windup"]:return 4 if key=="alarm" else 5
 	if key in ["vanish","rage","breakseal","dispel"] or key.begins_with("lord"):
@@ -116,11 +127,12 @@ func play(id:String):
 		if n>0:sample=k+str(n+1)
 	v.stream=streams[sample]
 	var level=GAIN.get(k,-8.2 if i<2 else -20.62 if i in [8,9] else -12.1 if i>=15 else -9.88)
-	if busy:level-=2.74 if i>=15 or i in [8,9] else 1.4 if i>=10 and i<=12 else .0
-	if active_weight>0. and i>=15:level-=2.48
+	if i==20:level=-9.65
+	if busy and i!=21:level-=2.74 if i>=15 or i in [8,9] else 1.4 if i>=10 and i<=12 else .0
+	if (active_weight>0. or recent.get("damage",-1.)+.32>now or recent.get("alarm",-1.)+.23>now) and i>=15:level-=2.48
 	if i==7 and k.begins_with("lord"):level=-5.9
 	if k.begins_with("charm"):level+=1.51
-	if i<3 or i==6 or i==7 or k=="alarm":
+	if i<3 or i==6 or i==7 or i==21 or k=="alarm":
 		score.shade(.46 if key_is_major(k) else .239)
 		if i>=2:cues+=1
 	v.volume_db=level

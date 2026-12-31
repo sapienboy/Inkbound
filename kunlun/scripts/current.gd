@@ -153,7 +153,7 @@ func impact(b,x):
 			ICE,STONE:
 				for v in b.active:
 					if not v.alive or v.id not in x.seen:continue
-					if x.mode==ICE:v.chill=maxf(v.chill,2.17 if v.kind!=b.KING else .631)
+					if x.mode==ICE:b.frost(v,2.17 if v.kind!=b.KING else .631)
 					elif v.kind!=b.KING and v.control_after<=b.time:
 						v.stun=maxf(v.stun,.55)
 						v.control_after=b.time+1.52
@@ -190,7 +190,7 @@ func impact(b,x):
 			q.life=.271
 			history.append(q)
 			b.strike(best,damage*.92,(to-x.z).angle(),b.BARE,true,1.14)
-			if x.mode==ICE:best.chill=maxf(best.chill,1.67)
+			if x.mode==ICE:b.frost(best,1.67)
 			elif x.mode==STONE and best.kind!=b.KING and best.control_after<=b.time:
 				best.stun=maxf(best.stun,.39)
 				best.control_after=b.time+1.52

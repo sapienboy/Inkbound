@@ -50,6 +50,9 @@ var pick_beast=-1
 var prev_book=""
 var sheet="inventory"
 var prev_attributes=""
+var lineage_return=""
+var lineage_choice=0
+var lineage_focus=false
 var forging=false
 var view_sort=0
 var tab_order=[]
@@ -472,6 +475,17 @@ func action(id:String,value:int=-1):
 			if page=="attributes":modal("realms")
 		"realm_back":
 			if page=="realms":modal("attributes")
+		"lineage":
+			if battle and not forging and page in ["","pause","inventory","treasure","statistics","attributes","ending"]:
+				lineage_return=page
+				lineage_choice=choice
+				lineage_focus=show_focus
+				modal("lineage")
+		"lineage_back":
+			if page=="lineage":
+				modal(lineage_return)
+				choice=lineage_choice
+				show_focus=lineage_focus
 		"map":
 			if battle and not battle.ended and page in ["","pause"]:
 				prev_map=page
@@ -623,6 +637,12 @@ func keyboard(e:InputEventKey):
 	if page=="exit_game":
 		if code in [KEY_ESCAPE,KEY_P]:action("cancel_exit")
 		elif code in [KEY_ENTER,KEY_KP_ENTER]:action("confirm_exit")
+		return
+	if page=="lineage":
+		if code in [KEY_K,KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_P]:action("lineage_back")
+		return
+	if code==KEY_K and battle:
+		action("lineage")
 		return
 	if native_exit and code==KEY_Q and page in ["pause","ending"]:
 		action("exit")

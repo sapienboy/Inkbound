@@ -3,8 +3,8 @@ config_version=5
 
 [application]
 config/name="一念斩万妖"
-config/description="昆仑雪夜 · 仙侠生存试炼 HD"
-config/version="0.1.2"
+config/description="万法相生 · 仙侠生存试炼 HD"
+config/version="0.2"
 config/icon="res://assets/seal.svg"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/use_custom_user_dir=true

@@ -5,10 +5,12 @@ const PINCER=0
 const FAN=1
 const LANES=2
 const MIXED=3
-const NAMES=["双狼夹扑","交错飞羽","横列截路","狼鸦合围"]
-const HINT=["侧移让开交点","穿过羽隙","从两道红线之间穿过","先避狼扑，再躲飞羽"]
-const ORDER=[[PINCER,FAN,PINCER,LANES],[LANES,FAN,PINCER,MIXED],[FAN,MIXED,LANES,PINCER],
- [MIXED,PINCER,FAN,LANES],[LANES,MIXED,PINCER,FAN],[MIXED,LANES,FAN,MIXED]]
+const GATE=4
+const RELAY=5
+const NAMES=["双狼夹扑","交错飞羽","横列截路","狼鸦合围","双狼锁门","三才连扑"]
+const HINT=["侧移让开交点","穿过羽隙","从两道红线之间穿过","先避狼扑，再躲飞羽","先留中路，再侧让飞羽","三狼依次扑来，斜退或反斩"]
+const ORDER=[[PINCER,FAN,PINCER,LANES],[LANES,FAN,PINCER,MIXED],[FAN,MIXED,GATE,PINCER],
+ [MIXED,PINCER,GATE,LANES],[GATE,MIXED,RELAY,FAN],[RELAY,LANES,GATE,MIXED]]
 const PAY=3
 var counters=0
 var last_broken=-1
@@ -38,8 +40,9 @@ func plan(b)->int:
 	return row[posmod(n-1,row.size())]
 
 func start(b,pattern:int,count:int)->int:
-	if pattern<0:return 0
-	var total=mini(count,mini(b.CAP-b.mobs.size(),[2,2,3,3][pattern]))
+	if pattern<0 or pattern>=NAMES.size():return 0
+	var total=mini(count,mini(b.CAP-b.mobs.size(),2 if pattern in [PINCER,FAN] else 3))
+	if total<3 and pattern in [GATE,RELAY]:pattern=PINCER
 	if total<2:return 0
 	# A fixed line of flight leaves the original position safe to revisit.
 	# Try real openings if this bank, pier or clump of trees is in the way.
@@ -48,9 +51,10 @@ func start(b,pattern:int,count:int)->int:
 	var pace=b.momentum.limit_length(6.7)
 	var rise=smoothstep(14.,1070.,b.time)
 	var n=0
+	var plans=[]
 	for i in total:
 		var hand=1. if i%2==0 else -1.
-		var bird=pattern==FAN or pattern==MIXED and i==2
+		var bird=pattern==FAN or pattern in [MIXED,GATE] and i==2
 		var distance=10.34 if bird else 8.61
 		var angle=b.travel+hand*(1.09 if bird else 1.39)
 		var delay=.74-.16*rise+.133*i
@@ -62,14 +66,42 @@ func start(b,pattern:int,count:int)->int:
 		elif pattern==MIXED and bird:
 			angle=b.travel+PI*.867
 			delay=1.074-.143*rise
+		elif pattern==GATE:
+			# Two parallel charges first. A slower feather then crosses
+			# the empty aisle. All three endpoints lock at the tell.
+			angle=b.travel
+			if bird:
+				distance=12.13
+				delay=.836
+			else:
+				offset=side*hand*2.84
+				delay=.831-.178*rise
+		elif pattern==RELAY:
+			angle=b.travel+.47+i*TAU/3.
+			delay=.792-.163*rise+.236*i
+			distance=8.08+.43*i
 		var source=b.opening(b.p+offset,distance,angle,.48)
 		if source.distance_squared_to(b.p)<25.:continue
 		var t=delay+(.79 if bird else .317)
 		if i==0 and pattern in [PINCER,FAN]:t*=.12
 		var aim=b.p+pace*t+offset
+		if pattern==GATE:
+			aim=b.p+offset-forward*(1.2 if bird else 3.52)
+			if (source-b.p).dot(forward)<5. or absf((source-b.p-offset).dot(side))>.72:continue
+		elif pattern==RELAY:
+			aim=b.p+pace*([.0,.583,1.041][i])
 		if not bird:aim+=source.direction_to(aim)*1.79
 		aim=source+(aim-source).limit_length(16.9 if bird else 13.89)
 		if b.world.cast(source,aim,.112 if bird else .427,1.28 if bird else .0)<.71:continue
+		plans.append([source,aim,bird,delay])
+	# A broken flank must not advertise a misleading safe route. Use an
+	# existing two-member attack instead, never put a wolf through a wall.
+	if pattern in [GATE,RELAY] and plans.size()!=3:return start(b,PINCER,count)
+	for plan_ in plans:
+		var source=plan_[0]
+		var aim=plan_[1]
+		var bird=plan_[2]
+		var delay=plan_[3]
 		var v=b.create(b.CROW if bird else b.FANG,source)
 		v.hunt=b.wave_id
 		v.champion=true
@@ -82,7 +114,8 @@ func start(b,pattern:int,count:int)->int:
 		v.yaw=(aim-v.pos).angle()
 		b.telegraph(v,aim,.25 if bird else .686,delay,8 if bird else 10,b.FEATHER if bird else b.BITE)
 		var w=b.warnings.back()
-		if bird:w.number=3
+		w.volley=true
+		if bird:w.number=1 if pattern==GATE else 3
 		n+=1
 	if n:
 		mode=pattern

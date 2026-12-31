@@ -19,6 +19,7 @@ func run():
 	var id=int(args[0]) if args else 4
 	var refine="refine" in args
 	var collect="collect" in args
+	var mix="mix" in args
 	var stationary="stationary" in args
 	var reckless="reckless" in args
 	var opening="opening" in args
@@ -43,6 +44,8 @@ func run():
 	var prev_hurt=0
 	var vulnerable=.0
 	var mob_seconds=.0
+	var in_tide=0
+	var tide_seconds=.0
 	var g=Game.new()
 	g.automated=true
 	root.add_child(g)
@@ -109,6 +112,16 @@ func run():
 							if not k.level[k.reserve[jx]]:
 								desired=jx
 								break
+					if mix:
+						var best_value=-100
+						for ix in k.reserve.size():
+							var candidate=k.reserve[ix]
+							var additions=k.Links.gains(k,candidate)
+							var score=12 if candidate in k.Links.STARTERS and not k.level[candidate] else 0
+							score+=additions.size()*45+2*k.links(candidate)
+							if score>best_value:
+								best_value=score
+								desired=ix
 					if refine and k.picked:
 						var can=k.ready_to_refine()
 						var which=-1
@@ -150,13 +163,19 @@ func run():
 		else:pilot.stalled=0
 		pilot.last=b.p
 		var v=Vector2.ZERO if stationary else pilot.roam(b)
+		if mix and b.tide.waiting>0. and b.trial<0:v=pilot.track(b,b.tide.seal)
 		g.held=1
 		g.anchor=Vector2(169.,717.)
 		g.cursor=g.anchor+v*Vector2(77.,-77.)
 		if not stationary and not reckless and b.dash_cd<=.0 and b.imminent() and (not casual or j%19==0):
 			tap(g,KEY_SPACE)
 			avoided+=1
+		var pre_tide=b.tide.active>0.
+		var before_kills=b.kills
 		g.advance(DT,g.dir())
+		if pre_tide or b.tide.active>0.:
+			tide_seconds+=DT
+			in_tide+=b.kills-before_kills
 		if b.time<=120.+DT and k.grade>early_grade:
 			if first_level<.0:first_level=b.time
 			shortest=minf(shortest,.0 if k.grade>early_grade+1 else b.time-last_level)
@@ -176,6 +195,7 @@ func run():
 	print("GROW ",k.grade," HP ",b.hp," / ",b.max_hp," waves ",b.segment_times," bosses ",b.king_times," heals ",b.foraged," of ",b.mushrooms," guards ",b.blocks," damage ",b.hurt_sum," refined ",spent," rolled ",rolled," tiers ",[k.level.count(1),k.level.count(2),k.level.count(3),k.level.count(4),k.level.count(5)]," ridge skipped ",b.ridge.wins==0," landmarks ",k.visits.size())
 	print("HUNT ",[b.pack.launched,b.pack.warned,b.pack.sent,b.pack.counters,b.pack.cuts]," skills ",k.learned," tier ",k.level)
 	print("RESULT grade ",k.grade," ten ",ten," full ",snappedf(first_full,.01)," forced pickups ",interruptions," rank ",k.rank," attacks ",b.exposure," wards ",b.blocks," actual ",b.hurt_sum," lotus ",snappedf(b.lotus_health,.1))
+	print("FUSION ",JSON.stringify({"counts":b.weave.uses,"direct":b.weave.damage,"ice_contacts":b.weave.frozen,"cleared_feathers":b.weave.silenced,"peak_traces":b.weave.peak,"tide_offers":b.tide.offered,"tides":b.tide.taken,"perfect_tides":b.tide.answered,"tide_kills":b.tide.kills,"during_tides":in_tide,"tide_seconds":snappedf(tide_seconds,.01),"tide_damage":b.tide.damage,"gold":k.gold_count,"fifth_tier":k.level.count(k.MAX_TIER),"total_out":b.total_damage.reduce(func(a,n):return a+n,0)}))
 	print("OPENING seed ",id," grade ",early_grade," first ",snappedf(first_level,.01)," min ",snappedf(shortest,.01)," forced ",interruptions)
 	if stationary or reckless or cap<1000.:
 		print("PROBE ",id," seconds ",snappedf(b.time,.1)," hp ",b.hp," items ",k.picked.size()," kills ",b.kills)

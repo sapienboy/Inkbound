@@ -25,6 +25,9 @@ static func snapshot(b)->Dictionary:
 		"study_state":b.kit.study.state,"battle":{},"kit":{}}
 	data["ridge"]=b.ridge.encode()
 	data["hunt_counters"]=b.pack.counters
+	data["resonance"]=b.weave.snapshot()
+	data["tide"]=b.tide.snapshot()
+	data["gold"]=b.kit.gold_count
 	data["forge"]={"dust":b.kit.dust,"drops":b.drops.state}
 	for key in FIGHT:data.battle[key]=b.get(key)
 	for key in GEAR:data.kit[key]=b.kit.get(key)
@@ -113,11 +116,17 @@ static func restore(world,data):
 	var counters=data.get("hunt_counters",0)
 	if typeof(counters)!=TYPE_INT or counters<0 or counters>c.wave_id:return null
 	b.pack.counters=counters
+	if not b.weave.restore(data.get("resonance")):return null
+	if not b.tide.restore(data.get("tide")):return null
+	var gold=data.get("gold",0)
+	if typeof(gold)!=TYPE_INT or gold<0 or gold>s.taken:return null
+	k.gold_count=gold
 	for key in FIGHT:b.set(key,c[key])
 	for key in GEAR:k.set(key,s[key])
 	# An old checkpoint may have topped out at 渡劫. Keep the actual level,
 	# fraction of the next level, claimed rewards and both unclaimed drafts.
 	k.rank=k.rank_at(k.grade)
+	k.bonds=k.Links.mask(k.level)
 	var need=k.xp_for(k.grade)
 	if k.need!=need:
 		k.xp=clampi(floori(float(k.xp)*need/maxi(1,k.need)),0,need-1)

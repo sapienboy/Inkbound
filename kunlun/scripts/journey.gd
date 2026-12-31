@@ -40,6 +40,8 @@ func rest_weapons():
 func transition():
 	ridge.transition()
 	pack.clear()
+	weave.reset_field()
+	tide.clear()
 	# Called outside all attack and creature loops.
 	mobs.clear()
 	active.clear()
@@ -342,7 +344,8 @@ func form_pack(dt:float):
 				unit.cooldown=minf(unit.cooldown,.39)
 				unit.speed*=1.+.134*armor_ramp
 				unit.max_hp=unit.hp
-		next_pack+=Road.spacing(time,Road.flow(chapter,chap_time),mobs.size())
+		var rhythm=tide.density(chap_time,Road.duration(chapter)) if not boss and chapter<6 else 1.
+		next_pack+=Road.spacing(time,Road.flow(chapter,chap_time)*rhythm,mobs.size())
 	if not boss and time>=next_wave:
 		band()
 		next_elite=maxf(next_elite,time+2.41)

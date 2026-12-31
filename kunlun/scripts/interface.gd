@@ -47,8 +47,8 @@ func draw_label(pos:Vector2,s:String,pt:int,c:Color=INK,center:bool=false,face:F
 
 func stamp(x:float,y:float,s:String,sz:int,c:Color=INK,w:float=0.,face:Font=FONT):
 	draw_label(Vector2(x,y),s,sz,c,true,face,Color.TRANSPARENT,w)
-func text(x:float,y:float,s:String,sz:int,c:Color=INK,w:float=.0):
-	draw_label(Vector2(x,y),s,sz,c,false,FONT,Color.TRANSPARENT,w)
+func text(x:float,y:float,s:String,sz:int,c:Color=INK,w:float=.0,face:Font=FONT):
+	draw_label(Vector2(x,y),s,sz,c,false,face,Color.TRANSPARENT,w)
 func stroke_line(x1:float,y1:float,x2:float,y2:float,c:Color,width:float=1.):
 	draw_line(Vector2(x1,y1),Vector2(x2,y2),c,width)
 func solid(x:float,y:float,w:float,h:float,c:Color):
@@ -180,7 +180,7 @@ func title():
 		var lit=keybox(start,"newrun")
 		ink_band(start,VERMILION if lit else Color(INK,.861))
 		stamp(582.,546.,"另起一局",30,SHELL)
-	text(110.,696.,"I N K B O U N D     /     "+str(ProjectSettings.get_setting("application/config/version"))+"  HD    ·    破阵",19,Color(DIM,.879))
+	text(110.,696.,"I N K B O U N D     /     "+str(ProjectSettings.get_setting("application/config/version"))+"  HD    ·    万法相生",19,Color(DIM,.879))
 	var x=89.
 	var menu=[["guide","招式与操作"],["bestiary","妖谱"],["settings","设置"],["credits","制作"]]
 	if g.native_exit:menu.append(["exit","退出游戏"])
@@ -390,9 +390,9 @@ func vitals():
 	var waiting=k.boxes>0
 	var grab=keybox(Rect2(14,93,161,73),"bag")
 	var plate=Rect2(24,101,144 if waiting or grab else 111,49)
-	ink_band(plate,Color(VERMILION,.951) if waiting or grab else Color(DEEP,.786))
+	ink_band(plate,Color("815022",.96) if waiting and k.golden() else Color(VERMILION,.951) if waiting or grab else Color(DEEP,.786))
 	if waiting:
-		stamp(96.,125.,("" if touch else "B  ")+"开匣 ×"+str(k.boxes),23,SHELL,132.)
+		stamp(96.,125.,("" if touch else "B  ")+("金匣 ×" if k.golden() else "开匣 ×")+str(k.boxes),23,SHELL,132.)
 		inlay(Vector2(155.,102.),4.3,GOLD)
 	else:
 		if k.picked:
@@ -407,7 +407,16 @@ func vitals():
 	elif cmd or grab:
 		draw_label(Vector2(294.,125.),"%d 斩   探境 %d/7"%[b.kills,k.visits.size()],22,SHELL,true,FONT,INK)
 	streak.show(self,Vector2(32.,239.))
-	if b.pair_left>.0 and k.picked:
+	if b.weave.title_time>0. and b.weave.last>=0:
+		var idx=b.weave.last
+		var age=1.31-b.weave.title_time
+		var offset=0. if g.low else 23.*pow(maxf(.0,1.-age*6.6),2.)
+		var pos=Vector2(30.-offset,306.)
+		var alpha=minf(1.,b.weave.title_time*4.)
+		ink_band(Rect2(pos-Vector2(6.,19.),Vector2(191.,42.)),Color(DEEP,.76*alpha))
+		inlay(pos+Vector2(12.,1.),5.,Color(GOLD,alpha))
+		draw_label(pos+Vector2(28.,0.),Gear.Links.TITLES[idx],27,Color(PALE,alpha),false,BRUSH,Color(DEEP,.74*alpha))
+	elif b.pair_left>.0 and k.picked:
 		var idx=Gear.Sets.of(k.highlighted)
 		if idx>=0:
 			draw_label(Vector2(35.,303.),b.pair_caption,25,PALE,false,BRUSH,Color(DEEP,.893))
@@ -456,6 +465,12 @@ func topbar():
 		action="破阵反斩　·　灵砂 +1" if b.pack.counters%b.pack.PAY==0 else "破阵反斩　·　%d / %d"%[b.pack.counters%b.pack.PAY,b.pack.PAY]
 	elif b.pack.caption>.0 and b.pack.mode>=0:
 		action=b.pack.NAMES[b.pack.mode]+"　·　"+b.pack.HINT[b.pack.mode]
+	elif b.tide.waiting>.0:
+		action="入内圈拔剑　·　圈内反斩多两秒，得灵砂"
+		pct=b.tide.waiting/b.tide.LINGER
+	elif b.tide.active>.0:
+		action="剑潮 · "+b.tide.TITLES[b.tide.mode]+("　灵砂 +1" if b.tide.perfect and b.tide.elapsed<1.6 else "")+"　%d 秒"%ceili(b.tide.active)
+		pct=b.tide.active/b.tide.full
 	elif b.realm_flash>.0:
 		action=k.realm_title+"　·　"+(Gear.GIFTS[k.rank-1] if k.extra_realms()==0 else "全招增伤 +5%")
 	elif b.message_left>.013:
@@ -496,9 +511,38 @@ func topbar():
 const Hunts=preload("res://scripts/ridge.gd")
 const Charm=preload("res://scripts/ridge_art.gd")
 
+var seal_since=-1.
+var seal_below=false
+
+func seal_caption(anchor:Vector2,feet:Vector2,planted:float)->Vector2:
+	# The hilt faces the player when approaching from the north. Leave
+	# room for the hat, hands and foot marker even while the player turns.
+	var offset=anchor.y-feet.y
+	if planted!=seal_since:
+		seal_since=planted
+		seal_below=offset>26.
+	elif offset>52.:seal_below=true
+	elif offset< -9.:seal_below=false
+	if seal_below:return anchor+Vector2(.0,83.)
+	var tip=anchor-Vector2(30.,157.)
+	var room=1.-smoothstep(158.,221.,absf(tip.x-feet.x))
+	tip.y-=maxf(.0,tip.y-feet.y+198.)*room
+	return tip
+
 func ridge_hud():
 	var h=b.ridge
 	var stage_ref=g.display.stage
+	if b.tide.waiting<=0.:seal_since=-1.
+	else:
+		var tip=seal_caption(stage_ref.project(b.tide.seal,.05),stage_ref.project(b.p),b.tide.planted)
+		if Rect2(155.,145.,1290.,598.).has_point(tip):
+			var face=Color(DEEP,.918)
+			var box=Rect2(tip-Vector2(63.,18.),Vector2(126.,36.))
+			ink_band(box,face)
+			stamp(tip.x,tip.y-1.,"拔剑 "+str(ceili(b.tide.waiting))+" 秒",22,PALE,110.)
+			solid(box.position.x+6.,box.end.y-2.,114.*b.tide.waiting/b.tide.LINGER,2.,GOLD)
+			var sign_y=-1. if seal_below else 1.
+			draw_colored_polygon(PackedVector2Array([tip+Vector2(-6.,21.*sign_y),tip+Vector2(6.,21.*sign_y),tip+Vector2(0.,27.*sign_y)]),GOLD)
 	if absf(maxf(absf(b.p.x),absf(b.p.y))-Hunts.Land.OUTER_ROAD)<10.:
 		for i in Hunts.Land.RINGS.size():
 			var site=Hunts.Land.RINGS[i]
@@ -732,7 +776,7 @@ func easy_guide():
 	var cards=[
 		["走位","在战场空白处拖动。" if touch else "WASD、方向键或按住左键移动。","剑、枪、掌、符随敌变招。"],
 		["瞬步","点右下角瞬步。" if touch else "按空格或点右键，向前闪避。","掠过冰面、竹林和水面会自动回锋。"],
-		["选宝","点左上角开匣或选心法。宝匣可换一批或指定升阶。" if touch else "B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。","所有法宝都会参战。集齐同组两件，设为领招可合击。"]]
+		["选宝","点左上角开匣或选心法。宝匣可换一批或指定升阶。" if touch else "B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。","同组两件能合击，跨组相生可在万宝录里查看。"]]
 	for i in 3:
 		var y=q.y+235.+i*104.
 		var x=415.
@@ -741,8 +785,8 @@ func easy_guide():
 		text(501.,y-20.,cards[i][1],29,INK,777.)
 		text(501.,y+21.,cards[i][2],24,SLATE,779.)
 		if i!=2:stroke_line(339.,y+52.,1261.,y+52.,Color(DARK_GOLD,.329))
-	stamp(800.,q.y+510.,"红线合拢时瞬步破阵，每三次得一粒灵砂。妖王露出破绽时自动追剑。",24,GRAY,942.)
-	var hint="点血条查属性。地图上点金印找精英，靠近后可自行挑战。" if touch else "C 查属性和境界　·　B 开匣　·　H 选心法　·　M 看图　·　到金印处按 F 挑战精英"
+	stamp(800.,q.y+510.,"靠近金剑可引六秒剑潮。在金色虚圈内反斩，可引八秒剑潮，另得一粒灵砂。",24,GRAY,958.)
+	var hint="点血条查属性。地图上点金印找精英，靠近后可自行挑战。" if touch else "C 查属性　·　K 看相生谱　·　M 看图　·　到金印处按 F 挑战精英"
 	stamp(800.,q.y+550.,hint,24,VERMILION,1012.)
 	row([["see" if b else "close","返回法宝" if b else "返回",true]],q.y+585.,225.)
 
@@ -763,7 +807,7 @@ func paused_reward(x:float,chest:bool,count:int):
 	var over=keybox(rect,"box" if chest else "insight")
 	var paint=VERMILION if chest else Color("195760")
 	var shortcut="" if touch else "B  " if chest else "H  "
-	var label=shortcut+("开匣" if chest else "心法")+" ×"+str(count)
+	var label=shortcut+("金匣" if chest and b.kit.golden() else "开匣" if chest else "心法")+" ×"+str(count)
 	bevel(Rect2(rect.position+Vector2(0,4),rect.size),Color(DEEP,.16),Color.TRANSPARENT,9.)
 	bevel(rect,INK if over else paint,INK,9.,1.4)
 	bevel(rect.grow(-5.),Color.TRANSPARENT,Color(GOLD,.85 if over else .57),6.,1.35)
@@ -771,13 +815,21 @@ func paused_reward(x:float,chest:bool,count:int):
 
 func tiles(gear:bool):
 	var k=b.kit
-	var q=board("开匣" if gear else "领悟",1264,732)
+	var gold=gear and k.golden()
+	var q=board("金匣" if gold else "开匣" if gear else "领悟",1264,732)
 	var setlist=k.reserve if gear else k.insight
 	var back="返回暂停" if g.reward_return=="pause" else "稍后再选"
 	var summary="%s · 第 %d 级　　待选心法 × %d　　选一门，立即生效"%[k.realm_title,k.grade,k.pending]
 	if gear:
 		summary="宝匣 × %d　　灵砂 × %d　　同名升阶，最高五阶"%[k.boxes,k.dust]
-		if not touch:summary+="　　← → 选择　空格确认"
+		if gold:
+			summary="本匣升两阶，至多五阶　·　只升一阶时另得 1 灵砂　　灵砂 × %d"%k.dust
+			for side in [-1.,1.]:
+				var x=800.+side*202.
+				inlay(Vector2(x,q.y+75.),9.2,GOLD)
+				inlay(Vector2(x,q.y+75.),4.7,VERMILION)
+		elif not touch:summary+="　　← → 选择　空格确认"
+		option(Rect2(1128.,q.y+46.,199.,58.),"lineage","相生谱" if touch else "相生谱 K",false,-1,true,25)
 	stamp(800.,q.y+139.,summary,26,SLATE,1140.)
 	for i in setlist.size():
 		var id=setlist[i]
@@ -791,15 +843,30 @@ func tiles(gear:bool):
 		if gear:
 			badge(p,id,147. if over else 138.)
 			var level=k.level[id]
-			var desc=Gear.USE[id] if level==0 else Gear.SECOND[id] if level==1 else Gear.LAST[id] if level==2 else Gear.LATE[level-3]
+			var desc=Gear.benefit(id,level+1)
 			stamp(cx,p.y+107.,Gear.NAMES[id],43,INK,297.,BRUSH)
-			var period=b.relic_period(id)*(.8 if level==3 else 1.)
+			var final_tier=k.next_tier(id)
+			var period=b.relic_period(id)*(.8 if level<4 and final_tier>=4 else 1.)
 			if not k.picked and k.rank>=7:period*=.85
 			stamp(cx,r.position.y+359.,Gear.ROLES[id]+"　·　冷却 %.2f 秒"%period,20,SLATE,289.)
 			var near=k.links(id)
 			var next="升至"+Gear.GRADES[level+1] if level>0 else (("三宝齐 · " if near==2 else "合招 · ")+Gear.Sets.NAMES[Gear.Sets.of(id)] if near>=1 else "绝式 · "+Gear.ACT[id])
+			var linked=k.Links.gains(k,id)
+			if linked:
+				var mark=Rect2(cx+70.,r.position.y+15.,102.,38.)
+				ink_band(mark,Color("195760"))
+				stamp(mark.get_center().x,mark.get_center().y,"相生" if linked.size()==1 else "相生 ×%d"%linked.size(),21,SHELL,91.)
+				next=k.Links.TITLES[linked[0]]+"　·　"+k.Links.QUICK[linked[0]]
+			if gold:
+				var gift="　·　灵砂 +1" if final_tier==level+1 else ""
+				next=("直得" if level==0 else "升至")+Gear.GRADES[final_tier]+gift+("　·　"+k.Links.TITLES[linked[0]] if linked else "")
+				flourish(Vector2(cx-129.,r.position.y+5.),Vector2(cx+129.,r.position.y+5.),GOLD,3.4)
 			stamp(cx,p.y+157.,next,25,VERMILION,308.)
-			wrap_text(cx,p.y+201.,desc,11,25,INK,31.)
+			if final_tier==level+2:
+				# Every gilded pick shows both benefits before selection.
+				stamp(cx,p.y+197.,desc,24,INK,319.)
+				stamp(cx,p.y+229.,Gear.benefit(id,final_tier,true),24,INK,319.)
+			else:wrap_text(cx,p.y+201.,desc,11,25,INK,31.)
 		else:
 			var entry=Gear.INSIGHTS[id]
 			talent(p,id,false,146. if over else 136.)
@@ -819,7 +886,7 @@ func tiles(gear:bool):
 		option(Rect2(1146.,y,216.,71.),"see","查看法宝",false,-1,true,25)
 	else:
 		var controls=[["later",back]]
-		if k.boxes:controls.append(["box",("" if touch else "B  ")+"开匣 ×%d"%k.boxes])
+		if k.boxes:controls.append(["box",("" if touch else "B  ")+("金匣" if k.golden() else "开匣")+" ×%d"%k.boxes])
 		row(controls,q.y+608.,226.,69.)
 		# Leave a clear gap beyond the second button on narrow letterboxed views.
 		if not touch:
@@ -1007,7 +1074,16 @@ func verdict():
 	stroke_line(787.,527.,787.,572.,Color(DARK_GOLD,.637),1.3)
 	stamp(959.,548.,"伤害居首　·　斩妖 %d"%b.downed_by[lead],25,VERMILION,320.)
 	var msg="法宝与心法随身，下一劫等你拔剑。" if b.won else ("无尽 %d 劫　·　最高 %d 劫"%[maxi(0,b.victories-6),g.best_endless] if b.endless else b.chapter_text+"　·　看准朱红预警，变向或瞬步避开。")
-	stamp(800,632,msg,27,SLATE,840.)
+	if not b.won and not b.endless:
+		var king=b.boss!=null and b.boss.hp>0
+		var fraction=1.-float(b.boss.hp)/b.boss.max_hp if king else b.chap_time/maxf(.01,b.kit.boss_at-b.origin_time)
+		var title="%s 还剩 %d%% 气血"%[b.boss_name,ceili(100.*b.boss.hp/b.boss.max_hp)] if king else b.chapter_text+"　·　再守 %d 秒，妖王现身"%ceili(b.remaining)
+		stamp(800.,621.,title,25,INK,760.)
+		var stop=clampf(fraction,0.,1.)
+		solid(491.,647.,618.,5.,Color(INK,.19))
+		solid(491.,647.,618.*stop,5.,VERMILION)
+		inlay(Vector2(491.+618.*stop,649.5),6.4,DARK_GOLD)
+	else:stamp(800,632,msg,27,SLATE,840.)
 	var buttons=[["statistics","本局战绩"],["retry","同局再战",not b.won],["fresh","另起一局"],["home","回到山门"]]
 	if b.won:buttons.push_front(["endless","再战无尽",true])
 	if g.native_exit:buttons.append(["exit","退出游戏"])
@@ -1029,7 +1105,7 @@ func draw_page():
 			var entries=[
 				["移动 · 瞬步","WASD、方向键或拖动走位。Shift 瞬步，迎招闪避可反斩，回 18 气。"],
 				["换招 · Q","自动随敌变招。按 1 剑、2 枪、3 掌、4 符，或按 0 恢复随势。"],
-				["万宝录 · I","B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。"],
+				["万宝录 · I","B 开匣，H 选心法，K 查相生。开匣时 R 换一批，F 指定升阶。"],
 				["单放 · E","按 E 施展领招绝式。Tab 切到下一件，R 切回上一件，也可滚轮换宝。"],
 				["借势 · E","瞬步掠过水面、林地、桥面后按 E 回锋。气够时同时单放。"],
 				["齐鸣 · 空格","满气按空格或右键，所有法宝接力放绝式。瞬步与换招照常可用。"],
@@ -1039,7 +1115,7 @@ func draw_page():
 				text(259,y,entries[i][0],29,VERMILION,206.)
 				text(473,y,entries[i][1],26,INK,866.)
 				stroke_line(253,y+31,1348,y+31,Color(GRAY,.128))
-			stamp(800.,q.y+600.,"地图金印可选战，靠近按 F 挑战　·　金砂驿台可取灵砂",23,VERMILION,1050.)
+			stamp(800.,q.y+600.,"靠近金剑引剑潮，圈内反斩多两秒并得灵砂　·　到地图金印处按 F 挑战精英",23,VERMILION,1050.)
 			row([["see" if b else "close","返回法宝" if b else "返回",true]],q.y+636.)
 		"settings":
 			q=board("设置",1056.,768.)

@@ -152,12 +152,12 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 	if v.hp<=0:
 		downed_by[id]+=1
 		record_enemy(v)
-		if kit.stat.rime>0. and v.chill>0. and time>=shard_cd:
+		if kit.stat.rime>0. and v.ice_until>time and time>=shard_cd:
 			shard_cd=time+.318
 			fx("ice",v.pos,.237,angle,2.12,5)
 			schedule("pulse",v.pos,.147,17.+kit.mastery*4.16,2.41,BARE,false)
 	elif id==BARE and kit.stat.frost>0 and actual_form in [2,4]:
-		v.chill=maxf(v.chill,1.2)
+		frost(v,1.2)
 
 # Independent presentation channel. A passive item can cast while the
 # swordsman's hands finish their swing. It must not restart the rig.
@@ -534,7 +534,9 @@ func advance_blades(dt:float):
 			if v!=q and b.z>v.eye+.91+world.terrain(v.pos):continue
 			if world.cast(b.prev,v.pos,.067,b.z)<1.:continue
 			b.struck.append(v.id)
+			var before=v.hp
 			strike(v,b.dmg*(1. if v==q else .792),b.a,b.credit,b.big,.961)
+			if b.credit==0 and v.hp<before:weave.sword(self,v.pos,b.a)
 		if stop<1. or u>=.999:
 			swords.remove_at(i)
 			if stop<1.:
@@ -565,7 +567,7 @@ func impulse(at:Vector2,r:float,dmg:float,id:int,big:bool=false,inward:bool=fals
 			if v.kind==FANG:
 				v.leap=.0
 				v.lift=.0
-		if id==5:v.chill=maxf(v.chill,2.11)
+		if id==5:frost(v,2.11)
 		if dmg>0.:strike(v,dmg,direction.angle(),id,big,.0 if inward else (2.14 if big else 1.1))
 
 func ignite(at:Vector2,r:float,duration:float,weight:float,credit:int=4):
@@ -597,7 +599,7 @@ func orbit(dt:float):
 				if not v.alive or v.ice_tick>time:continue
 				if v.pos.distance_squared_to(at)>(4.6 if v.kind==KING else 1.375):continue
 				v.ice_tick=time+(.184 if big else .427)
-				v.chill=1.17
+				frost(v,1.17)
 				strike(v,(32. if big else 12.+kit.mastery*2.12)*.81,a,5,false,.39)
 				if level>=3:
 					fx("ice",v.pos,.288,a,1.85,5)
@@ -611,8 +613,11 @@ func orbit(dt:float):
 			if not v.alive or v.fire_tick>time:continue
 			var r=f.r+(.942 if v.kind==KING else .14)
 			if v.pos.distance_squared_to(f.p)>r*r:continue
+			if f.credit==11 and not weave.clear_path(self,f.p,v.pos):continue
 			v.fire_tick=time+.36
+			var before=total_damage[f.credit]
 			strike(v,(10.4+2.1*kit.mastery)*f.dmg,(v.pos-f.p).angle(),f.credit,false,.174)
+			if f.credit==11:weave.damage[Gear.Links.WIND]+=total_damage[11]-before
 		if f.age>f.life:
 			if f.burst:impulse(f.p,f.r*.87,17.8*f.dmg,f.credit,false)
 			fire.remove_at(i)
@@ -882,7 +887,7 @@ func ancestral_art(age:float,index:int,area:float):
 			if index in [0,2,4]:impulse(p,(6.+5.*sin(age*1.89))*area,38.,5,true)
 			if index==5:
 				for v:Creature in active:
-					if v.alive and v.chill>0.:
+					if v.alive and v.ice_until>time:
 						fx("ice",v.pos,.409,0.,2.54,5,true)
 						strike(v,88.,(v.pos-p).angle(),5,true,2.)
 				pause_hit(.415,.041)
@@ -931,6 +936,8 @@ func tick(dt:float,input:Vector2=Vector2.ZERO):
 	special(dt)
 	advance_blades(dt)
 	deliver(dt)
+	weave.tick(self,dt)
+	tide.advance(self,dt)
 	tick_loot(dt)
 	field_supplies(dt)
 	pack.opportunity=pack.find_counter(self) if dash_cd<=.0 else -1
@@ -945,9 +952,15 @@ func tick(dt:float,input:Vector2=Vector2.ZERO):
 		fx("gift",p,.756,facing,4.38,kit.highlighted,true)
 
 func claim(which:int,refine_choice:bool=false)->int:
+	var gold=kit.golden()
 	var item=kit.refine(which) if refine_choice else kit.take(which)
 	if item>=0:
-		notify(Gear.NAMES[item]+"　·　"+Gear.GRADES[kit.level[item]])
+		var note=("金匣　" if gold else "")+Gear.NAMES[item]+"　·　"+Gear.GRADES[kit.level[item]]
+		if gold:
+			sounds.append("gem")
+			if kit.extra_dust:note+="　·　灵砂 +1"
+			fx("gift",p,.89,travel,3.86,item,true)
+		notify(note)
 		shield=maxf(shield,.872)
 		fx("gift",p,.614,facing,2.241,item)
 	return item

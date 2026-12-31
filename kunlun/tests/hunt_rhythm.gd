@@ -31,6 +31,15 @@ func pack_trial(style:int,reaction:int):
 	var pack=b.pack
 	var count=pack.start(b,style,4)
 	assert(count>=2 and b.warnings.size()==count)
+	if style in [pack.GATE,pack.RELAY]:
+		assert(pack.mode==style and count==3)
+		if style==pack.GATE:
+			for i in 2:
+				var lane=b.warnings[i]
+				assert(lane.kind==b.BITE and absf(lane.p.y)>2.4 and lane.p.y*lane.start.y>0.)
+			assert(b.warnings[2].kind==b.FEATHER and b.warnings[2].number==1)
+		else:
+			for i in 2:assert(b.warnings[i+1].life-b.warnings[i].life>.22)
 	var routes=[]
 	for w in b.warnings:
 		assert(w.owner.kind<b.ELITE and w.owner.species==0)
@@ -54,6 +63,21 @@ func pack_trial(style:int,reaction:int):
 		assert(b.events.all(func(x):return x.age<=x.life))
 	elif reaction>=2:assert(b.hp==100. and not b.missiles and not b.warnings)
 	return [roundi(100.-b.hp),pack.counters,pack.cuts]
+
+func leave_the_lane():
+	# Walking is sufficient. First wait in the gap while the wolves
+	# cross, then sidestep the single feather. No parry and no shield.
+	var b=field()
+	assert(b.pack.start(b,b.pack.GATE,3)==3)
+	for frame in 122:
+		b.tick(DT,Vector2.ZERO if frame<69 else Vector2.UP)
+	assert(b.hp==100. and not b.ripostes and b.pack.sent==3 and absf(b.p.y)>2.)
+	b=field()
+	assert(b.pack.start(b,b.pack.RELAY,3)==3)
+	for frame in 121:b.tick(DT,Vector2(-1.,1.).normalized())
+	assert(b.hp==100. and not b.ripostes and b.pack.sent==3)
+	b=field()
+	assert(b.pack.start(b,b.pack.GATE,2)==2 and b.pack.mode==b.pack.PINCER)
 
 func reward():
 	var b=field()
@@ -258,10 +282,13 @@ func _initialize():
 	exact_charge()
 	reflected_finish(false)
 	reflected_finish(true)
-	for i in 4:
+	var pack=field().pack
+	assert(pack.GATE in pack.ORDER[2] and pack.RELAY in pack.ORDER[4])
+	for i in pack.NAMES.size():
 		var outcomes=[]
 		for n in 4:outcomes.append(pack_trial(i,n))
 		print("Ordinary formation ",i," still / counter / stun / defeat ",outcomes)
+	leave_the_lane()
 	reward()
 	progression()
 	boxes()

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Every discovered relic takes part. Focus only changes the single cast and cascade order.
+const Links=preload("res://scripts/lineage.gd")
 const BARE=42
 const NAMES=[
  "游龙剑匣","惊雷印","掠影刃","摄魂铃","离火葫芦","玄冰镜",
@@ -89,6 +90,15 @@ const GRADES=["未得","一阶","二阶","三阶","四阶","五阶"]
 const REFRESH_COST=1
 const REFINE_COST=2
 const LATE=["常招冷却缩短两成","增伤三成，四次常招可合击。同组间隔三秒"]
+static func benefit(id:int,tier:int,short_form:bool=false)->String:
+	match tier:
+		1:return USE[id]
+		2:return SECOND[id]
+		3:return LAST[id]
+		4:return LATE[0]
+		5:return "增伤三成，四招合击，同组隔三秒" if short_form else LATE[1]
+	return ""
+
 const TIER_FORCE=[1.,.68,.76,.83,.90,1.17]
 const LINK_FORCE=[1.,1.,1.32,1.61]
 const REALMS=["炼气","筑基","金丹","元婴","化神","炼虚","合体","大乘","渡劫","真仙","玄仙","金仙","太乙","大罗","混元"]
@@ -202,6 +212,10 @@ static func rank_at(lv:int)->int:
 static func xp_for(lv:int)->int:
 	return 112+22*maxi(0,lv-1)+maxi(0,lv-12)
 
+var bonds=0
+var box_seed=0
+var gold_count=0
+var extra_dust=false
 var visits=[]
 var boss_at=Road.LENGTHS[0]
 var still_time=.0
@@ -219,6 +233,7 @@ func _init(seed_value:int):
 	level.fill(0)
 	roll.seed=seed_value^0x4bd755
 	study.seed=seed_value^0x476614
+	box_seed=posmod(seed_value,1000003)
 
 func capacity()->int:
 	return MAX_TIER*BARE-taken
@@ -229,6 +244,7 @@ func learn_item(id:int)->bool:
 		picked.append(id)
 		if focus<0:focus=id
 	level[id]+=1
+	if level[id]==1:bonds=Links.mask(level)
 	taken+=1
 	if level[id]==MAX_TIER:reserve.erase(id)
 	boxes=mini(boxes,capacity())
@@ -292,14 +308,38 @@ func ready_to_refine()->bool:
 		if level[id]<MAX_TIER:return true
 	return false
 
+# Each run puts one gilded seal in each twelve-box group. Its position is
+# independent of rerolls, frame rate and how long the player banks the offer.
+func golden()->bool:
+	if boxes<=0 or discovered<boxes:return false
+	var index=discovered-boxes
+	var group=floori(index/12.)
+	var key=posmod(box_seed*19+group*17+floori(box_seed/7.)+group*group,997)
+	return index%12==6+key%5
+
+func next_tier(id:int)->int:
+	var bonus=1 if golden() and capacity()>boxes and level[id]<MAX_TIER-1 else 0
+	return mini(MAX_TIER,level[id]+1+bonus)
+
+func grant(id:int)->int:
+	if id<0 or id>=BARE or level[id]>=MAX_TIER or boxes<=0:return -1
+	var gold=golden()
+	var next=next_tier(id)
+	extra_dust=gold and next==level[id]+1
+	boxes-=1
+	reserve.clear()
+	while level[id]<next:
+		if not learn_item(id):return -1
+	if gold:gold_count+=1
+	if extra_dust:dust+=1
+	return id
+
 func refine(id:int)->int:
 	if reserve.is_empty() or not can_refine(id):return -1
 	# The player trades this entire offer for a chosen, already owned item.
 	# Do not advance the draw generator or consume anything on preview.
-	boxes-=1
 	dust-=REFINE_COST
-	reserve.clear()
-	return id if learn_item(id) else -1
+	return grant(id)
 
 func found()->int:
 	# Box collection and ownership are separate operations. Even if the
@@ -347,6 +387,7 @@ func offer(avoid:Array)->Array:
 	var pool=fresh+owned
 	while offer_list.size()<mini(3,pool.size()):sample(pool,offer_list,roll)
 	while offer_list.size()<mini(3,any.size()):sample(any,offer_list,roll)
+	Links.shape_offer(self,offer_list,avoid)
 	return offer_list
 
 func draw_items()->bool:
@@ -368,11 +409,7 @@ func refresh()->bool:
 
 func take(index:int)->int:
 	if index<0 or index>=reserve.size() or boxes<=0:return -1
-	var id=reserve[index]
-	if level[id]>=MAX_TIER:return -1
-	boxes-=1
-	reserve.clear()
-	return id if learn_item(id) else -1
+	return grant(reserve[index])
 
 func add_xp(n:int,_remaining:float):
 	xp+=n

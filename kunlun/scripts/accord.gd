@@ -80,7 +80,7 @@ static func cast(b,id:int,tier:int):
 				var unit=pool[i]
 				if unit.kind!=b.KING:
 					unit.stun=maxf(unit.stun,.466)
-					unit.chill=1.916
+					b.frost(unit,1.916)
 				b.fx("ice",unit.pos,.41,a,1.751,5)
 				b.schedule("pulse",unit.pos,.293+i*.054,18.*force,1.71*r,id,false)
 		5:

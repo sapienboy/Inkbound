@@ -23,7 +23,7 @@ func check():
 		assert(not seen.has(fingerprint),name_+" duplicates "+str(seen.get(fingerprint,"")))
 		seen[fingerprint]=name_
 		total+=v.get_length()
-	assert(seen.size()==139)
+	assert(seen.size()==152)
 	for v in music.beds+music.songs:
 		assert(v.stream is AudioStreamOggVorbis and v.stream.loop and v.stream.get_length()>5.)
 	music.mix(.062,null,"",true,true)
@@ -44,6 +44,20 @@ func check():
 	var n=f.rendered
 	f.events(b)
 	assert(f.rendered==n)
+	# Dense same-frame hit tests leave the warning and damage voices alone.
+	f.track_time=1.1
+	b.sounds=f.PAIRS+["tidedraw","tidecut0"]
+	f.events(b)
+	assert(f.rendered==n+3)
+	assert(f.voices[20].stream==f.streams.bind0 and f.voices[21].stream==f.streams.tidedraw)
+	assert(f.voices[22].stream==f.streams.tidecut0 and f.voices[4].stream==f.streams.alarm)
+	assert(f.voices[2].stream==f.streams.damage and f.voices[19].stream==f.streams.sealburst)
+	for id in 8:
+		f.track_time+=.51
+		f.play("bind"+str(id))
+		assert(f.voices[20].stream==f.streams["bind"+str(id)])
+	f.play("tidecall")
+	assert(f.voices[21].stream==f.streams.tidecall)
 	b.time=b.Road.duration(0)*.3
 	music.mix(.1,b,"",true,true)
 	assert(music.wanted==1 and music.songs[1].playing and music.songs[0].playing)

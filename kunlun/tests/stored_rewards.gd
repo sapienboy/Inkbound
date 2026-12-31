@@ -24,6 +24,10 @@ func pause_exit():
 	var checkpoint=g.milestone.duplicate(true)
 	key(KEY_ESCAPE)
 	assert(g.page=="pause")
+	key(KEY_K)
+	assert(g.page=="lineage" and g.lineage_return=="pause")
+	key(KEY_K)
+	assert(g.page=="pause" and g.milestone==checkpoint)
 	key(KEY_Q)
 	assert(g.page=="exit_game" and not g.exit_requested)
 	key(KEY_ENTER)
@@ -34,6 +38,24 @@ func pause_exit():
 	key(KEY_ESCAPE)
 	assert(g.page=="" and g.battle==b and k==b.kit)
 
+func check_seal_caption():
+	var feet=Vector2(800.,494.)
+	var body=Rect2(feet-Vector2(85.,163.),Vector2(170.,195.))
+	var n=0
+	for x in range(-260,261,10):
+		for step in [-1,1]:
+			for y in range(-175,176,5):
+				var sword=feet+Vector2(x,y*step)
+				var label=g.panel.seal_caption(sword,feet,float(1000+x*2+step))
+				assert(not body.intersects(Rect2(label-Vector2(70.,27.),Vector2(140.,54.))))
+				n+=1
+	var mark=feet+Vector2(79.,68.)
+	assert(g.panel.seal_caption(mark,feet,3121.).y>mark.y)
+	for y in [16.,-5.,3.,-7.,8.]:
+		var sword=feet+Vector2(79.,y)
+		assert(g.panel.seal_caption(sword,feet,3121.).y>sword.y)
+	print("Sword prompt clearance ",n," positions and stable approach")
+
 func test():
 	g=Game.new()
 	g.automated=true
@@ -42,6 +64,7 @@ func test():
 	g.no_music=true
 	g.easy=true
 	assert(g.native_exit)
+	check_seal_caption()
 	g.action("settings")
 	var modes=[]
 	for i in 3:
@@ -61,6 +84,15 @@ func test():
 	g.begin(4)
 	var b=g.battle
 	var k=b.kit
+	# K is informational. No reward, elapsed combat or accidental choice,
+	# even on key repeat or when closing with the usual confirmation key.
+	key(KEY_K)
+	assert(g.page=="lineage" and g.lineage_return=="")
+	key(KEY_K,true)
+	key(KEY_1)
+	assert(g.page=="lineage" and k.picked.is_empty())
+	key(KEY_ENTER)
+	assert(g.page=="" and b.time==0.)
 	var prior=k.grade
 	var first=-1.
 	var closest=INF
@@ -91,6 +123,18 @@ func test():
 	key(KEY_B)
 	assert(g.page=="treasure")
 	var first_offer=k.reserve.duplicate()
+	key(KEY_RIGHT)
+	var old_choice=g.choice
+	assert(old_choice==1 and g.show_focus)
+	key(KEY_K)
+	assert(g.page=="lineage" and g.lineage_return=="treasure")
+	var sand=k.dust
+	key(KEY_R)
+	key(KEY_F)
+	key(KEY_2)
+	assert(g.page=="lineage" and k.dust==sand and k.boxes==count)
+	key(KEY_ESCAPE)
+	assert(g.page=="treasure" and g.choice==old_choice and g.show_focus and k.reserve==first_offer)
 	key(KEY_ESCAPE)
 	assert(g.page=="")
 	key(KEY_H)
@@ -125,6 +169,10 @@ func test():
 	assert(g.page=="" and k.learned==[initial[0]] and k.pending==pending-1)
 	key(KEY_C)
 	assert(g.page=="attributes")
+	g.action("lineage")
+	assert(g.page=="lineage")
+	g.action("lineage_back")
+	assert(g.page=="attributes")
 	g.action("realms")
 	assert(g.page=="realms")
 	key(KEY_ESCAPE)
@@ -145,6 +193,10 @@ func test():
 	assert(k.pending>0)
 	g.action("bag")
 	assert(g.page=="inventory")
+	g.action("lineage")
+	assert(g.page=="lineage" and g.lineage_return=="inventory")
+	key(KEY_K)
+	assert(g.page=="inventory" and b.time==paused_time)
 	key(KEY_ESCAPE)
 	assert(g.page=="pause")
 	while k.pending>0:
@@ -169,6 +221,9 @@ func test():
 	pause_exit()
 	b.won=true
 	g.modal("ending")
+	key(KEY_K)
+	key(KEY_ENTER)
+	assert(g.page=="ending" and g.milestone==saved)
 	g.action("exit")
 	assert(g.page=="exit_game")
 	g.action("cancel_exit")

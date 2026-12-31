@@ -484,7 +484,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 				q.phase=1
 				q.pos=q.end
 				if id==SPIKE:
-					if v.kind!=b.KING:v.chill=maxf(v.chill,2.82 if q.tier>=2 else 1.36)
+					if v.kind!=b.KING:b.frost(v,2.82 if q.tier>=2 else 1.36)
 					var span=6.883 if q.tier>=2 else 4.73
 					q.charge=b.world.cast(v.pos,v.pos+q.direction*span,v.radius,b.world.terrain(v.pos)+(.914 if v.kind==b.CROW else .0))
 					if not resists(b,v):drag(b,v,v.pos+q.direction*span,8.19 if q.tier>=2 else 6.76)
@@ -508,7 +508,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 						for other in b.active:
 							if other.alive and other.kind!=b.KING and other.pos.distance_squared_to(q.pos)<size*size:
 								frozen+=1
-								other.chill=maxf(other.chill,1.817)
+								b.frost(other,1.817)
 			else:
 				var distance=q.end.distance_to(q.pos)
 				var haul=minf(6.75,distance) if v.kind!=b.KING else .0
@@ -712,6 +712,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 						var saved=b.energy
 						b.restore_ultimate(1.38 if big else 1.92)
 						petal_gain+=b.energy-saved
+						b.weave.flower(b)
 						trace(b,q,"petal",b.p,b.p,.68,.231)
 						if perfect:b.blast(id,b.p,11.45*force,2.682,big,.0,3.39)
 						return true
@@ -751,10 +752,10 @@ func resolve(b,q:Cast,dt:float)->bool:
 			if not hot and q.tier>=2:
 				for enemy in b.active:
 					if enemy.alive and enemy.kind!=b.KING and enemy.pos.distance_squared_to(q.end)<r*r:
-						enemy.chill=maxf(1.949,enemy.chill)
+						b.frost(enemy,1.949)
 			if v:
-				if hot and v.chill>0.:harmonized=true
-				if not hot:v.chill=maxf(2.414,v.chill)
+				if hot and v.ice_until>b.time:harmonized=true
+				if not hot:b.frost(v,2.414)
 				b.strike(v,24.*force,a,id,big,.861)
 			if harmonized:
 				converted+=1
