@@ -7,13 +7,13 @@
 | 模块 | 位置 |
 | --- | --- |
 | 键鼠、触摸、菜单、暂停、关间存档 | `game.gd`、`easy_play.gd`、`interface.gd`、`folio.gd`、`streak.gd`、`waystone.gd` |
-| 关卡时钟、妖潮、场地挑战、岔路 | `campaign.gd`、`journey.gd`、`field_trials.gd`、`blockade.gd`、`pilgrimage.gd`、`ridge.gd` |
+| 关卡时钟、妖潮、场地挑战、岔路 | `campaign.gd`、`journey.gd`、`field_trials.gd`、`blockade.gd`、`pilgrimage.gd`、`ridge.gd`、`tide.gd` |
 | 妖兽、物理遮挡、命中与断招 | `encounter.gd`、`hunting_pack.gd`、`bestiary.gd`、`yao_pacts.gd`、`valley.gd`、`duel.gd` |
-| 兵招、法宝、合招、借势 | `blade.gd`、`combat.gd`、`loadout.gd`、`vault.gd`、`accord.gd`、`current.gd` |
-| 镜头、角色朝向与特效 | `ink_view.gd`、`stage.gd`、`silk_actor.gd`、`yao_cast.gd`、`ember.gd`、`relic_fx.gd`、`threat_ink.gd` |
+| 兵招、法宝、合招、借势 | `blade.gd`、`combat.gd`、`loadout.gd`、`vault.gd`、`accord.gd`、`current.gd`、`lineage.gd`、`resonance.gd` |
+| 镜头、角色朝向与特效 | `ink_view.gd`、`stage.gd`、`silk_actor.gd`、`yao_cast.gd`、`ember.gd`、`relic_fx.gd`、`weave_ink.gd`、`tide_ink.gd`、`threat_ink.gd` |
 | 声音 | `foley.gd`、`score.gd` |
 
-上述脚本在 `kunlun/scripts/`。桌面设置、妖谱与最高纪录写入 `user://kunlun.cfg`。每次破境选完神通，`waystone.gd` 在新关起点写入 `user://inkbound_gate_011.sav`。这份进度保留种子、随机数状态、法宝、心法和关口数值，另记录灵砂、已取驿台、未领宝匣和心法的候选、破阵次数、精英掉落位置和持有的灵宝。旧档保留等级和本级进度比例，按新等级表换算境界并重排后续掉匣时间。另开新局或结案会清除该局进度。需要做档案对照时，先复制用户目录。
+上述脚本在 `kunlun/scripts/`。桌面设置、妖谱与最高纪录写入 `user://kunlun.cfg`。每次破境选完神通，`waystone.gd` 在新关起点写入 `user://inkbound_gate_011.sav`。这份进度保留种子、随机数状态、法宝、心法和关口数值，另记录灵砂、已取驿台、未领宝匣和心法的候选、破阵次数、精英掉落位置和持有的灵宝。0.2 追加了相生、剑潮和金匣的统计。加载旧档时从已有法宝重建相生，计数从零开始，不带入上一关的飞剑、地火和冰面。旧档保留等级和本级进度比例，按新等级表换算境界并重排后续掉匣时间。另开新局或结案会清除该局进度。需要做档案对照时，先复制用户目录。
 
 ## 导出
 
@@ -24,16 +24,16 @@ python tools/build.py --godot godot
 python tools/release_main.py
 ```
 
-脚本复制一份临时工程，重新导入、运行规则和资源检查，再导出两端。为防止 Godot 4.5.1 在 Windows 上批量导入时中断，工程设置为逐项导入资源。首次导入可能需要几分钟，该设置只影响编辑器。Windows 版在模板副本中嵌入图标和版本资源。Windows 压缩包另附 16 至 256 像素的七档图标及 UTF-16 编码的快捷方式脚本。完整解压后运行脚本，只在当前用户桌面创建快捷方式。脚本会保留同名的其他快捷方式。模板目录可用 `--templates` 指定。输出在 `release/v0.1.2/dist/`，构建和测试日志在 `review/`。
+脚本复制一份临时工程，重新导入、运行规则和资源检查，再导出两端。为防止 Godot 4.5.1 在 Windows 上批量导入时中断，工程设置为逐项导入资源。首次导入可能需要几分钟，该设置只影响编辑器。Windows 版在模板副本中嵌入图标和版本资源。Windows 压缩包另附 16 至 256 像素的七档图标及 UTF-16 编码的快捷方式脚本。完整解压后运行脚本，只在当前用户桌面创建快捷方式。脚本会保留同名的其他快捷方式。模板目录可用 `--templates` 指定。输出在 `release/v0.2/dist/`，构建和测试日志在 `review/`。
 
-Web ZIP 采用单线程模板。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.1.2/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `index.wasm.<内容摘要>.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
+Web ZIP 采用单线程模板。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.2/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `index.wasm.<内容摘要>.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
 
 ## 高清版复测
 
-`video.gd` 按显示区域计算战场与特效视口，`render_motion.gd` 负责插值，`duelist.gd` 在实时三维人物和场景之间传递姿势。日常复测可单独设置 `INKBOUND_BUILD_DIR`，以便保留上次构建。生成正式源码包和校验表时使用默认的 `release/v0.1.2/dist/`。
+`video.gd` 按显示区域计算战场与特效视口，`render_motion.gd` 负责插值，`duelist.gd` 在实时三维人物和场景之间传递姿势。日常复测可单独设置 `INKBOUND_BUILD_DIR`，以便保留上次构建。生成正式源码包和校验表时使用默认的 `release/v0.2/dist/`。
 
 ```powershell
-$env:INKBOUND_BUILD_DIR = "$PWD/release/v0.1.2-HD"
+$env:INKBOUND_BUILD_DIR = "$PWD/release/v0.2-HD"
 python tools/build.py --godot godot
 godot --headless --path kunlun --script res://tests/sight.gd -- long
 godot --headless --path kunlun --script res://tests/hd_motion.gd
@@ -43,6 +43,7 @@ godot --headless --path kunlun --script res://tests/ridge_trial.gd
 godot --headless --path kunlun --script res://tests/ridge_fight.gd
 godot --headless --path kunlun --script res://tests/ridge_journey.gd -- 4
 godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 refine
+godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 mix
 godot --path kunlun --script res://tests/ridge_view.gd -- all
 godot --path kunlun --script res://tests/gpu_ink.gd
 godot --path kunlun --script res://tests/travel_gallery.gd
@@ -69,13 +70,15 @@ godot --path kunlun --resolution 2560x1440 --fixed-fps 120 --script res://tests/
 
 ## 复测
 
-破阵试玩包可用独立输出目录。下例会在临时副本中导入资源并测试，保留原来的正式包。
+万法相生试玩包可用独立输出目录。下例会在临时副本中导入资源并测试，保留原来的正式包。
 
 ```powershell
-$env:INKBOUND_BUILD_DIR = "$PWD/release/v0.1.2-Hunt"
+$env:INKBOUND_BUILD_DIR = "$PWD/release/v0.2-Trial"
 python tools/build.py --godot godot
 godot --headless --path kunlun --script res://tests/stored_rewards.gd
 godot --headless --path kunlun --script res://tests/hunt_rhythm.gd
+godot --headless --path kunlun --script res://tests/resonance.gd
+godot --headless --path kunlun --script res://tests/tempo.gd
 godot --headless --path kunlun --script res://tests/relic_range.gd -- --moving
 godot --headless --path kunlun --script res://tests/easy_run.gd -- 4
 godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 opening bank
@@ -83,9 +86,14 @@ godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 opening cas
 godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 opening circle collect
 godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 collect
 godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 refine
+godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 mix
 ```
 
-`stored_rewards.gd` 只在测试里提供两分钟护身，用于测量放着奖励不选时的升级间隔和操作。随后它通过退出按钮关闭测试进程。`hunt_rhythm.gd` 对照四种猎阵的站立、瞬步、眩晕和提前击杀，另核对境界招式、反弹击杀妖王和旧存档。移动靶输出在 `review/relic-moving.csv`，三种阶数各测近身、远处、围攻与纵列，固定同一档基础强度。整局测试的三种选宝偏好分别为首项、收新宝和优先升阶。
+`stored_rewards.gd` 只在测试里提供两分钟护身，用于测量放着奖励不选时的升级间隔和操作。随后它通过退出按钮关闭测试进程。`hunt_rhythm.gd` 对照六种猎阵的站立、瞬步、眩晕和提前击杀，另核对境界招式、反弹击杀妖王和旧存档。移动靶输出在 `review/relic-moving.csv`，三种阶数各测近身、远处、围攻与纵列，固定同一档基础强度。整局测试的四种选宝偏好分别为首项、收新宝、优先升阶和凑相生。
+
+`resonance.gd` 验证八种相生的接触、错过、墙体阻挡和重复触发。测试点有人为放置的高血量木桩。`tempo.gd` 按战斗时钟检查十二次拔剑机会、反斩、错过和地形遮挡，再覆盖金匣暂存、重抽和指定升阶。相生和剑潮的额外伤害已经归在法宝或兵招的总伤害下。
+
+项目的[战斗策划 Skill](../.agents/skills/inkbound-combat/SKILL.md)带有[对照脚本](../.agents/skills/inkbound-combat/references/field-notes.md)。先在原工程执行一次导入，再从仓库根目录用 Python 3.10 以上运行 `python .agents/skills/inkbound-combat/scripts/rehearse.py --help`。规则、开局、整局和移动靶共用 `review/combat/` 目录，各次执行有独立的结果和测试档，不读玩家存档。
 
 `opening` 跑前 120 秒，不加护身。`bank` 全程暂存宝匣和心法。`later` 在第 30 秒后开始领取。`casual` 走地标路线，每 19 步检查一次瞬步机会。`circle collect` 绕起点走，能收新宝就选新宝。将种子 4 换成 9、1、2、5、23 可重复对照。`OPENING` 依次报告种子、前两分钟等级、首次升级时刻、最短升级间隔、强制选宝或心法的次数。最后一项在完整六关中累计到结算。
 
@@ -103,7 +111,7 @@ godot --path kunlun --script res://tests/barrage.gd --disable-vsync -- 1920 nosa
 
 - `--all-runs` 逐个跑 4、9、1、2、5、23 六个种子。它检查整局通关、七处地标和角色位置。无窗口的加速模拟不能用于估算真人用时。
 - `interface.gd` 走实际交互入口，部分战斗用固定布置加快覆盖。`album.gd` 用固定选项和连斩数检查桌面、手机横屏和竖握旋转。核对控制台的报错和断言，再打开输出图检查字距、点击热区与构图。
-- 在没有空闲显卡的机器上可先设置 `$env:INKBOUND_SOFTWARE_CHECK = "1"`，再运行网页或离线测试。`play.cjs` 根据实机画面中的红签判断首次收匣，检查收起后回到战斗、从暂停页再次打开时三件候选的名称仍相同、选取后仍暂停、点继续后红签消失。此时只在本机用 SwiftShader 核对界面及输入。软件渲染的速度不能代表显卡实测。
+- 在没有空闲显卡的机器上可先设置 `$env:INKBOUND_SOFTWARE_CHECK = "1"`，再运行网页或离线测试。`play.cjs` 根据实机画面中的红签判断首次收匣，检查从宝匣进入相生谱能否看到八个图章，返回后三件候选的名称是否一致，再检查暂存、从暂停页开匣、领宝后继续暂停和恢复战斗。桌面还会在战场直接按 K，再按回车收起。此时只在本机用 SwiftShader 核对界面及输入。软件渲染的速度不能代表显卡实测。
 - `realtime.gd` 用正常游戏时钟操作完整流程。参数依次是种子、战斗秒数上限和画面宽度。脚本为读菜单预留时间，禁止覆盖玩家进度。`barrage.gd` 直接布置满阶法宝和密集妖群，记录每帧耗时。
 - 对照战斗策略可运行 `godot --headless --path kunlun --script res://tests/duel_compare.gd -- 4 field`，把末尾换成 `auto` 或 `hold`。三种脚本分别比较主动借势、满气齐鸣和为妖王留气。
 
@@ -123,6 +131,8 @@ Remove-Item Env:OFFLINE
 
 ## 录制和校验
 
+下列命令保留常规通关录像流程。0.2 的实战短片展示开匣、相生和三种剑潮，录制条件见[实测记录](qa.md)。
+
 先在 `review/` 导出脚本通关取得的五个关口，再从相同数据拍摄。片中的画面取自游戏，镜头之间跳过了部分路程。录像使用游戏内的一首连续配乐和实时音效。常规游戏按战斗节奏换曲。
 
 ```powershell
@@ -130,4 +140,4 @@ godot --headless --path kunlun --script res://tests/press_route.gd
 godot --path kunlun --fixed-fps 60 --resolution 1280x720 --script res://tests/film.gd --write-movie "$PWD/review/Inkbound.avi"
 ```
 
-将视频转为 H.264 和 AAC，保存为 `release/v0.1.2/dist/Inkbound-v0.1.2-Gameplay.mp4`。导出检查通过后，在干净的 main 上运行 `python tools/release_main.py --source` 生成完整源码包和校验文件。远端 main 与版本标签更新后，用 `python tools/release_main.py --verify` 再核对。上述脚本不会自行推送或发布。
+将视频转为 H.264 和 AAC，保存为 `release/v0.2/dist/Inkbound-v0.2-Gameplay.mp4`。导出检查通过后，在干净的 main 上运行 `python tools/release_main.py --source` 生成完整源码包和校验文件。远端 main 与版本标签更新后，用 `python tools/release_main.py --verify` 再核对。上述脚本不会自行推送或发布。

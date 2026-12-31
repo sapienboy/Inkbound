@@ -4,7 +4,7 @@
 
 ## 复现同一局
 
-使用已导入的工程和控制台引擎。首次使用时可先运行 `godot --headless --path kunlun --import`。按需指定 `--godot` 或环境变量 GODOT。下列命令在 PowerShell 中运行。
+使用已导入的工程和控制台引擎。首次使用时可先运行 `godot --headless --path kunlun --import`。按需指定 `--godot` 或环境变量 GODOT。选非负整数种子。负数会让游戏随机开局，不能拿来做同档对照。下列命令在 PowerShell 中运行。
 
 ```powershell
 $probe = ".agents/skills/inkbound-combat/scripts/rehearse.py"

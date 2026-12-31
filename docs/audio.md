@@ -8,11 +8,12 @@
 | --- | --- | --- |
 | 刀风、金属、布料、脚步、弓弦、木石等基础声部 | [Leonxlnx / Earshot](https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05) 1.0.0，MIT 许可。固定种子生成，底层素材署名见该版目录与 [Earshot 声明](../kunlun/assets/Earshot-notices.txt) | `authoring/earshot_bank.py` |
 | 武器音色、不同法宝的起手与收招 | 项目自制瞬态、滤波噪声、共振和音高包络，与上述声部混合 | `authoring/foley.py`、`authoring/vault_foley.py`、`authoring/pavilion_mix.py` |
-| 139 条短音效 | 处理后的单声道 WAV，含 42 条绝式、24 条新增法宝常规招式、16 条脚步、6 条妖王出场和其他动作声 | `kunlun/assets/sound/*.wav` |
+| 八种相生、剑印显现、拔剑、三种剑潮 | 以滤波噪声、短促冲击与不等距金属泛音分层合成，全部固定种子 | `authoring/accord_foley.py` |
+| 152 条短音效 | 处理后的单声道 WAV，含 42 条绝式、24 条新增法宝常规招式、16 条脚步、6 条妖王出场和其他动作声 | `kunlun/assets/sound/*.wav` |
 | 6 条环境循环 | 山风、竹叶、风火、拍岸水声、檐雨和压低的高山风声 | `kunlun/assets/sound/places/d0.ogg` 至 `d5.ogg` |
 | 3 首器乐配乐 | 用 Sound 为本作生成，整理起落、响度和循环点，按独立曲目使用。参考视频中的音乐、音轨及游戏素材均未放进工程 | `kunlun/assets/sound/score/` |
 
-配乐中，`unseal` 约 53.33 秒，用于入山和较疏的妖潮。`rush` 为 56 秒，用于紧迫的追击。`ascend` 为 60 秒，用于妖王战。同一首曲子在各关复用。视频选用连续的 `rush`，保留实机音效。发布工程内是可直接使用的 Ogg Vorbis 文件。原始生成会话和私有下载链接不随包分发。
+配乐中，`unseal` 约 53.33 秒，用于入山和较疏的妖潮。`rush` 为 56 秒，用于紧迫的追击。`ascend` 为 60 秒，用于妖王战。同一首曲子在各关复用。旧版通关录像选用连续的 `rush`。0.2 的短片只回放动作和界面音效，方便听清相生与剑潮。发布工程内是可直接使用的 Ogg Vorbis 文件。原始生成会话和私有下载链接不随包分发。
 
 ## 为什么要分声道
 
@@ -20,15 +21,24 @@
 
 `score.gd` 在战斗中交叉淡入淡出，重击和危险提示会短时压低背景。音效开关同时控制动作和环境，音乐开关只控制三首曲目。失焦暂停声音，恢复时从原位继续。Windows 关闭场景前先停止播放并释放音频缓冲。
 
+### 万法相生
+
+0.2 使用 23 个短音效播放位。相生单独占用一个，同一时间戳只响最先触发的一招，下一次至少间隔 372 毫秒。另两路分别保留金剑出现与拔剑、连续剑势。人物受伤或危险警报响起时，附加音效会再降 2.48 dB。
+
+焚风卷把风啸和两声炭火分开，冰魄惊雷在雷击后落下碎冰，御剑引雷沿剑身擦出短响，丹火焚瘴用两次湿爆。踏浪凝霜从水滴过渡到结冰，裂甲飞星带有铆钉落下的尾音，落花逐影用三次拂动，回音壁留下一次空腔共振。横江用长切，落星用砸地声，归宗让四面剑风收在同一个金属撞击点。
+
+新增 13 个 WAV 均为 24 kHz、16 位单声道。独立重制后逐文件比对一致。每条约 261 至 652 毫秒，峰值在 −8.18 至 −4.88 dBFS，首尾采样均归零。用最大绝对幅度的 0.004 作门限，起音均在前 4 毫秒内。无窗口测试检查了声音导入、静音和声道抢占。未在作者的扬声器上试听。
+
 ## 复现音效
 
-仅重制音效时需要 Python、NumPy、SciPy、SoundFile 和上表固定版本的 Earshot。按该版本的依赖清单准备本地环境，确保 `from earshot.make import make` 可导入。从仓库根目录执行下列命令，会重新写入短音效和场景循环。已有的配乐文件保持原样。
+单独重制本次新增的 13 个音效只需 Python、NumPy 和下列命令中的 `accord_foley.py`。重制完整音效库还需 SciPy、SoundFile 和上表固定版本的 Earshot。按该版本的依赖清单准备本地环境，确保 `from earshot.make import make` 可导入。从仓库根目录执行下列命令，会重新写入短音效和场景循环。已有的配乐文件保持原样。
 
 ```powershell
 python authoring/earshot_bank.py
 python authoring/foley.py --out review/dry
 python authoring/vault_foley.py --out review/dry
 python authoring/pavilion_mix.py
+python authoring/accord_foley.py
 godot --headless --path kunlun --import
 godot --headless --path kunlun --script res://tests/soundscape.gd
 godot --headless --path kunlun --script res://tests/vault_audio.gd

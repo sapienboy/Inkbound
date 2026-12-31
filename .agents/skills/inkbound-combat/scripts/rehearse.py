@@ -176,6 +176,10 @@ def main():
     ap.add_argument("--baseline", type=Path, help="earlier JSON from the same case and profiles")
     ap.add_argument("--timeout",type=int,default=1800,help="seconds per case")
     o=ap.parse_args()
+    # Negative seeds tell the game to randomise the run. Such a run
+    # cannot be compared to another one just by reusing its input.
+    if o.seeds and any(not 0 <= seed < 2**63 for seed in o.seeds):
+        ap.error("expected a non-negative Godot seed below 2**63")
     if o.timeout <= 0:
         ap.error("timeout must be positive")
     if o.case in ("rules", "range") and (o.styles or o.seeds):

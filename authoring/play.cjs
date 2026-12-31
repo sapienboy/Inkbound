@@ -1,5 +1,5 @@
 'use strict'
-const {launch,syncPaint}=require('./qa_chrome.cjs')
+const {launch,syncPaint,renderTimeout}=require('./qa_chrome.cjs')
 const {spawnSync}=require('node:child_process')
 const fs=require("node:fs"),path=require('node:path'),assert=require('node:assert/strict')
 const version=fs.readFileSync(path.resolve(__dirname,'../kunlun/project.godot'),'utf8').match(/^config\/version="([0-9.]+)"/m)[1]
@@ -26,7 +26,15 @@ if paper>1550:
     for x in (412,800,1188):
         ink=bytes(int(r<90 and g<121 and b<135) for r,g,b in pixels(x-130,429,x+130,493,2))
         names.append(sha256(ink).hexdigest()[:12] if sum(ink)>12 else '')
-print(json.dumps(dict(waiting=red>198,cards=names,paper=paper>1550)))
+# The notebook extends beyond both sides of the narrower offer board.
+# Require both paper margins and eight populated, separately inked seals.
+sides=[sum(r>207 and g>187 and b>155 for r,g,b in pixels(x,230,x+32,630,5)) for x in (100,1466)]
+seals=[]
+for y in (256,387,518,649):
+    for x in (162,861):
+        seals.append(sum(1 for r,g,b in pixels(x-32,y-34,x+42,y+31,3) if min(r,g,b)<144))
+book=min(sides)>340 and min(seals)>13
+print(json.dumps(dict(waiting=red>198,cards=names,paper=paper>1550,book=book)))
 `
  const p=spawnSync('python',['-c',source,file],{encoding:'utf8',windowsHide:true})
  assert.equal(p.status,0,p.stderr)
@@ -49,7 +57,7 @@ async function play(br,mobile){
  const shot=async name=>{
     await syncPaint(page)
     const file=path.join(here,label+'-'+name+'.png')
-    await page.screenshot({path:file,timeout:30000})
+    await page.screenshot({path:file,timeout:renderTimeout(30000)})
     return file
  }
  const delay=t=>page.waitForTimeout(t)
@@ -61,8 +69,8 @@ async function play(br,mobile){
  const click=async(x,y)=>mobile?page.touchscreen.tap(...point(x,y)):page.mouse.click(...point(x,y))
  try{
     const url=process.env.OFFLINE?require('url').pathToFileURL(path.resolve(process.env.INKBOUND_BUILD_DIR || path.resolve(__dirname,'../release/v'+version),'一念斩万妖.html')).href:process.env.URL
-    await page.goto(url,{waitUntil:'load',timeout:74500})
-    await page.locator('#status').waitFor({state:'hidden',timeout:62000})
+    await page.goto(url,{waitUntil:'load',timeout:renderTimeout(74500)})
+    await page.locator('#status').waitFor({state:'hidden',timeout:renderTimeout(62000)})
     await delay(2230)
     await shot('title')
     await click(159,806)
@@ -104,11 +112,31 @@ async function play(br,mobile){
     await open()
     const first=inspect(await shot('choice'))
     assert.ok(first.paper&&first.cards.every(Boolean)&&new Set(first.cards).size===3,label+' first offer '+JSON.stringify(first))
+    // Inspect a real, unclaimed box. The touch route uses the paper
+    // buttons and the desktop route uses K, Escape and the return key.
+    if(mobile)await click(1228,160)
+    else await page.keyboard.press('k')
+    await delay(350)
+    const book=inspect(await shot('book'))
+    assert.ok(book.paper&&book.book&&!first.book,label+' reaction book did not open')
+    if(mobile)await click(800,810)
+    else await page.keyboard.press('Escape')
+    await delay(336)
+    const back=inspect(await shot('from-book'))
+    assert.ok(!back.book&&back.paper,label+' return to chest failed')
+    assert.deepEqual(back.cards,first.cards,label+' reading spent or changed the offer')
     if(mobile)await click(331,726)
     else await page.keyboard.press('Escape')
     await delay(340)
     const deferred=inspect(await shot('deferred'))
     assert.ok(deferred.waiting&&!deferred.paper,label+' deferral failed')
+    if(!mobile){
+        await page.keyboard.press('k');await delay(350)
+        assert.ok(inspect(await shot('book-direct')).book,label+' combat K')
+        await page.keyboard.press('Enter');await delay(320)
+        const notSpent=inspect(await shot('book-play'))
+        assert.ok(notSpent.waiting&&!notSpent.paper,label+' K and Enter must resume without claiming')
+    }
     // The second visit is via the pause seal. Accepting must return to
     // pause, even if it was the last reward. The HUD must not steal taps.
     if(mobile)await click(1543,51)
@@ -132,7 +160,7 @@ async function play(br,mobile){
     await delay(844)
     const result=inspect(await shot('late'))
     assert.ok(!result.waiting&&!result.paper,label+' confirm did not consume exactly one chest')
-    console.log(label,'PASS active fight, deferred offer, pause seal, same three names, paused claim and resume')
+    console.log(label,'PASS active fight, reaction book, deferred offer, pause seal, same three names, paused claim and resume')
     console.log(label,'status',all,'errors',err.slice(0,14))
     assert.deepEqual(err,[])
  }finally{

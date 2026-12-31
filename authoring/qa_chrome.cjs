@@ -27,7 +27,14 @@ async function launch(){
  }
  return browser
 }
-async function syncPaint(page){
- if(software)await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))))
+function renderTimeout(limit){
+ // CPU-only WebGL can spend several seconds compositing one QHD frame.
+ // Apply extra time to loading and readback only. GPU limits stay unchanged.
+ return software?Math.max(120000,3*limit):limit
 }
-module.exports={launch,syncPaint,software}
+async function syncPaint(page,count=2){
+ if(software)await page.evaluate(async frames=>{
+   for(let i=0;i<frames;i++)await new Promise(done=>requestAnimationFrame(done))
+ },count)
+}
+module.exports={launch,syncPaint,software,renderTimeout}

@@ -1,7 +1,7 @@
 'use strict'
 // Browser-level movement test. Read the red map marker on the rendered canvas,
 // not the JavaScript event table or an internal Godot position variable.
-const {launch,syncPaint}=require('./qa_chrome.cjs')
+const {launch,syncPaint,renderTimeout}=require('./qa_chrome.cjs')
 const {spawnSync}=require('node:child_process')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const version=fs.readFileSync(path.resolve(__dirname,'../kunlun/project.godot'),'utf8').match(/^config\/version="([0-9.]+)"/m)[1]
@@ -23,7 +23,7 @@ print(*(round(sum(a)/len(a),3) for a in zip(*pts)))
 async function readMarker(page,name){
  await syncPaint(page)
  const file=path.join(here,(process.env.URL?'net-':'local-')+name+'.png')
- await page.screenshot({path:file,timeout:22000})
+ await page.screenshot({path:file,timeout:renderTimeout(22000)})
  const p=spawnSync('python',['-c',scan,file],{encoding:'utf8',windowsHide:true})
  assert.equal(p.status,0,name+': '+p.stderr)
  const pair=p.stdout.trim().split(' ').map(Number)
@@ -39,8 +39,8 @@ async function run(){
    page.on('pageerror',e=>errors.push(e.message))
    page.on('console',m=>{if (/SCRIPT ERROR|SHADER ERROR|ERROR:|Error calling method|TypeError:/.test(m.text())) errors.push(m.text().slice(0,160))})
    const url=process.env.URL||require('node:url').pathToFileURL(path.resolve(process.env.INKBOUND_BUILD_DIR || path.resolve(__dirname,'../release/v'+version),'一念斩万妖.html')).href
-   await page.goto(url,{waitUntil:'load',timeout:66000})
-   await page.locator('#status').waitFor({state:'hidden',timeout:64000})
+   await page.goto(url,{waitUntil:'load',timeout:renderTimeout(66000)})
+   await page.locator('#status').waitFor({state:'hidden',timeout:renderTimeout(64000)})
    await page.waitForTimeout(1299)
    await page.mouse.click(266,549)
    // Compare two captures of the same run. The map now covers four
@@ -57,7 +57,8 @@ async function run(){
    const held=await page.evaluate(()=>window.InkboundKeys.mask)
    assert.equal(held,1<<(['w','a','s','d','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].indexOf(suffix)%4))
    await page.waitForTimeout(801)
-   await syncPaint(page)
+   // Allow enough actual physics steps when the software renderer is slow.
+   await syncPaint(page,7)
    await page.keyboard.press('m')
    await page.keyboard.up(suffix)
    assert.equal(await page.evaluate(()=>window.InkboundKeys.mask),0)

@@ -1,7 +1,7 @@
 'use strict'
 // Verify the real WebGL drawing buffer, not just the CSS dimensions.
 // The screenshots in review/hd/browser/ include the two render-target sizes.
-const {launch,syncPaint}=require('./qa_chrome.cjs')
+const {launch,syncPaint,renderTimeout}=require('./qa_chrome.cjs')
 const path=require('node:path'), fs=require('node:fs'), assert=require('node:assert/strict')
 const {pathToFileURL}=require('node:url')
 const root=path.resolve(__dirname,'..')
@@ -19,7 +19,7 @@ async function check(br,w,h,dpr,name,mobile=false){
  const delay=ms=>page.waitForTimeout(ms)
  const shoot=async label=>{
    await syncPaint(page)
-   return page.screenshot({path:path.join(out,name+'-'+label+'.png'),timeout:26000})
+   return page.screenshot({path:path.join(out,name+'-'+label+'.png'),timeout:renderTimeout(26000)})
  }
  function at(x,y){
    const {width,height}=page.viewportSize()
@@ -40,8 +40,8 @@ async function check(br,w,h,dpr,name,mobile=false){
    console.log(name,size,'DPR',dpr,'buffer',data.slice(2,4),'renderer',data[4])
  }
  try{
-   await page.goto(process.env.URL||pathToFileURL(path.join(build,'一念斩万妖.html')).href,{timeout:85000})
-   await page.locator('#status').waitFor({state:'hidden',timeout:89000})
+   await page.goto(process.env.URL||pathToFileURL(path.join(build,'一念斩万妖.html')).href,{timeout:renderTimeout(85000)})
+   await page.locator('#status').waitFor({state:'hidden',timeout:renderTimeout(89000)})
    await delay(2900)
    await screen()
    await shoot('gate')
