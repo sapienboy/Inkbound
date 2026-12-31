@@ -67,8 +67,9 @@ def check_playable():
         check_zip(archive)
         check_game(archive.read('Inkbound.exe'))
         check_shortcut(archive)
-        about = archive.read('入山须知.txt').decode('utf-8-sig').splitlines()[0]
-        require(about.endswith(' '+VERSION), 'Windows 说明不匹配')
+        note = (ROOT/'docs/windows.txt').read_text('utf8').replace('{{VERSION}}', VERSION).replace('\n', '\r\n')
+        require(note.splitlines()[0].endswith(' '+VERSION) and archive.read('入山须知.txt')==note.encode('utf-8-sig'),
+                'Windows 说明与工程不匹配')
         require(len([n for n in archive.namelist() if n.startswith('licenses/')])==5, '缺少许可')
     with ZipFile(DIST / (PREFIX + '-Web.zip')) as archive:
         check_zip(archive)
@@ -154,7 +155,7 @@ def source_pack():
                      'authoring/wanbaolu.gd','authoring/wanbaolu.html','authoring/check_wanbaolu.cjs',
                      'authoring/relic_offers.gd','authoring/relic_journey.gd','authoring/relic_stress.gd',
                      'authoring/check_package.py','authoring/check_package.gd','authoring/check_gates.gd','authoring/check_gate_input.gd','authoring/terms.cjs','authoring/patrol_foley.py',
-                     'docs/relics.md','docs/audio.md','docs/play.md','docs/build.md','docs/qa.md','docs/art.md','docs/actors.md',
+                     'docs/windows.txt','docs/relics.md','docs/audio.md','docs/play.md','docs/build.md','docs/qa.md','docs/art.md','docs/actors.md',
                      'docs/press/v021-swords.jpg','docs/press/v021-flame.jpg','docs/press/v021-dragon.png',
                      'docs/press/v021-wanbaolu.png','docs/press/v021-plan.png',
                      'docs/press/v021-seek.png','docs/press/v021-reactions.png','docs/press/v021-stars.jpg',

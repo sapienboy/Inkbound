@@ -11,7 +11,8 @@
 | 前八种相生、剑印显现、拔剑、三种剑潮 | 以滤波噪声、短促冲击与不等距金属泛音分层合成，全部固定种子 | `authoring/accord_foley.py` |
 | 6 位巡山王的入场、落招 | 原创合成，动作分层与起音按每一位的身体和武器设计 | `authoring/patrol_foley.py` |
 | 星阵、灵兽、潮浪与锻器 | 原创常招和绝式各 12 条，另有 8 条相生。以翼振、蜂群、浪沫和锻击等声部合成 | `authoring/constellation_foley.py` |
-| 196 条短音效 | 处理后的单声道 WAV，含 54 条绝式、36 条独立的法宝常招、16 条相生、16 条脚步、12 条妖王出场和其他动作声 | `kunlun/assets/sound/*.wav` |
+| 切入、收招、破境和连斩 | 三种刀锋声轮换，另做多目标斩击、收招和破境音效，共 10 条 | `authoring/cleave_foley.py` |
+| 206 条短音效 | 处理后的单声道 WAV，含 54 条绝式、36 条独立的法宝常招、16 条相生、16 条脚步、12 条妖王出场和其他动作声 | `kunlun/assets/sound/*.wav` |
 | 6 条环境循环 | 山风、竹叶、风火、拍岸水声、檐雨和压低的高山风声 | `kunlun/assets/sound/places/d0.ogg` 至 `d5.ogg` |
 | 3 首器乐配乐 | 用 Sound 为本作生成，整理起落、响度和循环点，按独立曲目使用。参考视频中的音乐、音轨及游戏素材均未放进工程 | `kunlun/assets/sound/score/` |
 
@@ -41,7 +42,13 @@
 
 鹰翼先破风，虎啸从落地的低频起来。金蜂追刺带有连续振翅声，传毒时接上短促湿响。潮闸截羽后的三次拨弦与三支弩箭呼应。锻剑砧把锤头击中和金属余震分开，重剑追击时能听到第二道切风。
 
-32 个新增文件均为 24 kHz、16 位单声道，合计 15.348 秒。时长 217 至 830 毫秒，峰值 −8.18 至 −4.88 dBFS，起音最迟 4.21 毫秒。重新生成后逐文件比对一致。全部 196 个短音效合计 107.967 秒。战斗中的声音仍按实际触发、同帧合并和各路音量处理。
+32 个新增文件均为 24 kHz、16 位单声道，合计 15.348 秒。时长 217 至 830 毫秒，峰值 −8.18 至 −4.88 dBFS，起音最迟 4.21 毫秒。重新生成后逐文件比对一致。同一帧里打中多个目标时，先合并同类声音，再按当时位置和招式调节音量。
+
+### 刀锋与收招
+
+单次斩中交替用三种刀锋声。一次扫倒一群时，集中响一次，收招、破境和连斩落印另走一路。这样既能听到斩中，也能听清身后的危险提示。
+
+新增 10 条音效共 3.774 秒，导入后的 QOA 数据共 36,880 字节。解码后最迟 3.04 毫秒起音，尾音不高于 −64 dBFS。游戏最多同时用 26 个短音效播放位。`cut_mix.gd` 测了 15 组十二声部叠放，最高峰值 −2.1 dBFS。此项只测动作声。全库共 206 条短音效，原始时长合计 111.741 秒。
 
 ## 复现音效
 
@@ -55,10 +62,12 @@ python authoring/pavilion_mix.py
 python authoring/accord_foley.py
 python authoring/patrol_foley.py
 python authoring/constellation_foley.py
+python authoring/cleave_foley.py
 godot --headless --path kunlun --import
 godot --headless --path kunlun --script res://tests/soundscape.gd
 godot --headless --path kunlun --script res://tests/vault_audio.gd
 godot --headless --path kunlun --script res://tests/patrol_foley.gd
+godot --headless --path kunlun --script res://tests/cut_mix.gd
 ```
 
 第一步生成 64 个基础片段并登记映射。中间文件在 `review/foley/` 和 `review/dry/`。需要完全重新合成时使用新的工作副本，已有片段会被复用。最后的检查表在 `review/foley/check.csv`，记录时长、峰值、均方根及起音位置。
