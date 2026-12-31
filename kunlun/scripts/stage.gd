@@ -15,6 +15,8 @@ var atlas
 var weather=[]
 var garments=[]
 var hero_sheets=[]
+var impact=preload("res://scripts/impact_read.gd").new()
+var decor_mode=0
 var motion=preload("res://scripts/render_motion.gd").new()
 var artist
 var silk=preload("res://scripts/silk_actor.gd").new()
@@ -145,6 +147,7 @@ func setup(valley,live:bool=false,small:bool=false):
 	var quad=PlaneMesh.new()
 	quad.size=Vector2(2.,2.)
 	groups.create(self,"shadow",quad,pigment(STAMP,false),755,false)
+	impact.ink.install(self)
 	groups.create(self,"sword",load("res://assets/mesh/sword.res"),tint,230,false)
 
 func enable_live(small:bool):
@@ -371,6 +374,7 @@ func showcase(t:float):
 
 func fight(b,low:bool=false,outro:float=0.,mix_weight:float=1.):
 	banner=false
+	impact.read(self,b)
 	motion.sample(b,mix_weight)
 	district=posmod(b.chapter,6)
 	var crowd=smoothstep(28.,86.,float(b.mobs.size()))
@@ -402,15 +406,7 @@ func fight(b,low:bool=false,outro:float=0.,mix_weight:float=1.):
 		if crowded and b.ultimate_id!=4:alpha*=.477
 		mark(e.p,Vector2(r,r)*1.225,.0,alpha*(.384 if b.fire.size()<10 else .218),Color("a13920"))
 		mark(e.p,Vector2(r,r)*.85,.0,alpha*.373,Color("fb8834"))
-	if not low:
-		var budget=0
-		for i in range(b.marks.size()-1,-1,-1):
-			var m=b.marks[i]
-			if m.p.distance_squared_to(b.p)>228.:continue
-			if budget>=39 and m.radius>.212:continue
-			budget+=1
-			var a=.19*clampf((3.92-m.age)*.53,.0,1.)
-			mark(m.p,Vector2(m.radius*1.47,m.radius*.77),m.a,a)
+	impact.ink.draw(self,f,decor_mode)
 	beasts.begin(self,b,low)
 	for v in b.mobs:
 		var q=v.pos-eye

@@ -240,6 +240,18 @@ func draw(stage,b,v,id:int,outro:float):
 	if v.kind<b.KING:flash*=crowd_flash
 	var tint=2. if v.chill>.01 else 1. if v.champion or v.kind==b.KING and b.boss_enraged else .0
 	var tilt=collapse*(1.98 if v.id%2 else -1.98)*(.34 if v.kind==b.KING else 1.)
+	# Once the kill has resolved, split the actual pose along its exit
+	# direction. Keep the corpse pivot on the simulation's arc. Live hit
+	# boxes, winding poses and the silhouettes used by the codex stay intact.
+	if v.dying>.0 and v.hp<=0 and v.kind!=b.KING:
+		var sign_x=1. if v.velocity.x>=0. else -1.
+		if stage.reduced:
+			tilt=-sign_x*collapse*.21
+		else:
+			size=v.size*(1.-smoothstep(.39,1.,collapse)*.32)
+			tilt=-sign_x*smoothstep(.061,1.,collapse)*.46
+			tint=5.+collapse
+			flash=sign_x*(1.+clampf(flash,0.,1.)*(1.-smoothstep(.04,.44,collapse)))
 	var ground=stage.motion.enemy(v)
 	if id==Patrol.Ink.GLIDER and v.alive and age>-.101 and age<.064:
 		for a in b.wild_casts:
@@ -275,12 +287,16 @@ func place(stage,id:int,at:Vector2,heading:float,mode:String,u:float,lift:float,
 	var basis=Basis(Vector3.RIGHT,up,Vector3(0.,stage.slope,stage.root))
 	if tilt!=.0:basis*=Basis(Vector3.BACK,tilt)
 	basis=basis.scaled_local(Vector3(-scale if mirror else scale,scale,scale))
+	var cutting=tint>=5.
+	if cutting and mirror:flash=-flash
 	stage.groups.place(art.key,Transform3D(basis,pivot),Color(cell,row,flash,tint))
-	if tint>=2.8:return
+	if tint>=2.8 and not cutting:return
 	var foot=at
 	if id==32 and mode in ["wind","act"]:
 		foot-=Vector2.from_angle(heading)*(.811 if mode=="act" else .733*smoothstep(.0,.88,u))*scale
 	if id==30:
 		var lean=.577 if mode=="act" else .473*smoothstep(.0,.95,u) if mode=="wind" else .0
 		foot-=Vector2.from_angle(heading)*(.166+lean)*scale
-	stage.mark(foot,SHADOW[id]*scale,heading,.25 if flying or id==15 else .468)
+	var shade=.25 if flying or id==15 else .468
+	if cutting:shade*=1.-smoothstep(.24,.872,tint-5.)
+	if shade>.017:stage.mark(foot,SHADOW[id]*scale,heading,shade)

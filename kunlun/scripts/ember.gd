@@ -31,6 +31,7 @@ const STROKE=[
 	[.0,.968,1.,.98],[.048,1.036,.973,1.],[.157,1.061,.836,.87],[.26,1.08,.68,.69],
 	[.408,1.095,.54,.49],[.517,1.11,.328,.28],[.692,1.122,.154,.14],[.871,1.13,.052,.034]]
 const BRISTLE=preload("res://assets/swordplay/sumi_trails.png")
+const Ascension=preload("res://scripts/ascension.gd")
 const Hand=preload("res://scripts/sword_ink.gd")
 const Relief=preload("res://scripts/valley.gd")
 var gpu=preload("res://scripts/gpu_brush.gd").new()
@@ -759,6 +760,7 @@ func _draw():
 						var a=i*TAU/6.+phase*9.38
 						var pt=p+Vector2(cos(a),sin(a)*.67)*(1.-phase*2.71)*37.
 						splinter(pt,pt+Vector2.from_angle(a+1.6)*7.,1.72,BERRY)
+	view.impact.ink.spray(self)
 	blades()
 	index_events()
 	var impacts=selected_hits
@@ -815,6 +817,7 @@ func _draw():
 	amount=1.
 	ornaments()
 	Flourish.draw(self)
+	Ascension.draw(self)
 	# Silhouettes of the actual hero's hand and counter come last. Never
 	# spend this budget on a secondary shadow from the relic pool.
 	amount=1.

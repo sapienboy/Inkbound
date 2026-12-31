@@ -29,6 +29,7 @@ var quiet=false
 var no_music=false
 var low=false
 var effect_mode=0
+var blood_style=0
 var touch=false
 var rotated=false
 var best=0
@@ -107,6 +108,7 @@ func _ready():
 		no_music=setting.get_value("audio","no_music",quiet)
 		low=setting.get_value("display","low",false)
 		effect_mode=clampi(int(setting.get_value("display","effect_mode",0)),0,2)
+		blood_style=clampi(int(setting.get_value("display","blood_style",0)),0,2)
 		best=setting.get_value("records","kills",0)
 		best_chain=setting.get_value("records","chain",0)
 		best_endless=setting.get_value("records","endless",0)
@@ -147,6 +149,7 @@ func save():
 	setting.set_value("audio","no_music",no_music)
 	setting.set_value("display","low",low)
 	setting.set_value("display","effect_mode",effect_mode)
+	setting.set_value("display","blood_style",blood_style)
 	setting.set_value("display","fullscreen",video.full)
 	setting.set_value("display","lighter_scene",video.light)
 	setting.set_value("records","kills",best)
@@ -326,6 +329,7 @@ func home():
 
 func refresh(alpha:float=1.,redraw:bool=true):
 	display.fx.effect_mode=effect_mode
+	display.stage.impact.ink.style=blood_style
 	display.show_frame(battle,menu_time,low,outro,alpha)
 	if redraw:panel.queue_redraw()
 	need_refresh=false
@@ -580,6 +584,10 @@ func action(id:String,value:int=-1):
 			save()
 		"effects":
 			effect_mode=(effect_mode+1)%3
+			save()
+		"blood":
+			blood_style=(blood_style+1)%3
+			if blood_style==2:display.stage.impact.ink.reset()
 			save()
 		"low":
 			low=not low
@@ -1006,7 +1014,8 @@ func advance(delta:float,motion:Vector2):
 	if easy:
 		var command=helper.next_action(battle)
 		if command:action(command)
-	if sounds and not quiet:sounds.events(battle)
+	var strike_sound=display.stage.impact.read(display.stage,battle)
+	if sounds and not quiet:sounds.events(battle,strike_sound)
 	inspect()
 
 func _physics_process(delta:float):

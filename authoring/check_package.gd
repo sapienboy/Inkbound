@@ -46,7 +46,7 @@ func audit():
 	if poses!=15440:return reject("poses "+str(poses))
 	# Check imported alpha, including every bristle variant in the sheet.
 	var brushes={"sumi_trails":Vector2i(320,576),"mountain_hand":Vector2i(384,480),
-		"soul_talisman":Vector2i(144,372),"soul_stamp":Vector2i(198,198),"ink_dragon":Vector2i(312,288)}
+		"soul_talisman":Vector2i(144,372),"soul_stamp":Vector2i(198,198),"ink_dragon":Vector2i(312,288),"ascension":Vector2i(540,420)}
 	for name in brushes:
 		var asset=load("res://assets/swordplay/"+name+".png")
 		if not asset is Texture2D:return reject(name)
@@ -65,6 +65,8 @@ func audit():
 				var key=hash(band.get_data())
 				if bands.has(key) or extent.size.x<204 or extent.size.y<15:return reject("brush "+str(i))
 				bands[key]=true
+	var print_ink=load("res://assets/swordplay/cinnabar.png")
+	if not print_ink is Texture2D or print_ink.get_size()!=Vector2(288,224):return reject("cinnabar")
 	var kit=load("res://scripts/loadout.gd")
 	if kit.BARE!=54 or kit.Sets.SETS.size()!=18 or kit.Links.COUNT!=16:return reject("relics")
 	var icons={}
@@ -97,6 +99,6 @@ func audit():
 	audio.queue_free()
 	await process_frame
 	await process_frame
-	if missing or n!=196:return reject("sounds "+str(n)+" "+missing)
+	if missing or n!=206:return reject("sounds "+str(n)+" "+missing)
 	print("PASS packaged ",expected[0]," creatures ",catalog.size()," poses ",poses," entries ",entries," sounds ",n," brush bands 12, seals 3, dragon 2, relics 54 at 384, sets 18, reactions 16")
 	quit()

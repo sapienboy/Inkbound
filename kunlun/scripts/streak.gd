@@ -157,6 +157,45 @@ func show(ui,at:Vector2):
 	advance(ui.g.generation,b,still)
 	if b.chain<3 or b.ended:return
 	letter(ui,at,b.chain,b.time,b.chain_duration,still)
+	if not still and ui.g.effect_mode!=2:release(ui,at,b)
+
+func release(ui,at:Vector2,b):
+	var logbook=ui.g.display.stage.impact
+	var n=str(b.chain).length()
+	var edge=at+Vector2(n*script_size(n)*.548+54.,5.)
+	var first=at+Vector2(-13.,42.)
+	var age=b.time-logbook.wave_at
+	var echo=b.time-logbook.callout
+	if age>=.0 and age<.352 and logbook.wave_count>0:
+		var scale=smoothstep(4.,18.,float(logbook.wave_count))
+		var u=1.-pow(1.-clampf(age/.274,.0,1.),2.36)
+		var k=(1.-smoothstep(.117,.35,age))*(.719+.281*scale)
+		var to=edge+Vector2(15.+scale*35.,-9.)
+		var tip=first.lerp(to,u)
+		var from=first.lerp(to,maxf(.0,u-.56))
+		spear(ui,from,tip,3.26,Color(ui.GOLD,k))
+		spear(ui,from+Vector2(2.,-2.),tip+Vector2(6.,-2.),1.63,Color(ui.SHELL,k))
+		ui.Cadence.star(ui,tip,11.+scale*7.,Color(ui.SHELL,k))
+	# The sword that leaves the seal at every hundred carries the jade
+	# dragon engraving at five hundred. It travels in the HUD margin only.
+	if echo<.0 or echo>.811 or logbook.peak<500 or logbook.peak%500!=0 or b.chain<logbook.peak:return
+	var high=logbook.peak%1000==0
+	var u=clampf(echo/.771,.0,1.)
+	var k=(1.-smoothstep(.56,1.,u))*smoothstep(.0,.063,u)
+	var fly=1.-pow(1.-u,4.)
+	var mouth=edge+Vector2(34.+fly*(53. if high else 41.),-11.-fly*32.+11.*sin(u*PI))
+	var size=(.383 if high else .305)*(.78+.22*fly+.094*lift(echo))
+	var angle=-.32+.28*sin(u*PI)
+	for i in 3:
+		var tail=edge+Vector2(-4.+i*7.,-6.-i*4.)
+		var neck=mouth+Vector2(-20.,-3.+i*5.)
+		var front=Color(ui.BLUE if i!=1 else ui.PALE,k*.95)
+		spear(ui,tail,neck,6.2,Color(ui.DEEP,.863*k))
+		spear(ui,tail+Vector2(.0,-2.),neck,2.18,front)
+	ui.draw_set_transform(mouth,angle,Vector2.ONE*size)
+	ui.draw_texture_rect_region(ui.Cadence.Dragon.ATLAS,Rect2(-170.,-111.,312.,216.),ui.Cadence.Dragon.FACE,Color(Color.WHITE,k))
+	ui.draw_set_transform(Vector2.ZERO)
+	if high:ui.Cadence.star(ui,mouth+Vector2(8.,-13.),11.*(1.-u),Color(ui.SHELL,k))
 
 func record(ui,at:Vector2,number:int):
 	var n=str(number).length()

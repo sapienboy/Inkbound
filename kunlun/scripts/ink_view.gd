@@ -79,7 +79,9 @@ func show_frame(game,menu_time:float,low:bool=false,outro:float=0.,alpha:float=1
 	lens.set_shader_parameter("impact",0. if low or is_menu else game.shake*.723)
 	lens.set_shader_parameter("danger",0. if is_menu else game.red*1.873)
 	stage.reduced=low
+	stage.decor_mode=fx.effect_mode
 	if is_menu:
+		if stage.impact.owner_id:stage.impact.forget()
 		stage.showcase(.63 if reduced else menu_time)
 	else:
 		stage.fight(game,reduced,outro,alpha)

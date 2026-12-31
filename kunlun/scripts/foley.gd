@@ -19,6 +19,13 @@ const COMMON=["ui","sealburst","counteredge","stamp","unfold","rebound","draw","
 const PAIRS=preload("res://scripts/resonance.gd").STINGS
 const SEALS=["tidecall","tidedraw","tidecut0","tidecut1","tidecut2"]
 const PATROL_STRIKE=23
+const BODY=24
+const RESOLVE=25
+const CUTS={
+	"cleave_edge":-10.6,"cleave_edge2":-10.6,"cleave_edge3":-10.6,"cleave_fan":-8.2,
+	"cleave_many":-10.8,"cleave_return":-7.3,"cleave_sheathe":-7.6,"cleave_rise":-7.3,
+	"cleave_hundred":-9.2,"cleave_thousand":-7.4}
+var edge_variant=0
 const ATTACK_GAP=.205
 const FOOT=["powder","twigs","puddle","stone","leaves","snow","gravel","wood"]
 const GAIN={"tidecall":-8.1,"tidedraw":-7.1,"tidecut0":-10.4,"tidecut1":-10.6,"tidecut2":-10.8,
@@ -54,6 +61,7 @@ func _ready():
 	add_child(score)
 	noise.seed=171
 	for x in COMMON+PAIRS+SEALS:acquire(x)
+	for key in CUTS:acquire(key)
 	for id in Gear.BARE:
 		acquire("ult"+str(id))
 		if id>=18:acquire("charm"+str(id))
@@ -63,7 +71,7 @@ func _ready():
 		acquire("patrol_hit"+str(i))
 	for key in FOOT:
 		for i in 2:acquire("foot_"+key+str(i))
-	for i in PATROL_STRIKE+1:
+	for i in RESOLVE+1:
 		var v=AudioStreamPlayer.new()
 		voices.append(v)
 		add_child(v)
@@ -88,6 +96,10 @@ func _exit_tree():
 	score.stop_all()
 
 func select_voice(key:String,now:float):
+	if key in CUTS:
+		if key in ["cleave_return","cleave_sheathe","cleave_rise","cleave_hundred","cleave_thousand"]:return RESOLVE
+		if recent.get("cleave_many",-1.)+.28>now:return -1
+		return BODY
 	if key.begins_with("ult"):return 0 if not voices[0].playing else 1 if not voices[1].playing else int(rendered%2)
 	if key=="damage":return 2
 	if key in ["ui","stamp","unfold"]:return 3
@@ -137,6 +149,9 @@ func play(id:String):
 	recent[k]=now
 	var v=voices[i]
 	var sample=k
+	if k=="cleave_edge":
+		sample=["cleave_edge","cleave_edge2","cleave_edge3"][edge_variant]
+		edge_variant=(edge_variant+1)%3
 	if k in ["impact","draw"]:
 		var n=(last_variant.get(k,2)+1+noise.randi_range(0,1))%3
 		last_variant[k]=n
@@ -145,15 +160,23 @@ func play(id:String):
 	var level=GAIN.get(k,-8.2 if i<2 else -20.62 if i in [8,9] else -12.1 if i>=15 else -9.88)
 	if i==20:level=-9.65
 	if i==PATROL_STRIKE:level=-8.15
-	if busy and i!=21:level-=2.74 if i>=15 or i in [8,9] else 1.4 if i>=10 and i<=12 else .0
+	if i==RESOLVE or i==BODY:
+		level=CUTS[k]
+		if busy:level-=.61 if i==RESOLVE else 1.24
+	elif busy and i!=21:level-=2.74 if i>=15 or i in [8,9] else 1.4 if i>=10 and i<=12 else .0
 	if (active_weight>0. or recent.get("damage",-1.)+.32>now or recent.get("alarm",-1.)+.23>now) and i>=15:level-=2.48
+	# Keep the wet and low tail behind alarms and incoming damage. This
+	# attenuates only presentation layers, never the original warning.
+	if i in [BODY,RESOLVE] and (recent.get("damage",-1.)+.29>now or recent.get("alarm",-1.)+.208>now):
+		level-=4.4
 	if i==7 and (k.begins_with("lord") or k.begins_with("patrol")):level=-5.9
 	if k.begins_with("charm"):level+=1.51
+	if i==RESOLVE or k=="cleave_many":score.shade(.136 if i==BODY else .228)
 	if i<3 or i==6 or i==7 or i==21 or k=="alarm":
 		score.shade(.46 if key_is_major(k) else .239)
 		if i>=2:cues+=1
 	v.volume_db=level
-	v.pitch_scale=1. if i<8 or i==PATROL_STRIKE else noise.randf_range(.942,1.068)
+	v.pitch_scale=1. if i<8 or i>=PATROL_STRIKE else noise.randf_range(.942,1.068)
 	v.play()
 	if logging:record.append([now,sample,v.volume_db,v.pitch_scale,i])
 	rendered+=1
@@ -161,7 +184,7 @@ func play(id:String):
 func key_is_major(k:String)->bool:
 	return k in ["rage","breakseal","vanish","damage"] or k.begins_with("lord") or (k.begins_with("patrol") and not k.begins_with("patrol_hit"))
 
-func events(b):
+func events(b,accent:String=""):
 	busy=b.ultimate>0. or b.kit.picked.size()>16
 	active_weight=maxf(.0,active_weight-1./60.)
 	# The killing stroke owns the accent, even with a hundred foes in the same frame.
@@ -181,3 +204,4 @@ func events(b):
 			play("foot_"+name_+str(foot_alt))
 		else:play(key)
 	if b.sounds.has("hurt") or b.sounds.has("breakseal"):active_weight=.322
+	if accent and not b.dead:play(accent)

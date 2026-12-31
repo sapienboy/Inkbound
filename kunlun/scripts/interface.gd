@@ -3,6 +3,7 @@ extends Control
 const FONT=preload("res://assets/type/MountainKai.ttf")
 const BRUSH=preload("res://assets/type/JiangBrush.ttf")
 const LOGO=preload("res://assets/type/JiangGrass.ttf")
+const Cadence=preload("res://scripts/cadence_hud.gd")
 const Gear=preload("res://scripts/loadout.gd")
 const INK=Color("122633")
 const SLATE=Color("345260")
@@ -430,6 +431,7 @@ func vitals():
 			notes.area(Rect2(27.,101.,49.,49.),"领招",-1,12)
 			stamp(103.,125.,"法宝" if grab else str(k.picked.size()),21,SHELL,59.)
 		else:stamp(plate.get_center().x,125.,"万宝录",24,PALE,95.,BRUSH)
+	Cadence.reward(self,waiting)
 	if k.pending>0:
 		var over=keybox(Rect2(176.,93.,163.,73.),"insight")
 		ink_band(Rect2(182.,101.,144.,49.),Color(INK if over else Color("195760"),.965))
@@ -441,21 +443,12 @@ func vitals():
 	if b.chain>=3 and not b.ended:notes.area(Rect2(15.,178.,streak.script_size(str(b.chain).length())*.548*str(b.chain).length()+91.,102.),"连斩")
 	if b.weave.title_time>0. and b.weave.last>=0:
 		var idx=b.weave.last
-		var age=1.31-b.weave.title_time
-		var offset=0. if g.low else 23.*pow(maxf(.0,1.-age*6.6),2.)
-		var pos=Vector2(30.-offset,306.)
-		notes.area(Rect2(pos-Vector2(6.,19.),Vector2(191.,42.)),"相生",idx)
-		var alpha=minf(1.,b.weave.title_time*4.)
-		ink_band(Rect2(pos-Vector2(6.,19.),Vector2(191.,42.)),Color(DEEP,.76*alpha))
-		inlay(pos+Vector2(12.,1.),5.,Color(GOLD,alpha))
-		draw_label(pos+Vector2(28.,0.),Gear.Links.TITLES[idx],27,Color(PALE,alpha),false,BRUSH,Color(DEEP,.74*alpha))
+		Cadence.emblem(self,Gear.Links.TITLES[idx],idx,true,b.weave.title_time)
 	elif b.pair_left>.0 and k.picked:
 		# A fifth-tier follow-up can belong to another trio. Keep the
 		# caption and its note together even when the leader changes.
 		var idx=Gear.Sets.NAMES.find(b.pair_caption)
-		if idx>=0:
-			notes.area(Rect2(26.,282.,196.,42.),"合招",Gear.Sets.SETS[idx][0],12)
-			draw_label(Vector2(35.,303.),b.pair_caption,25,PALE,false,BRUSH,Color(DEEP,.893))
+		if idx>=0:Cadence.emblem(self,b.pair_caption,idx,false,b.pair_left)
 
 func clockline():
 	var live=b.boss!=null and b.boss.hp>0
@@ -471,9 +464,7 @@ func clockline():
 	stamp(800.-wide*.196,35.,caption,25 if not live else 24,SHELL,wide*.59)
 	stamp(800.+wide*.246,35.,info,24,PALE if not soon else Color("ffad71"),wide*.428)
 	if live:
-		ink_band(Rect2(572.,54.,456.,18.),Color(DEEP,.846))
-		solid(585.,59.,430.*maxi(0,b.boss.hp)/b.boss.max_hp,6.,GOLD if b.boss.ward>0. else EMBER)
-		stroke_line(800.,56.,800.,68.,INK,2.4)
+		Cadence.loss(self)
 	elif b.chapter<6:
 		for i in 6:
 			var x=678.+i*41.
@@ -536,19 +527,8 @@ func topbar():
 		ink_band(Rect2(1215.,108.,366.,80.),Color(DEEP,.801))
 		stamp(1399.,132.,top,23,PALE,328.)
 		stamp(1399.,162.,bottom,21,SHELL,327.)
-	if busy:
-		var cur=b.ultimate_id
-		var cap=Gear.ACT[cur]
-		var n=b.volley.size()
-		var progress=str(b.chain_index+1)+"/"+str(n) if n>1 else ""
-		var r=Rect2(800.-(151. if n>1 else 113.),822.,302. if n>1 else 226.,56.)
-		ink_band(r,Color(DEEP,.773))
-		notes.area(r,"绝式",cur,12)
-		if cur!=Gear.BARE:badge(Vector2(r.position.x+33.,849.),cur,46.)
-		stamp(800.+(-9. if n>1 else 17.),849.,cap,31,SHELL,155.,BRUSH)
-		if n>1:
-			stamp(r.end.x-49.,850.,progress,20,PALE,76.)
-			solid(r.position.x+20.,871.,262.*(b.chain_index+1.-b.ultimate/1.64)/n,2.,GOLD)
+	if busy:Cadence.technique(self)
+	elif b.time>4.68 and Cadence.end_mark(self):return
 	elif k.boxes>0 and k.discovered==1 and b.time<17.:
 		draw_label(Vector2(800,855),"点左上角开匣　·　稍后再选也会保留" if touch else "按 B 开匣　·　按 H 选心法　·　可稍后再选",24,PALE,true,FONT,INK)
 	elif b.time<4.68:
@@ -679,6 +659,9 @@ func ridge_panel():
 func battlefield():
 	var stage_ref=g.display.stage
 	var hero=stage_ref.project(b.p)
+	var occupied=[]
+	if b.ridge.choice>=0:occupied.append(Rect2(571.,130.,458.,77.))
+	if b.byway.active or b.trial>=0:occupied.append(Rect2(1210.,101.,377.,94.))
 	for j in range(1,b.world.sites.size()):
 		if j in b.kit.visits:continue
 		var at=stage_ref.project(b.world.sites[j])
@@ -687,6 +670,7 @@ func battlefield():
 			var pts=PackedVector2Array()
 			for i in 61:pts.append(at+r*Vector2.from_angle(i*TAU/60.))
 			draw_polyline(pts,Color("2d8275"),2.56,true)
+			occupied.append(Rect2(at-Vector2(124.,60.),Vector2(248.,89.)))
 			draw_label(at-Vector2(0.,36.),b.world.names[j],32,INK,true,FONT,Color(SHELL,.84))
 			draw_label(at+Vector2(0.,4.),b.world.GIFTS[j],24,SLATE,true,FONT,Color(SHELL,.879))
 	var trip=b.byway
@@ -697,6 +681,7 @@ func battlefield():
 			if not Rect2(142.,244.,1296.,524.).has_point(spot):continue
 			var cap="战帖 · 斩三将补宝" if i==0 else "灵泉 · 守六秒护体"
 			if trip.hover==i:cap=trip.offer_text(b)
+			occupied.append(Rect2(spot-Vector2(193.,102.),Vector2(386.,40.)))
 			draw_label(spot-Vector2(0.,87.),cap,23,INK,true,FONT,Color(SHELL,.953))
 	if not b.boss and b.ridge.choice<0:
 		var hunt=b.ridge.focus
@@ -714,14 +699,19 @@ func battlefield():
 				var q=Vector2(800,450)+toward*scale_d
 				var side=toward.orthogonal()*9.
 				draw_colored_polygon(PackedVector2Array([q+toward*15.,q+side-toward*8.,q-toward*4.,q-side-toward*8.]),SLATE)
-				draw_label(q-toward*36.+Vector2(0,26),(b.ridge.title(hunt) if hunt>=0 else b.EVENTS[b.trial] if trial else trip.NAMES[trip.track] if path else b.world.names[next])+" %d丈"%roundi(distance),22,INK,true,FONT,Color(SHELL,.852))
+				# Leave the ascending crane and airborne cast over the hat clear.
+				var north=toward.y<-.68
+				var tag=q+toward*37.-Vector2(0.,4.) if north else q-toward*36.+Vector2(0,26)
+				occupied.append(Rect2(tag-Vector2(110.,19.),Vector2(220.,38.)))
+				occupied.append(Rect2(q-Vector2(18.,18.),Vector2(36.,36.)))
+				draw_label(tag,(b.ridge.title(hunt) if hunt>=0 else b.EVENTS[b.trial] if trial else trip.NAMES[trip.track] if path else b.world.names[next])+" %d丈"%roundi(distance),22,INK,true,FONT,Color(SHELL,.852))
 	for v in b.mobs:
 		if v.ridge>=0 or not v.alive or (v.kind!=b.ELITE and not v.elite_mark):continue
 		var q=stage_ref.project(v.pos,2.68)
+		if b.texts and q.x>40. and q.x<1560.:occupied.append(Rect2(q.x-45.,q.y-4.,90.,20.))
 		solid(q.x-42,q.y,84.,9.,INK)
 		solid(q.x-40,q.y+2,80.*v.hp/v.max_hp,5.,GOLD if v.armor_until>b.time else EMBER)
 		if v.armor_until>b.time:solid(q.x-36.,q.y+11.,72.*(v.armor_until-b.time)/1.367,3.,PALE)
-	var occupied=[]
 	var labels=0
 	var limit=3 if g.effect_mode==2 or b.pack.opportunity>=0 else 7
 	# Keep the player's wounds at full size. A dense mob gets one number
@@ -735,7 +725,9 @@ func battlefield():
 			var name=["扑咬","飞羽","近袭","冲锋","震地"][e.kind]
 			draw_label(q-Vector2(0,16),name+" -"+str(e.num),34,VERMILION,true,FONT,SHELL)
 		elif q.y>126 and q.y<812 and q.x>90 and q.x<1530 and q.distance_to(hero)>114. and not(q.x<305 and q.y<321):
-			var rect=Rect2(q-Vector2(51.,22.),Vector2(102.,44.))
+			var lord=b.boss!=null and b.boss.id==e.kind
+			var pad=Vector2(83.,32.) if lord else Vector2(62.,26.) if e.big else Vector2(44.,18.)
+			var rect=Rect2(q-pad,pad*2.)
 			var crowded=false
 			for another in occupied:
 				if rect.intersects(another):
@@ -745,7 +737,7 @@ func battlefield():
 			occupied.append(rect)
 			labels+=1
 			var fade=clampf(2.87-5.*e.age,0.,1.)
-			draw_label(q,str(e.num),33 if e.big else 24,Color(PALE if e.big else SHELL,fade),true,FONT,Color(DEEP,.781*fade))
+			Cadence.damage(self,e,q,fade,lord)
 	if g.held>=0 and g.touch_drag:
 		draw_circle(g.anchor,73.,Color(DEEP,.25))
 		draw_arc(g.anchor,73.,0,TAU,48,Color(SHELL,.61),2.)
@@ -1243,7 +1235,8 @@ func draw_page():
 			row([["sound",toggle("音效",not g.quiet)],["music",toggle("音乐",not g.no_music)],["effects","特效　"+style,true],["low",toggle("低动效",g.low)]],535.,211.,71.)
 			var tip=["突出兵招和当前绝式，遇险时淡去旁侧刀光","保留更多法宝轨迹和火花，敌招预警仍在最前","收起多余的剑影与碎光，保留出招、命中和预警"][g.effect_mode]
 			stamp(800.,633.,tip,24,SLATE,893.)
-			stamp(800.,668.,"低动效另可减轻震动、闪光和飘雪。",21,GRAY,807.)
+			stamp(676.,671.,"低动效减轻震动和闪光，收起飞溅的血点。",21,GRAY,555.)
+			option(Rect2(979.,647.,221.,54.),"blood","血迹　"+["朱砂","水墨","关"][g.blood_style],g.blood_style!=2,-1,true,25)
 			row([["close","返回暂停" if b else "返回",true]],697.,242.,70.)
 		"credits":
 			q=board("制作",1035,592)

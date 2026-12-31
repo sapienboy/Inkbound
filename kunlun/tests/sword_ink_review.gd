@@ -15,6 +15,7 @@ var peaks=PackedInt32Array([0,0,0,0])
 
 class View:
 	var motion=Motion.new()
+	var impact=preload("res://scripts/impact_read.gd").new()
 	var eye=Vector2.ZERO
 	var now=.0
 	var root=.878
