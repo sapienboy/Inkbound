@@ -12,7 +12,9 @@ class Showcase extends "res://tests/pilgrim.gd":
 	const ITEMS=[11,0,15,12,43,50]
 	func choose(b):
 		var k=b.kit
-		if k.gate<0 and not b.ended and b.chapter<ITEMS.size():
+		# Gate snapshots belong to the recorder, never to the fallback pilot.
+		if k.gate>=0 or b.ended:return
+		if b.chapter<ITEMS.size():
 			var wanted=ITEMS[b.chapter]
 			if not k.level[wanted]:
 				if k.seek_id<0:k.seek(wanted,b.chapter)
@@ -37,7 +39,17 @@ func _initialize():
 	var prev_time=.0
 	for i in 119000:
 		if b.ended:break
+		# Pursuit can finish the guardian on input, before the next tick.
+		# Save that gate before the pilot makes any choices for the next map.
+		if b.kit.gate<0:
+			if b.pursuit_ready:
+				b.pursue()
+			elif b.breach_live and b.energy>=b.kit.cost and b.ultimate<=0. and b.breach_window<.904:
+				b.burst(true)
+			if b.ended:break
+			if b.kit.gate>=0:print("Gate on input ",b.kit.gate+1)
 		if b.kit.gate>=0:
+			assert(b.chapter==taps and b.kit.gate==taps)
 			print("Cut ",b.chapter+1," ",snappedf(b.time,.1),"s  HP min ",low," strikes ",b.kills," chain ",b.max_chain," loot ",b.kit.picked.size()," peak mobs ",peak)
 			var entered=b.boon([1,0,1,2,1][b.kit.gate])
 			assert(entered)
@@ -48,13 +60,9 @@ func _initialize():
 			var saved=Gate.write_file(path,state)
 			assert(saved)
 			var test=Gate.restore(world,Gate.read_file(path))
-			assert(test!=null and b.kills==test.kills and b.kit.picked==test.kit.picked)
+			assert(test!=null and test.chapter==taps+1 and b.kills==test.kills and b.kit.picked==test.kit.picked)
 			taps+=1
 			low=100.
-		if b.pursuit_ready:
-			b.pursue()
-		elif b.breach_live and b.energy>=b.kit.cost and b.ultimate<=0. and b.breach_window<.904:
-			b.burst(true)
 		pilot.move(b,dt)
 		if b.freeze>0.:
 			counter+=ceili(b.freeze*60.)

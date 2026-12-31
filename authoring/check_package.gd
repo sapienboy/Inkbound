@@ -12,6 +12,19 @@ func audit():
 	var expected=OS.get_cmdline_user_args()
 	if expected.size()!=1 or ProjectSettings.get_setting("application/config/version","")!=expected[0]:
 		return reject("version")
+	var hero=load("res://assets/swordplay/duelist.res")
+	if not hero or not hero.has_meta("shapes") or hero.get_meta("shapes").is_empty():
+		return reject("live duelist rig")
+	for piece in hero.get_meta("shapes").values():
+		if not piece.mesh is Mesh or piece.mesh.get_surface_count()<1:return reject("duelist mesh")
+	var swords=JSON.parse_string(FileAccess.get_file_as_string("res://assets/swordplay/deck.json"))
+	var trails=0
+	for entry in swords.values():
+		if not entry.clips.has("dash"):continue
+		var sheet=load(entry.sheet)
+		if not sheet is Texture2D or sheet.get_image().get_used_rect().size.x==0:return reject("dash trail")
+		trails+=1
+	if trails==0:return reject("no dash sheet")
 	var catalog=JSON.parse_string(FileAccess.get_file_as_string("res://assets/yao/manifest.json"))
 	if not catalog is Dictionary or catalog.size()!=60:return reject("catalog")
 	var poses=0

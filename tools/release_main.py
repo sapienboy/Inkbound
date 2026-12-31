@@ -147,7 +147,7 @@ def source_pack():
                      'authoring/yao_sockets.json','authoring/ink_cels.cjs','authoring/bake_incursion.py',
                      'authoring/wanbaolu.gd','authoring/wanbaolu.html','authoring/check_wanbaolu.cjs',
                      'authoring/relic_offers.gd','authoring/relic_journey.gd','authoring/relic_stress.gd',
-                     'authoring/check_package.py','authoring/check_package.gd','authoring/terms.cjs','authoring/patrol_foley.py',
+                     'authoring/check_package.py','authoring/check_package.gd','authoring/check_gates.gd','authoring/check_gate_input.gd','authoring/terms.cjs','authoring/patrol_foley.py',
                      'docs/relics.md','docs/audio.md','docs/play.md','docs/build.md','docs/qa.md','docs/art.md','docs/actors.md',
                      'docs/press/v021-swords.jpg','docs/press/v021-flame.jpg','docs/press/v021-dragon.png',
                      'docs/press/v021-wanbaolu.png','docs/press/v021-plan.png',

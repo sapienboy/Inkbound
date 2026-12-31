@@ -25,15 +25,25 @@ def audit(platform, pattern):
             pack.write_bytes(archive.read(names[0]))
         env = dict(os.environ, APPDATA=folder, LOCALAPPDATA=folder, USERPROFILE=folder,
                    HOME=folder, XDG_DATA_HOME=folder, XDG_CONFIG_HOME=folder, XDG_CACHE_HOME=folder)
-        args = [os.environ.get("GODOT", "godot"), "--headless", "--audio-driver", "Dummy",
-                "--main-pack", str(pack), "--script", str(Path(__file__).with_suffix(".gd").resolve()),
-                "--quit-after", "30", "--", VERSION]
-        result = subprocess.run(args, cwd=base, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, encoding="utf8", errors="replace", timeout=240)
-        output = result.stdout.strip()
-        if result.returncode or "ERROR:" in output or ("PASS packaged " + VERSION) not in output:
-            raise SystemExit(platform + "\n" + output[-2000:])
-        print(platform, output.splitlines()[-1], flush=True)
+        launch = [os.environ.get("GODOT", "godot"), "--headless", "--audio-driver", "Dummy",
+                  "--main-pack", str(pack)]
+        checks = [("check_package.gd", "PASS packaged " + VERSION),
+                  ("check_gates.gd", "PASS 10 pursuit kills, choices, saves and restores")]
+        # Only the desktop export includes headless animation sheets.
+        # A browser uses the live rig and is exercised via checkweb.py.
+        if platform == "Windows-x64":
+            checks.append(("check_gate_input.gd", "PASS 10 input kills, 10 gate confirmations, 10 reloads"))
+        for filename, marker in checks:
+            script = Path(__file__).resolve().with_name(filename)
+            args = launch + ["--script", str(script), "--quit-after", "30", "--", VERSION]
+            if filename != "check_package.gd":
+                args.append(base.as_posix())
+            result = subprocess.run(args, cwd=base, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding="utf8", errors="replace", timeout=350)
+            output = result.stdout.strip()
+            if result.returncode or "ERROR:" in output or marker not in output:
+                raise SystemExit(platform + "\n" + output[-2000:])
+            print(platform, next(line for line in output.splitlines() if marker in line), flush=True)
 
 
 if __name__ == "__main__":
