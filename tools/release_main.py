@@ -103,8 +103,18 @@ def source_pack():
         check_zip(archive)
         require(archive.comment.decode()==git('rev-parse','HEAD'), '源代码提交不一致')
         for item in ['kunlun/project.godot','kunlun/assets/sprites/atlas.json','kunlun/scripts/game.gd','art/swordplay.blend','art/icons/vault.blend','art/ancients.blend','art/wardens.blend','art/incursion.blend','art/captains.blend','art/patrol.blend',
+                     'authoring/ink_dragon.svg','authoring/bake_ink_dragon.gd','kunlun/assets/swordplay/ink_dragon.png',
+                     'kunlun/scripts/ink_dragon.gd','kunlun/scripts/relic_flight.gd',
+                     'authoring/bake_marks.gd','authoring/bake_sumi.gd','authoring/mountain_hand.svg',
+                     'authoring/soul_talisman.svg','authoring/soul_stamp.svg','kunlun/scripts/sword_ink.gd',
+                     'kunlun/assets/swordplay/sumi_trails.png','kunlun/assets/swordplay/mountain_hand.png',
+                     'kunlun/assets/swordplay/soul_stamp.png','kunlun/assets/swordplay/soul_talisman.png',
+                     'kunlun/scripts/enemy_wash.gd','kunlun/scripts/relic_ink_silk.gd','kunlun/scripts/vault_ink_trails.gd',
+                     'kunlun/tests/sword_ink_review.gd','kunlun/tests/relic_ink_gestures.gd','kunlun/tests/vault_ink_rhythm.gd',
                      'authoring/yao_sockets.json','authoring/ink_cels.cjs','authoring/bake_incursion.py',
                      'authoring/check_package.py','authoring/check_package.gd','authoring/terms.cjs','authoring/patrol_foley.py',
+                     'docs/play.md','docs/build.md','docs/qa.md','docs/art.md','docs/actors.md',
+                     'docs/press/v021-swords.jpg','docs/press/v021-flame.jpg','docs/press/v021-dragon.png',
                      'docs/press/v021-stag.jpg','docs/press/v021-feathers.jpg','docs/press/v021-joint.jpg',
                      'kunlun/scripts/patrol_ink.gd','kunlun/scripts/patrol_brush.gd','kunlun/scripts/patrol_footprint.gd',
                      'kunlun/scripts/incursion.gd','kunlun/scripts/patrol.gd','kunlun/scripts/tempest.gd',

@@ -158,7 +158,19 @@ Remove-Item Env:OFFLINE
 
 ## 录制和校验
 
-下列命令保留常规通关录像流程。0.2.1 的本地演示短片单独录制，展示巡山王与招式释义，录制条件见[实测记录](qa.md)。
+四式的笔触和印纹已随工程提供。修改源稿后，可以在仓库根目录重新烘焙，再做一次导入。每个笔触带与图案在导出后的两端包内都有独立校验。
+
+```powershell
+godot --headless --path kunlun --script ../authoring/bake_sumi.gd
+godot --headless --path kunlun --script ../authoring/bake_marks.gd
+godot --headless --path kunlun --script ../authoring/bake_ink_dragon.gd
+godot --headless --path kunlun --import
+godot --headless --path kunlun --script res://tests/sword_ink_review.gd
+godot --headless --path kunlun --script res://tests/relic_ink_gestures.gd
+godot --headless --path kunlun --script res://tests/vault_ink_rhythm.gd
+```
+
+下列命令保留常规通关录像流程。0.2.1 的演示短片单独录制，展示巡山王与招式释义，录制条件见[实测记录](qa.md)。
 
 先在 `review/` 导出脚本通关取得的五个关口，再从相同数据拍摄。片中的画面取自游戏，镜头之间跳过了部分路程。录像使用游戏内的一首连续配乐和实时音效。常规游戏按战斗节奏换曲。
 
