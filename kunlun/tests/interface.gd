@@ -81,7 +81,7 @@ func main():
 	key(KEY_ESCAPE)
 	await shot("pause")
 	tap("close")
-	for id in 42:
+	for id in b.BARE:
 		if not b.kit.level[id]:b.kit.learn_item(id)
 	g.bag()
 	await shot("fullbag")
@@ -91,6 +91,8 @@ func main():
 	await shot("set")
 	key(KEY_PAGEDOWN)
 	await shot("setnext")
+	key(KEY_PAGEDOWN)
+	await shot("setthird")
 	key(KEY_PAGEDOWN)
 	await shot("setlast")
 	assert(g.bag_page>=0)
@@ -119,13 +121,13 @@ func main():
 	assert(b.dash_cd>0.)
 	b.energy=100.
 	key(KEY_SPACE)
-	assert(b.volley.size()==42)
-	for j in 710:
+	assert(b.volley.size()==b.BARE)
+	for j in 930:
 		b.tick(1./60.,Vector2.from_angle(j*.018))
 		if j in [33,82,155,239,337,455]:
 			await shot("chorus"+str(j))
 	assert(b.ultimate<=0.)
-	for i in 42:assert(b.bursts[i]>0)
+	for i in b.BARE:assert(b.bursts[i]>0)
 	if b.kit.pending:
 		g.open_study()
 		await shot("upgrade")

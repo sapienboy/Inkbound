@@ -141,7 +141,9 @@ func run():
 		view.motion.capture(group)
 		group.tick(DT,Vector2.from_angle(.053*frame))
 		if group.ultimate<=.0:break
-		if group.ultimate_id<Book.HALBERD or group.ultimate_id in checked:continue
+		# Only this set uses the revolving relief atlas. The constellation
+		# suite covers the twelve articulated releases in the same volley.
+		if group.ultimate_id<Book.HALBERD or group.ultimate_id>Book.COMPASS or group.ultimate_id in checked:continue
 		if 1.64-group.ultimate<.582:continue
 		for j in range(group.events.size()-1,-1,-1):
 			if group.events[j].name=="ultimate":group.events.remove_at(j)

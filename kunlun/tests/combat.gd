@@ -65,7 +65,7 @@ func all_together():
 			assert(b.ultimate>0.)
 			b.kit.pending=0
 		b.tick(STEP)
-	assert(order_seen==order)
+	assert(order_seen==order and b.ultimate<=0.,"unfinished chorus "+str(order_seen))
 	assert(b.bursts.slice(0,b.BARE).min()==1 and b.bursts.slice(0,b.BARE).max()==1)
 	assert(b.counts.slice(0,b.BARE).min()>0)
 	assert(b.total_damage.slice(0,b.BARE).min()>0)
@@ -138,5 +138,5 @@ func _initialize():
 	all_together()
 	styles()
 	support()
-	print("PASS 18 normal and 18 ultimate attacks × 5 grades + all 42 together")
+	print("PASS 18 normal and 18 ultimate attacks × 5 grades + all 54 together")
 	quit()

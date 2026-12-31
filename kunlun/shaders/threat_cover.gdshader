@@ -12,6 +12,8 @@ void fragment() {
 	vec2 uv=(SCREEN_UV/SCREEN_PIXEL_SIZE-crown_px)/length_px;
 	float h=dot(uv,axis);
 	float x=dot(uv,vec2(axis.y,-axis.x));
-	float clearance=1.0-smoothstep(.19,.47,length(vec2(x,1.05*(h-.32))));
-	COLOR.a*=1.0-.67*clearance;
+	// A fan is drawn as several overlapping textured passes. Clearing
+	// only two thirds per pass still hides the hat at intersections.
+	float clearance=1.0-smoothstep(.235,.486,length(vec2(x,.94*(h-.304))));
+	COLOR.a*=1.0-.985*clearance;
 }

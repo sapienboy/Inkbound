@@ -1,18 +1,25 @@
 extends RefCounted
 ## Every relic belongs to exactly one trio. The leader selects which joint technique is used.
+const Stars=preload("res://scripts/constellation.gd")
 const SETS=[
  [0,2,37],[1,8,21],[3,13,24],[4,12,20],[5,19,34],[6,22,28],[7,11,30],
- [9,18,39],[10,23,36],[14,27,41],[15,29,40],[16,31,38],[17,32,33],[25,26,35]]
+ [9,18,39],[10,23,36],[14,27,41],[15,29,40],[16,31,38],[17,32,33],[25,26,35],
+ [42,43,44],[45,46,47],[48,49,50],[51,52,53]]
 # Constant-time lookup also used on each relic hit. Cross-checked with SETS by tests.
-const GROUP=[0,1,0,2,3,4,5,6,1,7,8,6,3,2,9,10,11,12,7,4,3,1,5,8,2,13,13,9,5,10,6,11,12,12,4,13,8,0,11,7,10,9]
-const NAMES=["踏影留锋","雷鼓撼岳","牵星入瓮","焰心渡厄","霜海凝川","穿月连弩","云涌潮生",
- "斧钺开山","竹隐千羽","星罗烛照","墨客分身","借伞听雨","花间迟日","蚀骨回魂"]
-const TIPS=[
+const GROUP=[0,1,0,2,3,4,5,6,1,7,8,6,3,2,9,10,11,12,7,4,3,1,5,8,2,13,13,9,5,10,6,11,12,12,4,13,8,0,11,7,10,9,
+ 14,14,14,15,15,15,16,16,16,17,17,17]
+static var NAMES=["踏影留锋","雷鼓撼岳","牵星入瓮","焰心渡厄","霜海凝川","穿月连弩","云涌潮生",
+ "斧钺开山","竹隐千羽","星罗烛照","墨客分身","借伞听雨","花间迟日","蚀骨回魂"]+Stars.JOINT_NAMES
+static var TIPS=[
  "双影分列左右，连斩眼前的敌人","锁定强敌，落雷后再震裂大地","牵住远敌，先聚拢再一举震开",
  "脚下留火，焰心命中回血，间隔六秒","冻住近处妖物，碎冰再伤一轮","两列月刃从两侧交错穿过妖群",
  "掀起归潮，把远处小妖卷向前方","破开近敌甲胄，向前劈出巨斧","一群纸鹤从背后掠过，驱散飞羽",
  "借身边的棋路，在远处交错截杀","分身掠向强敌，留下墨龙回咬","展开护伞，挡下飞羽并反打",
- "花雨凝滞妖群，琴声破开包围","处决残血小妖，用余力追击强敌"]
+ "花雨凝滞妖群，琴声破开包围","处决残血小妖，用余力追击强敌"]+Stars.JOINT_TIPS
+static func _static_init():
+	NAMES.make_read_only()
+	TIPS.make_read_only()
+
 static func of(id:int)->int:
 	return GROUP[id] if id>=0 and id<GROUP.size() else -1
 
@@ -45,6 +52,7 @@ static func compatible(kit,id:int)->Array:
 	return matches
 
 static func cast(b,id:int,tier:int):
+	if id>=Stars.BASE and id<Stars.END:return b.constellation.joint(b,id,tier)
 	var pool=b.shortlist(b.p,13.7)
 	if not pool:return false
 	var at=b.p

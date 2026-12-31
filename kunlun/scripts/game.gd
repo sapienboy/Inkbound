@@ -2,6 +2,7 @@ extends Node
 const Waystone=preload("res://scripts/waystone.gd")
 const Gear=preload("res://scripts/loadout.gd")
 const PAGESIZE=15
+const PAIRS_PER_PAGE=8
 const CHOICES={"upgrade":"study","treasure":"take","crossroad":"boon"}
 var video=preload("res://scripts/video.gd").new()
 var easy=true
@@ -56,7 +57,12 @@ var manual_group=0
 var manual_slot=0
 var manual_choice=0
 var manual_focus=false
+var lineage_page=0
 var lineage_return=""
+var chest_selection=0
+var chest_focus=false
+var study_selection=0
+var study_focus=false
 var lineage_choice=0
 var lineage_focus=false
 var forging=false
@@ -190,14 +196,26 @@ func reset():
 	cursor=Vector2.ZERO
 
 func modal(s:String=""):
-	var back_to_chest=page=="inventory" and s=="treasure"
+	if page=="treasure" and s in ["inventory","lineage","attributes","manual"]:
+		chest_selection=choice
+		chest_focus=show_focus
+	if page=="upgrade" and s in ["attributes","manual"]:
+		study_selection=choice
+		study_focus=show_focus
+	var returning=page in ["lineage","manual"] or (page=="inventory" and prev_bag==s) or (page=="attributes" and prev_attributes==s)
 	if s not in ["inventory","manual"]:forging=false
 	page=s
 	if display and display.stage:display.stage.motion.invalidate()
 	reset()
 	need_refresh=true
 	delay=.17 if s in CHOICES else .0
-	if not back_to_chest:
+	if returning and s=="treasure":
+		choice=chest_selection
+		show_focus=chest_focus
+	elif returning and s=="upgrade":
+		choice=study_selection
+		show_focus=study_focus
+	else:
 		choice=0
 		show_focus=easy and not touch
 	if s in CHOICES:choice=clampi(choice,0,maxi(0,choice_count()-1))
@@ -333,12 +351,60 @@ func bag():
 	arrange()
 	modal("inventory")
 
+func reaction_context()->int:
+	if lineage_return=="treasure" and lineage_choice<battle.kit.reserve.size():return battle.kit.reserve[lineage_choice]
+	if lineage_return=="inventory":return selected
+	return -1
+
+func reaction_start()->int:
+	var k=battle.kit
+	var item=reaction_context()
+	if item<0:
+		return floori(maxi(0,battle.weave.last)/float(PAIRS_PER_PAGE))
+	var extra=Gear.Links.gains(k,item)
+	if extra:return floori(extra[0]/float(PAIRS_PER_PAGE))
+	for i in Gear.Links.COUNT:
+		if item in Gear.Links.FIRST[i] or item in Gear.Links.OTHER[i]:return floori(i/float(PAIRS_PER_PAGE))
+	return 0
+
+func inspect_pair(index:int):
+	if page!="lineage" or not battle or battle.ended or index<0 or index>=Gear.Links.COUNT:return
+	var k=battle.kit
+	var primary=Gear.Links.FIRST[index]
+	var secondary=Gear.Links.OTHER[index]
+	var preview=reaction_context()
+	var item=primary[0]
+	for candidate in primary:
+		if k.level[candidate]>k.level[item]:item=candidate
+	for side in [primary,secondary]:
+		if side and not Gear.Links.has_one(k.level,side):
+			item=side[0]
+			for candidate in [preview,k.seek_id]+k.reserve:
+				if candidate in side:
+					item=candidate
+					break
+			break
+	inspect_ingredient(item)
+
+func inspect_ingredient(item:int):
+	if page!="lineage" or not battle or battle.ended or item<0 or item>=Gear.BARE:return
+	# Opening a recipe from a report must never form a back-button cycle.
+	var parent_page=lineage_return
+	if parent_page=="statistics":parent_page=sheet
+	if parent_page=="attributes":parent_page=prev_attributes
+	if parent_page!="inventory":prev_bag=parent_page if parent_page in ["pause","treasure","upgrade"] else ""
+	selected=item
+	arrange()
+	modal("inventory")
+
 func page_turn(amount:int):
 	if amount==0:return
 	clear_pointer()
 	if page=="manual":
 		manual_group=posmod(manual_group+amount,UI.Manual.PAGES.size())
 		manual_slot=0
+	elif page=="lineage":
+		lineage_page=posmod(lineage_page+amount,ceili(Gear.Links.COUNT/float(PAIRS_PER_PAGE)))
 	elif page=="inventory":
 		bag_page=posmod(bag_page+amount,ceili(Gear.BARE/float(PAGESIZE)))
 		selected=tab_order[bag_page*PAGESIZE]
@@ -444,7 +510,7 @@ func action(id:String,value:int=-1):
 	sounds.score.entered=true
 	if id in ["study","take","boon"] and delay>.0:return
 	if sounds and id not in ["burst","dash","single"] and not quiet:
-		sounds.play("stamp" if id in ["enter","study","take","boon","resume","lead"] else "unfold" if id in ["bestiary","map","turn","see","bag","box"] else "ui")
+		sounds.play("stamp" if id in ["enter","study","take","boon","resume","lead","seek"] else "unfold" if id in ["bestiary","map","turn","see","bag","box"] else "ui")
 	match id:
 		"manual":open_manual()
 		"manual_back":leave_manual()
@@ -538,12 +604,19 @@ func action(id:String,value:int=-1):
 			if page=="attributes":modal("realms")
 		"realm_back":
 			if page=="realms":modal("attributes")
-		"lineage":
+		"lineage","offer_reactions":
+			if id=="offer_reactions":
+				if page!="treasure" or value<0 or value>=choice_count():return
+				choice=value
+				show_focus=true
 			if battle and not forging and page in ["","pause","inventory","treasure","statistics","attributes","ending"]:
 				lineage_return=page
 				lineage_choice=choice
 				lineage_focus=show_focus
+				lineage_page=reaction_start()
 				modal("lineage")
+		"recipe":inspect_pair(value)
+		"ingredient":inspect_ingredient(value)
 		"lineage_back":
 			if page=="lineage":
 				modal(lineage_return)
@@ -593,16 +666,27 @@ func action(id:String,value:int=-1):
 			if page=="inventory":modal(prev_bag)
 			elif page in ["","pause"] and battle.kit.boxes>0:open_box()
 			else:bag()
-		"box":open_box()
+		"box":
+			open_box()
+			if page=="treasure" and value>=0 and value in battle.kit.reserve:
+				choice=battle.kit.reserve.find(value)
+				show_focus=true
 		"select":
 			if page=="inventory":
 				selected=value
 				bag_page=floori(tab_order.find(selected)/float(PAGESIZE))
+		"find_mark":
+			if page=="inventory" and not forging and battle.kit.seek_id>=0:
+				selected=battle.kit.seek_id
+				arrange()
+		"seek":
+			if page=="inventory" and battle and not battle.ended and not forging and battle.kit.seek(selected,battle.chapter):
+				battle.notify("寻宝　·　"+Gear.NAMES[selected]+"　两匣内可见",1.45)
 		"lead":
 			if page=="inventory" and battle.kit.lead(selected):
 				helper.leader_fixed=true
 				battle.notify("领招　·　"+battle.Gear.ACT[selected],.98)
-				modal()
+				modal(prev_bag)
 		"form":
 			if battle and page in ["","inventory"]:battle.set_form(value)
 		"next":
@@ -612,8 +696,10 @@ func action(id:String,value:int=-1):
 			battle.kit.cycle(value)
 			battle.notify("领招　·　"+battle.Gear.ACT[battle.kit.highlighted],.815)
 		"reroll":
-			if page=="treasure" and battle.kit.refresh():
-				choice=0
+			if page!="treasure":return
+			var locked=battle.kit.seek_ready() and choice==battle.kit.reserve.find(battle.kit.seek_id)
+			if battle.kit.refresh():
+				if not locked:choice=0
 				show_focus=not touch
 				delay=.147
 				taps.clear()
@@ -713,6 +799,8 @@ func keyboard(e:InputEventKey):
 		return
 	if page=="lineage":
 		if code in [KEY_K,KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_P]:action("lineage_back")
+		elif code in [KEY_LEFT,KEY_RIGHT,KEY_PAGEUP,KEY_PAGEDOWN,KEY_TAB]:
+			page_turn(-1 if code in [KEY_LEFT,KEY_PAGEUP] or code==KEY_TAB and e.shift_pressed else 1)
 		return
 	if code==KEY_K and battle:
 		action("lineage")
@@ -776,8 +864,9 @@ func keyboard(e:InputEventKey):
 		action("mapback" if page=="map" else "map")
 		return
 	if page=="inventory":
-		if forging and code in [KEY_E,KEY_Q,KEY_SPACE]:return
-		if code==KEY_E:action("single")
+		if forging and code in [KEY_E,KEY_Q,KEY_SPACE,KEY_F]:return
+		if code==KEY_F:action("seek")
+		elif code==KEY_E:action("single")
 		elif code==KEY_SPACE:action("burst")
 		elif code==KEY_Q:action("form")
 		elif code in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_TAB]:
@@ -847,7 +936,7 @@ func _input(e:InputEvent):
 	elif e is InputEventMouseButton:
 		if e.pressed:clear_pointer()
 		if e.button_index==MOUSE_BUTTON_RIGHT and e.pressed and not page:action("dash" if easy else "burst")
-		if e.pressed and page in ["inventory","bestiary","manual"] and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:page_turn(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
+		if e.pressed and page in ["inventory","bestiary","manual","lineage"] and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:page_turn(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
 		if e.pressed and battle and not page and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			action("next",-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
 		if e.button_index==MOUSE_BUTTON_LEFT:
@@ -860,7 +949,7 @@ func _input(e:InputEvent):
 		else:panel.notes.cancel()
 		if page in CHOICES and not touch:
 			var entry=panel.hit(panel.hot)
-			if entry and entry[1]==CHOICES[page]:
+			if entry and entry[1] in [CHOICES[page],"offer_reactions"]:
 				choice=entry[2]
 				show_focus=true
 		if held==-2:cursor=panel.hot

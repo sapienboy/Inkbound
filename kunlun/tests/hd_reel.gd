@@ -87,7 +87,7 @@ func film():
 	skip_to(87.,true)
 	b=g.battle
 	var has_dragon=b.kit.lead(15)
-	assert(b.kit.picked.size()==42 and has_dragon)
+	assert(has_dragon and b.kit.level[15]>0)
 	print("CUT summit ",count," earned ",b.kit.picked.size())
 	for j in 277:
 		if j==5:g.action("burst")

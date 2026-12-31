@@ -23,6 +23,11 @@ RULES = {
     "stored_rewards": "Confirmed desktop shutdown",
     "hunt_rhythm": "PASS hunting patterns",
     "resonance": "PASS elemental",
+    "seeking": "PASS seeking 648",
+    "constellation": "PASS 12 constellations",
+    "star_reactions": "PASS eight new reactions",
+    "constellation_ink": "PASS constellation ink",
+    "star_reactions_ink": "PASS eight distinct reactions",
     "tempo": "PASS tide",
     "growth": "PASS progression",
     "waystone": "PASS checkpoint restore",
@@ -86,8 +91,8 @@ def read_battle(raw):
             metrics["twin_bolts"] = number(attacks, "omens", int)
     if line(raw, "FUSION"):
         fusion = json.loads(line(raw, "FUSION")[7:])
-        if len(fusion["counts"]) != 8 or len(fusion["direct"]) != 8:
-            raise ValueError("Expected eight reaction counters")
+        if len(fusion["counts"]) != 16 or len(fusion["direct"]) != 16:
+            raise ValueError("Expected sixteen reaction counters")
         metrics.update(fusion)
         metrics["pairs_used"] = sum(x > 0 for x in fusion["counts"])
         if fusion.get("total_out"):
@@ -117,7 +122,7 @@ def read_range(private, logs):
     (logs / "range.csv").write_bytes(table)
     rows = list(csv.DictReader(table.decode("utf-8-sig").splitlines()))
     metrics = {"rows": len(rows)}
-    grid = { (str(i), str(level), form) for i in range(42) for level in (1,3,5)
+    grid = { (str(i), str(level), form) for i in range(54) for level in (1,3,5)
              for form in ("near","far","pack","row") }
     if len(rows) != len(grid) or {(r["id"],r["level"],r["fixture"]) for r in rows} != grid:
         raise ValueError("Incomplete moving target matrix")
@@ -156,7 +161,7 @@ def run(o, key, name, args, marker, temp, logs):
     if name == "relic_range":
         env["INKBOUND_PRIVATE_RANGE"] = "1"
     cmd = [o.godot,"--headless","--audio-driver","Dummy","--path",str(PROJECT),
-           "--log-file",str(private/"engine.log"),"--quit-after", "2000" if name in ("stored_rewards","hover_guide") else "7",
+           "--log-file",str(private/"engine.log"),"--quit-after", "2000" if name in ("stored_rewards","hover_guide","seeking","constellation","star_reactions","constellation_ink","star_reactions_ink") else "7",
            "--script","res://tests/"+name+".gd"]
     if args:
         cmd += ["--", *args]
@@ -237,9 +242,13 @@ def main():
             if not isinstance(metrics, dict):
                 ap.error(f"invalid metrics for {key}")
             for column in ("direct", "counts"):
-                values = metrics.get(column, [0] * 8)
-                if not isinstance(values, list) or len(values) != 8 or any(type(v) is not int for v in values):
+                values = metrics.get(column, [0] * 16)
+                if not isinstance(values, list) or len(values) not in (8, 16) or any(type(v) is not int for v in values):
                     ap.error(f"invalid reaction counters for {key}")
+                if len(values)==8:
+                    # Prior runs used only the first eight IDs. Extend a
+                    # copy in memory before calculating a per-slot delta.
+                    metrics[column] = values + [0] * 8
     settings=(PROJECT/"project.godot").read_text("utf8")
     report={"version":re.search(r'config/version="([^"]+)"',settings)[1],"case":o.case,
             "step_hz":60,"tempest":o.tempest,"planned":len(tasks),"label":label,"baseline":before["label"] if base else None,"runs":{}}

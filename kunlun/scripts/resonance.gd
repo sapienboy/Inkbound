@@ -2,17 +2,20 @@ extends RefCounted
 ## The field resolves reactions after ordinary hits. Never change an iterator's
 ## input list inside a damage callback. No gameplay RNG is used in this class.
 const Book=preload("res://scripts/lineage.gd")
+const NewPairs=preload("res://scripts/star_weave.gd")
+const Guide=preload("res://scripts/resonance_guide.gd")
 const Zones=preload("res://scripts/district_layout.gd")
-const STINGS=["bind0","bind1","bind2","bind3","bind4","bind5","bind6","bind7"]
+const STINGS=["bind0","bind1","bind2","bind3","bind4","bind5","bind6","bind7",
+	"bind8","bind9","bind10","bind11","bind12","bind13","bind14","bind15"]
 const LIMIT=48
-var uses=[0,0,0,0,0,0,0,0]
-var damage=[0,0,0,0,0,0,0,0]
+var uses=[]
+var damage=[]
 var frozen=0
 var silenced=0
 var peak=0
 var traces=[]
 var pending=[]
-var ready=[.0,.0,.0,.0,.0,.0,.0,.0]
+var ready=[]
 var last=-1
 var title_time=.0
 var electric_until=.0
@@ -22,8 +25,18 @@ var thaw=.0
 var next_cold=.0
 var resolving=false
 var notices=0
+var routes=NewPairs.new()
+
+func _init():
+	uses.resize(Book.COUNT)
+	uses.fill(0)
+	damage.resize(Book.COUNT)
+	damage.fill(0)
+	ready.resize(Book.COUNT)
+	ready.fill(.0)
 
 func reset_field():
+	routes.clear()
 	pending.clear()
 	traces.clear()
 	ready.fill(0.)
@@ -34,6 +47,9 @@ func reset_field():
 	thaw=.0
 	next_cold=.0
 	resolving=false
+
+func guidance(b,i:int)->String:
+	return Guide.line(self,b,i)
 
 func snapshot():
 	return {"counts":uses.duplicate(),"power":damage.duplicate(),"frozen":frozen,"silenced":silenced}
@@ -74,7 +90,21 @@ func trace(i:int,p:Vector2,q:Vector2,width:float,life:float,step:int=0):
 
 func add(b,i:int,credit:int,p:Vector2,angle:float=.0):
 	cue(b,i)
-	pending.append({"kind":i,"id":credit,"p":p,"a":angle,"step":0,"due":b.time})
+	var item={"kind":i,"id":credit,"p":p,"a":angle,"step":0,"due":b.time}
+	pending.append(item)
+	return item
+
+func drop_star(b,point:Vector2):
+	if resolving or b.ended or b.kit.gate>=0:return
+	routes.mark(b,42,point)
+
+func intercept(b,id:int,point:Vector2):
+	# A shutter can close during the missile loop. Never damage its
+	# owner or change that list until the end-of-step reaction pass.
+	if id!=48 or not eligible(b,Book.SALVO):return
+	var heading=(point-b.p).angle() if point.distance_squared_to(b.p)>.01 else b.travel
+	var q=add(b,Book.SALVO,id,point,heading)
+	q.seen=[]
 
 func wind(b,q):
 	if q.has("ablaze") or not eligible(b,Book.WIND):return
@@ -99,21 +129,25 @@ func landed(b,v,id:int,angle:float):
 				v.ice_until=.0
 				add(b,Book.SHATTER,1,v.pos,angle)
 		4,26,27:
+			if id==26 and b.kit.bonds&((1<<Book.MIASMA)|(1<<Book.VENOM)):
+				v.venom_until=b.time+NewPairs.VENOM_AGE
 			if (b.kit.bonds&(1<<Book.MIASMA))==0:return
-			if id==26:v.venom_until=b.time+1.8
-			else:v.heat_until=b.time+.96
+			if id!=26:v.heat_until=b.time+.96
 			if v.venom_until>b.time and v.heat_until>b.time and eligible(b,Book.MIASMA):
 				v.venom_until=.0
 				add(b,Book.MIASMA,26,v.pos,angle)
 				pending.back().seen=[v.id]
 		8,18,39:
-			if b.kit.bonds&(1<<Book.SPLIT):v.cracked_until=b.time+2.18
+			if b.kit.bonds&((1<<Book.SPLIT)|(1<<Book.FORGE)):
+				v.cracked_until=b.time+NewPairs.CRACK_AGE
 		6,22:
 			if v.cracked_until>b.time and eligible(b,Book.SPLIT):
 				v.cracked_until=.0
 				add(b,Book.SPLIT,id,v.pos,angle)
 		31:
 			guard_echo(b,v.pos,31)
+		10,14,21,43,44,45,46,47,49,50,51,52,53:
+			if b.kit.bonds>>Book.STAR:routes.contact(self,b,v,id,angle)
 
 func sword(b,at:Vector2,angle:float):
 	if electric_until>b.time and eligible(b,Book.CONDUIT):
@@ -189,7 +223,7 @@ func pulse(b,q,at:Vector2,r:float,power:float):
 	for v in b.active:
 		if not v.alive or v.ward>0.:continue
 		if v.pos.distance_squared_to(at)>pow(r+v.radius*.51,2.) or not clear_path(b,at,v.pos):continue
-		b.strike(v,power,(v.pos-at).angle(),q.id,true,1.41)
+		b.strike(v,power,b.radial_angle(at,v.pos,q.a),q.id,true,1.41)
 
 func cut(b,q,at:Vector2,to:Vector2,width:float,power:float,seen:Array,life:float=.291):
 	var end=b.stop_at(at,to)
@@ -214,6 +248,9 @@ func throw_ember(b,q,origin:Vector2,force:float):
 
 func resolve(b,q):
 	var force=1.+.151*b.kit.mastery
+	if q.kind>=Book.STAR:
+		routes.resolve(self,b,q,force)
+		return
 	var at:Vector2=q.p
 	var seen=[]
 	match q.kind:
@@ -284,6 +321,7 @@ func tick(b,dt:float):
 		pending.clear()
 		return
 	if b.kit.bonds&(1<<Book.FROST):freeze_water(b)
+	if b.kit.bonds&(1<<Book.STAR):routes.walk(self,b)
 	if not pending:return
 	resolving=true
 	var source=b.ink_source

@@ -285,6 +285,15 @@ func hit_player(damage:int,angle:float,cause:int):
 		pose_end=.47
 		message_left=0.
 
+# A direct hit often lands exactly at the victim's centre. In that case
+# the blast continues away from the caster instead of defaulting to +X.
+func radial_angle(center:Vector2,target:Vector2,fallback:float=INF)->float:
+	var away=target-center
+	if away.length_squared()<1e-8:
+		away=target-p
+		if away.length_squared()<1e-8:return fallback if is_finite(fallback) else facing
+	return away.angle()
+
 func strike(v:Creature,base:float,angle:float,id:int=Gear.BARE,strong:bool=false,kick:float=1.):
 	if not v or not v.alive or ended:return
 	if v.ward>0.:return

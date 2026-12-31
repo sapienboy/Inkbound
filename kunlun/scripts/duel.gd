@@ -135,7 +135,7 @@ func pursue()->bool:
 	for v in active:
 		if v==boss or not v.alive or v.pos.distance_squared_to(at)>19.01:continue
 		if world.cast(at,v.pos,.056,world.terrain(at)+1.17)<.999:continue
-		strike(v,89.+kit.mastery*22.,(v.pos-at).angle(),BARE,true,2.12)
+		strike(v,89.+kit.mastery*22.,radial_angle(at,v.pos,angle),BARE,true,2.12)
 	if boss and boss.alive and (not boss_enraged or staggered):notify("追剑　·　蓄气 +18",.94)
 	return true
 

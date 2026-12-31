@@ -52,7 +52,7 @@ func run():
 			await paint(prefix+"study"+str(i),3)
 		k.insight.clear()
 		g.modal("treasure")
-		for i in range(0,42,3):
+		for i in range(0,k.BARE,3):
 			k.reserve=[i,i+1,i+2]
 			await paint(prefix+"chest"+str(i),5)
 		g.modal("map")

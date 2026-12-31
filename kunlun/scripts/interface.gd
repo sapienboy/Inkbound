@@ -198,7 +198,7 @@ func title():
 	stroke_line(cx-18.,551.,cx+2.,551.,PALE,3.)
 	inlay(Vector2(cx-17,551),4.1,GOLD)
 	if g.milestone.is_empty():
-		var line="剑枪掌符　·　四十二件法宝　·　约三十分钟"
+		var line="剑枪掌符　·　五十四件法宝　·　约三十分钟"
 		if g.easy:line="拖动走位　·　点按瞬步　·　自动出招" if touch else "WASD 走位　·　空格瞬步　·　自动出招"
 		draw_label(Vector2(108.,645.),line,26,Color("f3e9ca"),false,FONT,Color(DEEP,.68),551.)
 	else:
@@ -889,7 +889,9 @@ func tiles(gear:bool):
 				var x=800.+side*202.
 				inlay(Vector2(x,q.y+75.),9.2,GOLD)
 				inlay(Vector2(x,q.y+75.),4.7,VERMILION)
-		elif not touch:summary+="　　← → 选择　空格确认"
+		elif not touch and k.seek_id<0:summary+="　　← → 选择　空格确认"
+		if k.seek_id>=0:
+			summary+="　　寻宝 · "+Gear.SHORT[k.seek_id]+(" 已在匣中，换批保留" if k.seek_ready() else " · 余 %d 匣"%k.seek_left)
 		option(Rect2(1128.,q.y+46.,199.,58.),"lineage","相生谱" if touch else "相生谱 K",false,-1,true,25)
 	stamp(800.,q.y+139.,summary,26,SLATE,1140.)
 	for i in setlist.size():
@@ -904,6 +906,12 @@ func tiles(gear:bool):
 		var p=Vector2(cx,r.position.y+95.)
 		if gear:
 			badge(p,id,147. if over else 138.)
+			if k.seek_ready() and id==k.seek_id:
+				var found=Rect2(cx-158.,r.position.y+94.,51.,71.)
+				bevel(found,VERMILION,GOLD,6.,1.5)
+				stamp(found.get_center().x,found.position.y+21.,"寻",26,SHELL,40.,BRUSH)
+				stamp(found.get_center().x,found.position.y+51.,"得",26,SHELL,40.,BRUSH)
+				notes.area(found,"寻宝",id,13)
 			var level=k.level[id]
 			var desc=Gear.benefit(id,level+1)
 			stamp(cx,p.y+107.,Gear.NAMES[id],43,INK,297.,BRUSH)
@@ -916,7 +924,10 @@ func tiles(gear:bool):
 			var linked=k.Links.gains(k,id)
 			if linked:
 				var mark=Rect2(cx+70.,r.position.y+15.,102.,38.)
-				ink_band(mark,Color("195760"))
+				# This small seal is a separate inspect target on touch. It
+				# never consumes the chest or steals a press from the next card.
+				var inspect=keybox(Rect2(cx+63.,q.y+179.,116.,60.),"offer_reactions",i)
+				ink_band(mark,VERMILION if inspect else Color("195760"))
 				stamp(mark.get_center().x,mark.get_center().y,"相生" if linked.size()==1 else "相生 ×%d"%linked.size(),21,SHELL,91.)
 				next=k.Links.TITLES[linked[0]]+"　·　"+k.Links.QUICK[linked[0]]
 			if gold:
@@ -955,7 +966,7 @@ func tiles(gear:bool):
 		option(Rect2(233.,y,202.,71.),"later",back,false,-1,true,25)
 		option(Rect2(453.,y,315.,71.),"reroll",("R  " if not touch else "")+"换一批 · 1 灵砂",true,-1,k.can_refresh(),25)
 		option(Rect2(785.,y,342.,71.),"forge",("F  " if not touch else "")+"指定升阶 · 2 灵砂",false,-1,k.ready_to_refine(),25)
-		option(Rect2(1146.,y,216.,71.),"see","查看法宝",false,-1,true,25)
+		option(Rect2(1146.,y,216.,71.),"see","查看法宝" if k.seek_id>=0 or k.seek_chapter==b.chapter else "法宝 · 寻宝",false,-1,true,25)
 	else:
 		var controls=[["later",back]]
 		if k.boxes:controls.append(["box",("" if touch else "B  ")+("金匣" if k.golden() else "开匣")+" ×%d"%k.boxes])

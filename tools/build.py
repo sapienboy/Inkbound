@@ -48,7 +48,7 @@ def build():
         shutil.copytree(PROJECT, project, ignore=shutil.ignore_patterns('.godot', '*~', '*.tmp'))
         base = [args.godot, '--headless', '--audio-driver', 'Dummy', '--path', project]
         # Sprite sheets are imported serially. Allow time on slower disks.
-        invoke(base + ['--import'], 'import', timeout=720)
+        invoke(base + ['--import'], 'import', timeout=1800)
         for name, mark in [('land','LAND OK'), ('edges','PASS 576 full draws'), ('combat','PASS 18 normal'), ('flow','PASS timeline'), ('cels','edge contact 0'), ('seal','Seal '),
                            ('court','PASS 43 illustrations'), ('map_labels','PASS chart positions'), ('streak','PASS calligraphy'), ('soundscape','PASS soundscape'),
                            ('swordplay_atlas','PASS 3172 silk'), ('yao_atlas','PASS 60 illustrations'),
@@ -59,6 +59,8 @@ def build():
                            ('hd_motion','PASS live rig'), ('sight','PASS sight'),
                            ('frontier','PASS frontier'), ('growth','PASS progression'), ('hunt_rhythm','PASS hunting patterns'),
                            ('resonance','PASS elemental'), ('tempo','PASS tide'),
+                           ('constellation','PASS 12 constellations'), ('constellation_ink','PASS constellation ink'),
+                           ('seeking','PASS seeking 648'), ('star_reactions','PASS eight new reactions'), ('star_reactions_ink','PASS eight distinct reactions'),
                            ('stored_rewards','Confirmed desktop shutdown'), ('ridge_trial','PASS ridge voluntary'),
                            ('ridge_fight','RIDGE trials 27 issues 0'), ('ridge_journey','PASS walked all three'),
                            ('sword_ink_review','PASS brush techniques 32 profiles'), ('relic_ink_gestures','PASS 18 relic gestures'),
@@ -67,7 +69,8 @@ def build():
                            ('rivers','PASS 94'),('waystone','PASS checkpoint restore'),('menagerie','PASS 60'),
                            ('yao_pacts','PASS 38'), ('district_terrain','District terrain checks passed'),
                            ('footprints','Footfalls OK'),('vault_tactics','Tactical errors []')]:
-            invoke(base + ['--script', f'res://tests/{name}.gd', '--quit-after','2000' if name in ('stored_rewards','hover_guide','sword_ink_review','relic_ink_gestures','vault_ink_rhythm') else '4'], name, mark)
+            invoke(base + ['--script', f'res://tests/{name}.gd', '--quit-after','2000' if name in ('stored_rewards','hover_guide','sword_ink_review','relic_ink_gestures','vault_ink_rhythm','seeking','star_reactions','star_reactions_ink','constellation','constellation_ink') else '4'], name, mark,
+                   timeout=900 if name in ("combat","vault","stored_rewards","edges") else 360)
         if args.all_runs:
             invoke(base + ['--script','res://tests/run.gd','--quit-after','5','--','--all'], 'runs', 'PASS full runs', timeout=4200)
         if args.test_only:
@@ -102,6 +105,7 @@ def package():
              "请先完整解压，再运行 Inkbound.exe。双击“创建桌面快捷方式.vbs”可在当前用户桌面放一枚朱印金剑。请保留游戏文件夹。\r\n"
              "简易操作默认开启。WASD、方向键或拖动走位，空格或鼠标右键瞬步，满气自动齐鸣。\r\n"
              "I 翻万宝录，指向合招、绝式和领招可看条件、作用和当前数值。暂停页或指南里的招式释义可逐条翻阅。J 查已遇见的妖物。\r\n"
+             "每关可免费寻宝一次。在万宝录选未得法宝按 F，最迟第二个新匣会出现，换一批保留它，选了其他候选或指定升阶就放弃。\r\n"
              "每关中途有巡山王。22 秒内斩杀得 2 粒灵砂，超时退去。守关王仍在前方。山门设置可把下局妖潮切到天劫。\r\n"
              "升级不中断战斗。B 开匣，H 选心法。按左右键挑选，空格确认，Esc 收起。也可在暂停页分次选完，再继续战斗。\r\n"
              "金匣一次升两阶，若只升一阶则补一粒灵砂。按 K 或打开万宝录看相生谱，法宝和地形会按实际命中自动联动。\r\n"

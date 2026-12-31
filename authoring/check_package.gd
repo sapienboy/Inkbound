@@ -52,10 +52,25 @@ func audit():
 				var key=hash(band.get_data())
 				if bands.has(key) or extent.size.x<204 or extent.size.y<15:return reject("brush "+str(i))
 				bands[key]=true
+	var kit=load("res://scripts/loadout.gd")
+	if kit.BARE!=54 or kit.Sets.SETS.size()!=18 or kit.Links.COUNT!=16:return reject("relics")
+	var icons={}
+	for i in kit.BARE:
+		var relic=load("res://assets/gear/%d.png"%i)
+		if not relic is Texture2D or relic.get_size()!=Vector2(384,384):return reject("relic size "+str(i))
+		var rgba=relic.get_image()
+		if rgba==null or rgba.detect_alpha()==Image.ALPHA_NONE:return reject("relic alpha "+str(i))
+		var used=rgba.get_used_rect().size
+		if maxi(used.x,used.y)<300:return reject("relic bounds "+str(i))
+		var fingerprint=hash(rgba.get_data())
+		if icons.has(fingerprint):return reject("relic duplicate "+str(i))
+		icons[fingerprint]=true
+	var actor=load("res://assets/gear/constellation_actors.png")
+	if not actor is Texture2D or actor.get_size()!=Vector2(768,876):return reject("animal poses")
 	var manual=load("res://scripts/manual.gd")
 	var entries=0
 	for topics in manual.PAGES:entries+=topics.size()
-	if entries!=58 or manual.PAGES.size()!=7:return reject("manual")
+	if entries!=60 or manual.PAGES.size()!=7:return reject("manual")
 	var scene=load("res://summit.tscn")
 	if not scene is PackedScene:return reject("main scene")
 	var audio=load("res://scripts/foley.gd").new()
@@ -69,6 +84,6 @@ func audit():
 	audio.queue_free()
 	await process_frame
 	await process_frame
-	if missing or n!=164:return reject("sounds "+str(n)+" "+missing)
-	print("PASS packaged ",expected[0]," creatures ",catalog.size()," poses ",poses," entries ",entries," sounds ",n," brush bands 12, seals 3, dragon 2")
+	if missing or n!=196:return reject("sounds "+str(n)+" "+missing)
+	print("PASS packaged ",expected[0]," creatures ",catalog.size()," poses ",poses," entries ",entries," sounds ",n," brush bands 12, seals 3, dragon 2, relics 54 at 384, sets 18, reactions 16")
 	quit()

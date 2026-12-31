@@ -264,5 +264,5 @@ func run():
 	await pressure()
 	for e in layers:e.queue_free()
 	await process_frame
-	print("PASS 18 relic gestures, 8 reactions, 3 tides, ",shots," canvases, sampled marks ",total,", peak ",peak_strokes)
+	print("PASS 18 relic gestures, 16 reactions, 3 tides, ",shots," canvases, sampled marks ",total,", peak ",peak_strokes)
 	quit()

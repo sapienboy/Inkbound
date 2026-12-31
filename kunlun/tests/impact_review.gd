@@ -47,7 +47,33 @@ func strike_sample(i:int):
 	for e in b.events:e.age=.048 if i<4 else .096
 	return b
 
+func flash_test():
+	var painter=preload("res://scripts/yao_cast.gd")
+	var b=Battle.new(world,1128)
+	b.p=Vector2.ZERO
+	b.active.clear()
+	b.mobs.clear()
+	for i in 84:
+		var target=set_target(b,Vector2.from_angle(i*2.132)*(3.5+i%7))
+		if i<5:target.recoil=.118
+	assert(painter.flash_gain(b,false)==1.)
+	var prior=1.
+	for i in range(5,24):
+		b.active[i].recoil=.118
+		var next=painter.flash_gain(b,false)
+		assert(next<=prior and next>=.16)
+		prior=next
+	assert(prior<.18 and painter.flash_gain(b,true)<prior)
+	# A simultaneous tail must stay dim to the last frame. Counting only
+	# large recoil values could produce a second flash as the hit faded.
+	for v in b.active:v.recoil=.001
+	assert(is_equal_approx(prior,painter.flash_gain(b,false)))
+	for v in b.active:v.pos=Vector2(23.,5.)
+	assert(painter.flash_gain(b,false)==1.)
+	print("PASS group flashes, contact through release, low motion and offscreen")
+
 func check():
+	flash_test()
 	var graphic=DisplayServer.get_name()!="headless"
 	low="low" in OS.get_cmdline_user_args()
 	root.size=Vector2i(1280,720)

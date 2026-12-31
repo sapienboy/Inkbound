@@ -2,6 +2,7 @@ extends "res://scripts/vault_marks.gd"
 ## Physical glyphs are positioned from the simulation. Threat indicators are drawn last.
 const Flight=preload("res://scripts/relic_flight.gd")
 const Dragon=preload("res://scripts/ink_dragon.gd")
+const ConstellationInk=preload("res://scripts/constellation_ink.gd")
 
 func tri(a:Vector2,z:Vector2,y:Vector2,c:Color):
 	if c.a<.02:return
@@ -350,5 +351,8 @@ func ornaments():
 		motif(e,clampf((e.age-lag)/e.life,.0,1.))
 	amount=1.
 	masters.show(self)
+	amount=1.
+	ConstellationInk.draw(self)
+	amount=1.
 	itinerary()
 	answers.show(self)

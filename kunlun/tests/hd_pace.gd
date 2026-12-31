@@ -1,7 +1,7 @@
 extends "res://tests/barrage.gd"
 ## Actual wall clock. The fixture drives keys and the three-way choices.
 ## Game._physics_process and Game._process run at their own engine rates.
-## It never reads or writes a checkpoint. "crowd" is the 42-item stress set.
+## It never reads or writes a checkpoint. "crowd" is the full 54-item stress set.
 class Run extends Game:
 	var rolling=false
 	var stress=false
@@ -110,7 +110,7 @@ func play():
 			var rate=g.ticks/dt
 			var r=stats(periods)
 			var p99=periods[floori(periods.size()*.99)]
-			var casts=b.bursts.slice(0,42).reduce(func(a,x):return a+int(x>0),0)
+			var casts=b.bursts.slice(0,b.BARE).reduce(func(a,x):return a+int(x>0),0)
 			print("PERF ",width," ","crowd" if test else "field"," ",snappedf(fps,.1),"fps intervals ",r," p99 ",snappedf(p99,.01)," >33ms ",periods.filter(func(x):return x>33.4).size(),"/",periods.size()," sim ",snappedf(rate,.1)," ticks/s field ",g.display.landscape.size," fx ",g.display.art.size," mobs ",g.hits," events ",g.fx_peak," casts ",casts," turn ",snappedf(rad_to_deg(g.worst_turn),.1)," smooth frames ",g.changed,"/",g.double_pose," clock reversals ",g.bad_steps)
 			assert(Engine.max_fps==0 and Engine.physics_ticks_per_second==60)
 			assert(g.display.art.size==Vector2i(2560,1440))

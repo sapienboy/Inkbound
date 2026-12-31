@@ -206,7 +206,7 @@ func film():
 	gate(5)
 	skip_to(87.,true)
 	b=g.battle
-	assert(b.kit.picked.size()==42)
+	assert(b.kit.level[15]>0)
 	b.kit.lead(15)
 	g.action("see")
 	note("arsenal")
@@ -216,15 +216,19 @@ func film():
 	g.action("close")
 	note("chorus")
 	var seen={}
-	for j in 736:
-		if j==13:g.action("burst")
+	var earned=[]
+	for j in 1000:
+		if j==13:
+			earned=b.kit.picked.duplicate()
+			g.action("burst")
 		var way=pilot.roam(b)
 		if j in [98,311,549]:step_move(way)
 		live(way)
 		if b.ultimate>0.:seen[b.ultimate_id]=true
 		await record()
-	print("CHORUS ",seen.size()," of ",b.kit.picked.size()," HP ",b.hp)
-	assert(seen.size()==42)
+		if j>=735 and b.ultimate<=.0:break
+	print("CHORUS ",seen.size()," of ",earned.size()," HP ",b.hp)
+	assert(not earned.is_empty() and seen.size()==earned.size() and earned.all(func(id):return seen.has(id)))
 	g.home()
 	g.easy=true
 	note("end")

@@ -12,7 +12,7 @@ const Foes=preload("res://scripts/encounter.gd")
 const TITLES=["法宝出招","开匣炼宝","走位拆招","修行成长","山中机缘","妖阵交锋","人物属性"]
 const PAGES=[
 	["合招","绝式","领招","齐鸣","单放","相生","常招","蓄气"],
-	["法宝","宝匣","金匣","灵砂","换一批","指定升阶","升阶","五阶"],
+	["法宝","宝匣","金匣","灵砂","换一批","指定升阶","升阶","五阶","寻宝","查缺件"],
 	["兵招","瞬步","反斩","借势","破阵","断招","追剑","连斩"],
 	["修为","境界","心法","神通","气血","血上限成长","护体","灵芝"],
 	["地标","驿台","战帖","灵泉","试炼","剑潮","精英","灵宝"],
@@ -51,6 +51,17 @@ static func energy(b)->String:
 
 static func stock(k)->String:
 	return "宝匣 %d 个　·　灵砂 %d 粒"%[k.boxes,k.dust] if k else "开匣时可换一批，也可指定升阶"
+
+static func search_line(b,id:int=-1)->String:
+	if not b:return "万宝录里选一件未得法宝，点寻宝"
+	var k=b.kit
+	if k.seek_ready():return Gear.NAMES[k.seek_id]+"在匣中　·　换批保留，选别的就放弃"
+	if id in k.reserve:return "这件法宝已在匣中，可以直接选"
+	if k.seek_id>=0:
+		var hint="　·　未开新匣前可改寻" if k.seek_left==k.SEEK_SPAN else "　·　下个新匣必出"
+		return "寻宝　"+Gear.NAMES[k.seek_id]+hint
+	if k.seek_chapter>=b.chapter:return "本关已用过寻宝，下关可再寻"
+	return "每关免费寻宝一次，至多开两个新匣就能选到"
 
 static func cast_key(g)->String:
 	return "点瞬步" if g.touch else "按空格" if g.easy else "按 Shift"
@@ -108,7 +119,10 @@ static func art(g,id:int)->Array:
 	elif not g.touch:info="按 E 单放领招的绝技，空格让法宝齐鸣。"
 	var effect=Gear.RELEASE[id]
 	var now=energy(b)
-	if field(g)=="inventory":effect="每件法宝各有一门绝式，耗气发动。"
+	if field(g)=="inventory":
+		effect="每件法宝各有一门绝式，耗气发动。"
+		if id==11:effect="旋风飞到妖王身边才能断招，远处要提前出手。"
+		if id==31:effect="玄武盾先在身前架起。想要断招，先靠近妖王。"
 	elif b and field(g)=="" and b.ultimate>0. and id==b.ultimate_id:
 		info="出招时仍可瞬步，收招后才能再放绝式。"
 		var slot=b.chain_index+1
@@ -136,12 +150,7 @@ static func item(g,id:int)->Array:
 
 static func reaction(g,i:int)->Array:
 	var k=g.battle.kit
-	var status="已备齐　·　本局触发 %d 次"%g.battle.weave.uses[i]
-	if not Links.enabled(k.level,i):
-		var needs=PackedStringArray()
-		for side in [Links.FIRST[i],Links.OTHER[i]]:
-			if side and not Links.has_one(k.level,side):needs.append(Links.labels(k,side))
-		status="还缺　"+" ＋ ".join(needs)
+	var status=g.battle.weave.guidance(g.battle,i)
 	return ["相生 · "+Links.TITLES[i],Links.ingredients(k,i)+"　·　间隔 %.1f 秒"%Links.GAPS[i],Links.HINT[i]+"。",status]
 
 # The first two lines teach, the last line gives current values or a next action.
@@ -190,15 +199,20 @@ static func read(g,term:String,value:int=-1)->Array:
 			return ["宝匣","斩妖掉落，打开后选一件新宝或升阶。","可以稍后再选，候选法宝不会重抽。",stock(k) if t else "按 B 开匣　·　"+stock(k) if k else "按 B 开匣　·　按 I 查法宝"]
 		"金匣":return ["金匣","这类宝匣一次可升两阶，最高五阶。","只能升一阶时，补一粒灵砂。指定升阶也算。",stock(k)]
 		"灵砂":return ["灵砂","开匣时可花灵砂换一批，或指定升阶。","每四级得一粒，外圈驿台也有灵砂。",stock(k)]
+		"查缺件":
+			return ["查缺件","打开相生谱，点一组招式可查看所缺法宝。","斜线隔开的法宝任选一件，点名字可单独查看。","点卷一、卷二翻页" if t else "按 K 看相生谱　·　左右键翻卷"]
+		"寻宝":
+			return ["寻宝","万宝录里指定一件未得法宝，每关一次。","最多两个新匣。寻得后换批保留，另选才放弃。",search_line(b,value)]
 		"换一批":
 			var detail=stock(k)
 			if k and k.reserve and not k.can_refresh():
 				detail="灵砂不足　·　"+detail if k.dust<Gear.REFRESH_COST else "没有其他可选法宝"
-			return ["换一批","花 %d 粒灵砂重抽本匣的候选。"%Gear.REFRESH_COST,"不消耗宝匣，原来这一批会被换掉。",detail]
+			return ["换一批","花 %d 粒灵砂重抽本匣的候选。"%Gear.REFRESH_COST,"已寻得的法宝留在原位，只换其余候选。" if k and k.seek_ready() else "不消耗宝匣，原来这一批会被换掉。",detail]
 		"指定升阶":
 			var now=stock(k)
 			if k and k.boxes and not k.ready_to_refine():now="灵砂不足　·　"+now if k.dust<Gear.REFINE_COST else "需先收一件还没满阶的法宝"
-			return ["指定升阶","花本匣和 %d 粒灵砂，升一件已有法宝。"%Gear.REFINE_COST,"不用等它再出现。点选目标后确认才扣。",now]
+			var lost="确认会放弃寻得的"+Gear.NAMES[k.seek_id]+"。" if k and k.seek_ready() else "不用等它再出现。点选目标后确认才扣。"
+			return ["指定升阶","花本匣和 %d 粒灵砂，升一件已有法宝。"%Gear.REFINE_COST,lost,now]
 		"升阶":
 			var now="金匣一次可升两阶，最高五阶"
 			if k and id<Gear.BARE:

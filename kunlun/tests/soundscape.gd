@@ -23,7 +23,8 @@ func check():
 		assert(not seen.has(fingerprint),name_+" duplicates "+str(seen.get(fingerprint,"")))
 		seen[fingerprint]=name_
 		total+=v.get_length()
-	assert(seen.size()==164)
+	assert(seen.size()==196)
+	assert(f.SOUND["ult"+str(g.Gear.BARE)]=="ult0" and not f.SOUND.has("ult42"))
 	for v in music.beds+music.songs:
 		assert(v.stream is AudioStreamOggVorbis and v.stream.loop and v.stream.get_length()>5.)
 	music.mix(.062,null,"",true,true)
@@ -36,7 +37,7 @@ func check():
 	f.logging=true
 	f.track_time=1.
 	b.sounds=["alarm","hurt","sealburst","hit","plate","lord0","counteredge"]
-	for i in 42:b.sounds.append("ult"+str(i))
+	for i in b.BARE:b.sounds.append("ult"+str(i))
 	f.events(b)
 	for channel in [0,1,2,4,6,7,19]:assert(f.voices[channel].playing)
 	assert(f.voices[4].stream==f.streams.alarm and f.voices[19].stream==f.streams.sealburst)

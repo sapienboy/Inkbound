@@ -123,7 +123,7 @@ func boxes():
 	k.draw_items()
 	var offer=k.reserve.duplicate()
 	assert(not k.can_refine(-1) and k.can_refine(first))
-	assert(k.refine((first+1)%42)==-1 and k.dust==2 and k.boxes==1 and k.reserve==offer)
+	assert(k.refine((first+1)%Gear.BARE)==-1 and k.dust==2 and k.boxes==1 and k.reserve==offer)
 	assert(k.refine(first)==first and k.level[first]==2 and not k.dust and not k.boxes and k.reserve.is_empty())
 	for j in 4:k.found()
 	assert(k.draw_items())
@@ -158,7 +158,7 @@ func boxes():
 	bad.kit.reserve[0]=bad.kit.reserve[1]
 	assert(not Save.restore(world,bad))
 	bad=stored.duplicate(true)
-	bad.kit.boxes=211
+	bad.kit.boxes=Gear.BARE*Gear.MAX_TIER+1
 	assert(not Save.restore(world,bad))
 	var legacy=stored.duplicate(true)
 	legacy.erase("forge")
@@ -211,7 +211,7 @@ func combo():
 		b.strike_relic_extra(id,target.pos)
 		assert(b.pair_casts==1 and b.pair_caption==Gear.Sets.NAMES[Gear.Sets.of(id)])
 		levels=hits
-	print("42 matched hits, first tier alone, pair, trio ",levels)
+	print(Gear.BARE," matched hits, first tier alone, pair, trio ",levels)
 
 func pressure():
 	var steepest=.0

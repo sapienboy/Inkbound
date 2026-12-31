@@ -115,6 +115,7 @@ func button(g,zone:Rect2,id:String,v:int):
 		"insight":area(zone,"心法")
 		"form":area(zone,"兵招",v,12)
 		"lead":area(zone,"领招")
+		"seek","find_mark":area(zone,"寻宝",-1,13)
 		"single":area(zone,"单放")
 		"dash":area(zone,"破阵" if g.battle.pack.opportunity>=0 else "瞬步")
 		"burst":

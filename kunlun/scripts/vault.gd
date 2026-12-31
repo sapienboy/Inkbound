@@ -26,7 +26,8 @@ const RIDGE=39
 const FOX=40
 const COMPASS=41
 # Metal, water, wood, fire, earth. The last of these gives birth to metal.
-const ELEMENT=[0,3,0,0,3,1,0,1,4,0,2,2,3,0,4,1,0,2,0,1,3,3,0,1,1,4,2,3,0,4,2,4,2,4,1,3,2,1,2,4,3]
+const ELEMENT=[0,3,0,0,3,1,0,1,4,0,2,2,3,0,4,1,0,2,0,1,3,3,0,1,1,4,2,3,0,4,2,4,2,4,1,3,2,1,2,4,3,
+ -1,3,0,4,2,4,2,1,1,1,0,3,0]
 const CYCLE=[1.57,1.77,2.84,2.56,3.16,1.82,1.85,1.46,1.99,2.13,1.83,2.29,2.31,2.78,2.75,2.69,1.46,2.12,2.43,1.76,2.11,2.36,2.17,2.01]
 class Cast:
 	var id:int
@@ -88,7 +89,7 @@ var converted=0
 var duets=0
 
 func remember(id:int):
-	if id>=0 and id<COMPASS:
+	if id>=0 and id!=COMPASS and id<ELEMENT.size():
 		last_school=school
 		school=ELEMENT[id]
 
@@ -286,7 +287,7 @@ func cast(b,id:int,big:bool):
 				q.nearby.append(v)
 				q.points.append(v.pos)
 				if v.kind!=b.KING:v.chill=maxf(v.chill,q.life)
-				b.strike(v,9.11*strong,(v.pos-aim).angle(),id,big,.09)
+				b.strike(v,9.11*strong,b.radial_angle(aim,v.pos),id,big,.09)
 		FISH:
 			if big:fish_cold=true
 			for j in (4 if big else 1):
@@ -588,7 +589,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 				executions+=1
 			trace(b,q,"execution",v.pos,v.pos,1.+cut,.307)
 			q.hits.append(v)
-			b.strike(v,power,(v.pos-q.base).angle(),id,big,1.79)
+			b.strike(v,power,b.radial_angle(q.base,v.pos),id,big,1.79)
 			if perfect and not v.alive:q.charge=minf(1.,q.charge+.35)
 			q.next=q.age+.124
 			q.ticks+=1
@@ -611,7 +612,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 				q.next=q.age+.308
 				q.ticks+=1
 				var bite=(23. if big else 19.)*(1.4 if q.tier>=2 and v.kind>=b.ELITE else 1.)
-				b.strike(v,bite*(1.+2.43*q.charge)*force,(v.pos-q.base).angle(),id,big,.066)
+				b.strike(v,bite*(1.+2.43*q.charge)*force,b.radial_angle(q.base,v.pos),id,big,.066)
 				q.charge=.0
 				if q.ticks==2 and not q.linked:
 					var other=select(b,q.end,3.219,id,[v])
@@ -634,7 +635,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 				q.ticks+=1
 				var heat=(6.42+q.ticks*2.12)*force*(1.21 if v.kind>=b.ELITE else 1.)
 				if perfect:b.sweep_segment(q.base,q.end,r,heat,id,big,.069)
-				elif q.end.distance_squared_to(v.pos)<.01:b.strike(v,heat,(v.pos-q.base).angle(),id,big,.079)
+				elif q.end.distance_squared_to(v.pos)<.01:b.strike(v,heat,b.radial_angle(q.base,v.pos),id,big,.079)
 			return q.ticks>=q.mode or elapsed
 		LUNES:
 			var prior=maxf(0.,u-dt/q.life)
@@ -734,7 +735,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 					if perfect:interrupt(b,v,.661)
 					walked=prev.distance_to(v.pos)
 					if walked>.39:trace(b,q,"rewind",prev,v.pos,.87,.216)
-				b.strike(v,(34.+walked*9.)*force,(v.pos-q.base).angle(),id,big,.0)
+				b.strike(v,(34.+walked*9.)*force,b.radial_angle(q.base,v.pos),id,big,.0)
 			return true
 		FISH:
 			var v=locked(b,q,q.base)
@@ -814,7 +815,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 					var victim=b.nearest(feather.p,12.)
 					if victim:
 						trace(b,q,"thread",feather.p,victim.pos,.86,.241)
-						b.strike(victim,59.*force,(victim.pos-feather.p).angle(),id,big,.84)
+						b.strike(victim,59.*force,b.radial_angle(feather.p,victim.pos),id,big,.84)
 			return true
 		RIDGE:
 			if q.age<q.next:return false

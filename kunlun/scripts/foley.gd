@@ -1,11 +1,12 @@
 extends Node
 ## Movement, impact, danger and free accents have separate voice budgets. Never
 ## admit a skill by stealing a boss warning. Cosmetic randomness is isolated here.
-const SOUND={
+const Gear=preload("res://scripts/loadout.gd")
+static var SOUND={
  "hit":"impact","kill":"fall","hurt":"damage","slash":"draw","find":"gift",
  "bolt":"thunder","arc":"crystal","ghost":"dash","sunder":"ripcut","scar":"blade",
  "ring":"gong","ice":"crystal","summon":"quake","feather":"wing","flame":"fire",
- "ember":"fire","ult42":"ult0","pierce":"spear","tag":"seal","crag":"quake",
+ "ember":"fire","ult"+str(Gear.BARE):"ult0","pierce":"spear","tag":"seal","crag":"quake",
  "lotus":"fire","splash":"gem","crosscut":"blade","wingcut":"wing","ward":"dispel"}
 const HOLD={"sealburst":6.5,"rebound":3.8,"impact":.106,"thunder":.222,"fall":.216,"draw":.118,"blade":.194,"fire":.31,
  "gong":.373,"dash":.126,"crystal":.244,"plate":.189,"finish":.226,"gift":.273,"roar":.46,
@@ -42,6 +43,9 @@ var hero=0
 var record=[]
 var logging=false
 
+static func _static_init():
+	SOUND.make_read_only()
+
 func acquire(name_:String):
 	var path="res://assets/sound/"+name_+".wav"
 	streams[name_]=load(path)
@@ -50,7 +54,7 @@ func _ready():
 	add_child(score)
 	noise.seed=171
 	for x in COMMON+PAIRS+SEALS:acquire(x)
-	for id in 42:
+	for id in Gear.BARE:
 		acquire("ult"+str(id))
 		if id>=18:acquire("charm"+str(id))
 	for i in 6:

@@ -138,7 +138,7 @@ func connect_lightning(b,x,weight:float):
 		if not next:return
 		x.seen.append(next.id)
 		b.fx("arc",pivot,.216,.0,.55,1,true,next.pos,.786)
-		b.strike(next,weight*(1.-i*.072),(next.pos-pivot).angle(),b.BARE,false,.753)
+		b.strike(next,weight*(1.-i*.072),b.radial_angle(pivot,next.pos),b.BARE,false,.753)
 		pivot=next.pos
 		if map.zone_at(b.chapter,pivot) not in [Layout.SHALLOW,Layout.RIVER] and i>=2:break
 

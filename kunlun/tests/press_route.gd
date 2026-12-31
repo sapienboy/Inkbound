@@ -6,10 +6,27 @@ const Gate=preload("res://scripts/waystone.gd")
 const Field=preload("res://scripts/valley.gd")
 const Battle=preload("res://scripts/combat.gd")
 const OUT="res://../review/film/"
+# Use ordinary searches to plan the five demonstration gates. Even when
+# the selected relic drops early the draft still costs a normal box.
+class Showcase extends "res://tests/pilgrim.gd":
+	const ITEMS=[11,0,15,12,43,50]
+	func choose(b):
+		var k=b.kit
+		if k.gate<0 and not b.ended and b.chapter<ITEMS.size():
+			var wanted=ITEMS[b.chapter]
+			if not k.level[wanted]:
+				if k.seek_id<0:k.seek(wanted,b.chapter)
+				if k.boxes and b.ultimate<=0. and k.draw_items() and wanted in k.reserve:
+					var chosen=b.claim(k.reserve.find(wanted))
+					assert(chosen==wanted)
+					loot_count+=1
+					busy+=3.
+		super.choose(b)
+
 func _initialize():
 	var world=Field.new()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	var pilot=Pilot.new(world,"trials")
+	var pilot=Showcase.new(world,"trials")
 	var b=Battle.new(world,4)
 	var low=100.
 	var counter=0
@@ -47,7 +64,7 @@ func _initialize():
 			prev_time=b.time
 		low=minf(low,b.hp)
 		peak=maxi(peak,b.mobs.size())
-		if b.kit.picked.size()==42 and full==.0:full=b.time
+		if b.kit.picked.size()==b.BARE and full==.0:full=b.time
 	print("Cut end ",b.won," time ",b.time," menu ",pilot.busy," stop ",counter*dt," full ",full," peak ",peak," chain ",b.max_chain," kills ",b.kills," bosses ",b.king_times," optional ",b.optional," / ",b.attempted," HP ",b.hp," min ",low," breaks ",b.break_by," seen ",b.first_seen.size())
 	assert(taps==5 and b.won)
 	print("PASS five earned gates")

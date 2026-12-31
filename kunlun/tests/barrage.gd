@@ -1,5 +1,5 @@
 extends SceneTree
-## Deliberate high-density fixture. Start with all 42 fully refined so graphics
+## Deliberate high-density fixture. Start with all 54 fully refined so graphics
 ## regressions can be compared at the same frame, without claiming a human run.
 const Game=preload("res://scripts/game.gd")
 const DT=1./60.
@@ -123,7 +123,7 @@ func play():
 			main=maxi(main,b.marks.size())
 			last=Time.get_ticks_usec()
 		print("BARRAGE ",width,"px ",cap," frames ",periods.size()," normal intervals mean/p50/p95/max ms ",stats(periods)," >33.4 ",periods.filter(func(z):return z>33.4).size()," real ",stats(sim)," tick ",stats(logic)," tick+setup ",stats(cpu)," render ",stats(post)," mobs ",high," marks ",main," fx ",most," slow ",slow)
-		print("Total ",b.kills," casts ",b.bursts.slice(0,42).reduce(func(x,z):return x+z,0)," sound ",g.sounds.rendered)
+		print("Total ",b.kills," casts ",b.bursts.slice(0,b.BARE).reduce(func(x,z):return x+z,0)," sound ",g.sounds.rendered)
 	g.sounds.retire()
 	var until=Time.get_ticks_msec()+241
 	while Time.get_ticks_msec()<until:await process_frame

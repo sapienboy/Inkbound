@@ -110,7 +110,7 @@ func verify_text(record:Array):
 func contents():
 	var before=data()
 	for page in Manual.PAGES:
-		assert(page.size()==(10 if "双重劫雷" in page else 8))
+		assert(page.size()==(10 if "双重劫雷" in page or "寻宝" in page else 8))
 		for topic in page:verify_text(Manual.read(g,topic))
 	for alias in Manual.ALIASES:verify_text(Manual.read(g,alias))
 	assert("天劫" in Manual.PAGES[5] and "双重劫雷" in Manual.PAGES[5])

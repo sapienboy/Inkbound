@@ -381,6 +381,13 @@ static func footwork(f,e,u:float):
 	var deep=proper and not simple and (not f.urgent or f.lavish)
 	var w=(14.7 if counter else 10.23 if dash else 6.3 if e.big else 4.86)*(.733+.41*sin(PI*u))
 	var colors=[f.INK,f.JADE,f.MINT] if e.id==f.b.BARE else f.SPARKS[e.id]
+	# Ink doubles can all return at once. Enemy attack lanes own scarlet.
+	# Keep the ghost blades lilac and narrow where they cross a live tell.
+	if e.id==2 and not proper:
+		colors=[f.INK,f.LILAC,f.WHITE]
+		var crowd=f.urgent or f.b.wild_casts.size()>0 or f.b.warnings.size()>0
+		w*=.448 if crowd else .734
+		k*=.476 if crowd else .84
 	var bright=f.PALE if counter or dash else colors[2]
 	if dash and not simple:
 		var back=f.project(e.p,.12)

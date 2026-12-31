@@ -16,7 +16,35 @@ func shots(a:Vector2,p:Vector2,dodge:int,health:float):
 	assert(b.hp==health)
 	seen+=1
 
+func centered_hits():
+	# A missing radial vector must not send every target to the right.
+	# These are isolated, unarmoured dummies with no voluntary movement.
+	for axis in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		var b=Battle.new(world,792)
+		b.p=Vector2.ZERO
+		b.facing=axis.angle()
+		var point=axis*1.31
+		var v=b.create(b.FANG,point)
+		v.hp=10000
+		v.max_hp=v.hp
+		v.pos=point
+		b.active.clear()
+		b.active.append(v)
+		b.kit.learn_item(11)
+		for n in 3:
+			v.velocity=Vector2.ZERO
+			var before=v.hp
+			if n==0:b.blast(11,point,15.,2.,false)
+			elif n==1:b.impulse(point,2.,15.,11)
+			else:b.weave.pulse(b,{"id":11,"a":axis.angle(),"kind":0,"step":0},point,2.,15.)
+			assert(v.hp<before and v.velocity.dot(axis)>1. and absf(v.velocity.cross(axis))<.0001)
+		assert(Vector2.from_angle(b.radial_angle(b.p,b.p)).dot(axis)>.999)
+		assert(Vector2.from_angle(b.radial_angle(point+axis*.001,point)).dot(axis)<-.999)
+		assert(Vector2.from_angle(b.radial_angle(b.p,b.p,(-axis).angle())).dot(axis)<-.999)
+	print("PASS radial knockback on four axes, blast, impulse and reaction")
+
 func _initialize():
+	centered_hits()
 	for index in 3:shots(Vector2(-5.,0.),Vector2.ZERO,index,94. if index==0 else 100.)
 	for m in world.gates:
 		var dir=Vector2.from_angle(m[2])
@@ -77,5 +105,5 @@ func _initialize():
 			g.cycle(-1)
 			assert(g.order().size()==g.BARE and g.order()[0]==g.picked.back())
 			visits+=1
-	print("PASS ",visits," full draws. 42 active, all tiers, saved decisions, rotation.")
+	print("PASS ",visits," full draws. 54 active, all tiers, saved decisions, rotation.")
 	quit()

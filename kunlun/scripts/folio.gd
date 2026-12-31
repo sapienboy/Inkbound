@@ -189,8 +189,12 @@ func bag():
 	var start=idx*g.PAGESIZE
 	var limit=mini(start+g.PAGESIZE,list.size())
 	bound_note(133.,110.,193.,"参战  %d / %d"%[k.picked.size(),Gear.BARE])
+	if k.seek_id>=0 and not g.forging:
+		var tag=Rect2(326.,76.,239.,55.)
+		var title=("在匣 · " if k.seek_ready() else "寻宝 · ")+Gear.NAMES[k.seek_id]
+		small_button(tag,"find_mark",title,-1,k.seek_id==id,23)
 	text(133.,165.,"五阶 %d 件"%k.level.count(Gear.MAX_TIER),23,GRAY,97.)
-	tabs(Vector2(461.,144.),idx,351.)
+	tabs(Vector2(461.,144.),idx,351.,ceili(list.size()/float(g.PAGESIZE)))
 	option(Rect2(249.,140.,202.,61.),"sort",["拾取顺序","伤害排序","合招分组"][g.view_sort]+" · 切换",false,-1,true,23)
 	for j in range(start,limit):
 		var i=j-start
@@ -215,6 +219,11 @@ func bag():
 		elif seal:
 			notes.area(Rect2(rect.position,Vector2(34.,37.)),"合招",id,12)
 			gems(rect.position+Vector2(17.,18.),1)
+		if no==k.seek_id:
+			var seek_pos=Vector2(x+113.,y+20.)
+			disc(seek_pos,16.,VERMILION,GOLD)
+			stamp(seek_pos.x,seek_pos.y,"寻",21,SHELL,33.,BRUSH)
+			notes.area(Rect2(seek_pos-Vector2(18.,18.),Vector2(36.,36.)),"寻宝",no,13)
 		var caption=Gear.SHORT[no]
 		if found and g.view_sort==1:caption=compact(b.total_damage[no])
 		stamp(center.x,y+91,caption,24,INK if found else GRAY,107.)
@@ -254,11 +263,18 @@ func bag():
 			badge(r.position+Vector2(29.,28.),other,44.)
 			stamp(r.position.x+106.,607.,Gear.SHORT[other]+(" · 已得" if k.level[other] else " · 缺"),21,INK if k.level[other] else GRAY,111.)
 	ink_band(Rect2(856.,643.,635.,110.),Color("fff5e0",.695))
-	stamp(center,666.,("常招冷却 %.2f 秒　·　伤害 %s　·　绝式 %d 次"%[b.relic_period(id),compact(b.total_damage[id]),b.bursts[id]]) if tier>0 else "点同组法宝可查看它的招式",23,GRAY,552.)
+	var info="点同组法宝可查看它的招式"
+	if tier>0:info="常招冷却 %.2f 秒　·　伤害 %s　·　绝式 %d 次"%[b.relic_period(id),compact(b.total_damage[id]),b.bursts[id]]
+	elif not g.forging:
+		info=Manual.search_line(b,id)
+		notes.area(Rect2(898.,645.,555.,41.),"寻宝",id,11)
+	stamp(center,666.,info,23,GRAY,552.)
 	if g.forging:
 		ink_band(Rect2(133.,617.,647.,112.),Color("fff5e0",.714))
 		stamp(472.,647.,"点选已有法宝　·　消耗当前宝匣与 2 粒灵砂",26,VERMILION,697.)
-		stamp(472.,703.,"宝匣 × %d　　灵砂 × %d"%[k.boxes,k.dust],25,SLATE,664.)
+		if k.seek_ready():
+			stamp(472.,703.,"确认升阶会放弃本匣寻得的"+Gear.NAMES[k.seek_id],25,VERMILION,664.)
+		else:stamp(472.,703.,"宝匣 × %d　　灵砂 × %d"%[k.boxes,k.dust],25,SLATE,664.)
 		var can=k.can_refine(id)
 		var end=k.next_tier(id) if can else 0
 		var extra="　灵砂 +1" if k.golden() and can and end==tier+1 else ""
@@ -275,10 +291,23 @@ func bag():
 	stamp(472.,638.,"领招两件合击 %.2f 秒　·　三件 %.2f 秒　·　同组均获增伤"%[b.joint_period(2),b.joint_period(3)],23,GRAY,697.)
 	for i in 5:
 		option(Rect2(120+i*142.,668.,132.,61.),"form",Gear.FORM_TITLES[i],b.form==i,i,true,23)
-	option(Rect2(905.,691.,261.,69.),"lead","尚未收取" if tier==0 else "设为领招" if k.highlighted!=id else "已领招",false,-1,tier>0 and k.highlighted!=id,27)
-	var can=tier>0 and b.energy+.001>=k.cost and b.ultimate<=.0
-	option(Rect2(1184.,691.,269.,69.),"single","单放 · %d 气"%k.cost,can,-1,can,27)
-	var back="返回暂停" if g.prev_bag=="pause" else "返回开匣" if g.prev_bag=="treasure" else "继续"
+	if tier:
+		option(Rect2(905.,691.,261.,69.),"lead","设为领招" if k.highlighted!=id else "已领招",false,-1,k.highlighted!=id,27)
+		var can=b.energy+.001>=k.cost and b.ultimate<=.0
+		option(Rect2(1184.,691.,269.,69.),"single","单放 · %d 气"%k.cost,can,-1,can,27)
+	else:
+		var active=k.can_seek(id,b.chapter) and not b.ended
+		var seek_title="寻宝 · "+Gear.NAMES[id] if k.seek_id<0 else "改寻 · "+Gear.NAMES[id]
+		if active and not touch:seek_title+="  F"
+		if not active:
+			seek_title="本关已寻宝" if k.seek_id<0 else "已寻得 · 换批保留" if k.seek_ready() else "正在寻宝"
+		if id in k.reserve:
+			option(Rect2(905.,691.,548.,69.),"box","查看宝匣 · "+Gear.NAMES[id],true,id,k.boxes>0,27)
+		elif k.seek_id>=0 and k.seek_id!=id:
+			option(Rect2(905.,691.,261.,69.),"seek",seek_title,active,-1,active,25)
+			option(Rect2(1184.,691.,269.,69.),"select","查看 · "+Gear.NAMES[k.seek_id],false,k.seek_id,true,25)
+		else:option(Rect2(905.,691.,548.,69.),"seek",seek_title,active,-1,active,27)
+	var back="返回暂停" if g.prev_bag=="pause" else "返回开匣" if g.prev_bag=="treasure" else "返回" if g.prev_bag else "继续"
 	var buttons=[["close",back,true],["attributes","属性"],["lineage","相生谱" if touch else "相生谱 K"],["statistics","战绩"],["codex","操作说明"]]
 	if k.boxes:buttons.append(["box",("金匣" if k.golden() else "开匣")+" ×%d"%k.boxes])
 	if b.energy>=99.99 and b.ultimate<=.0:buttons.append(["burst","万宝齐鸣"])
@@ -398,6 +427,34 @@ func seal_pair(k,family:int,x:float,y:float):
 		disc(pos,33.,Color("faf0d5") if owned else Color("dedccc"),DARK_GOLD if owned else GRAY)
 		draw_texture_rect(items[focus],Rect2(pos-Vector2(27.,27.),Vector2(54.,54.)),false,Color.WHITE if owned else Color(.51,.62,.61,.61))
 
+func ingredient_links(k,book,index:int,x:float,y:float):
+	var parts=[]
+	for side in [book.FIRST[index],book.OTHER[index]]:
+		if parts:parts.append([" ＋ ",-1])
+		if not side:parts.append(["水面",-1])
+		for j in side.size():
+			if j:parts.append([" / ",-1])
+			parts.append([k.SHORT[side[j]],side[j]])
+	var size=23
+	var width=0.
+	while size>16:
+		width=.0
+		for item in parts:width+=FONT.get_string_size(item[0],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+		if width<=391.:break
+		size-=1
+	for part in parts:
+		var item_id=part[1]
+		var span=FONT.get_string_size(part[0],HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+		var color=SLATE
+		if item_id>=0:
+			var hover=not b.ended and keybox(Rect2(x-4.,y-16.,span+8.,32.),"ingredient",item_id)
+			if hover or k.seek_id==item_id:
+				color=VERMILION
+				stroke_line(x,y+14.,x+span,y+14.,Color(VERMILION,.715),1.5)
+			elif k.level[item_id]:color=INK
+		text(x,y,part[0],size,color)
+		x+=span
+
 func lineage():
 	var k=b.kit
 	var book=Gear.Links
@@ -406,32 +463,34 @@ func lineage():
 	var discovered=0
 	for i in book.COUNT:
 		if book.enabled(k.level,i):discovered+=1
-	var preview=-1
-	if g.lineage_return=="treasure" and g.lineage_choice<k.reserve.size():preview=k.reserve[g.lineage_choice]
-	elif g.lineage_return=="inventory":preview=g.selected
-	var hint="两侧各有一件即可相生，按下列条件自动出招。"
+	tabs(Vector2(1173.,77.),g.lineage_page,251.,ceili(book.COUNT/float(g.PAIRS_PER_PAGE)))
+	var preview=g.reaction_context()
+	var hint="两侧各取一件　·　点名字查法宝，点条目查缺件" if not b.ended else "两侧各有一件即可相生，按下列条件自动出招。"
 	if preview>=0 and preview<k.BARE:
 		var extra=book.gains(k,preview)
 		if extra:hint="收下"+k.NAMES[preview]+"，可再添 %d 种相生。"%extra.size()
-	stamp(800.,166.,hint+"　已具备 %d / 8"%discovered,26,SLATE,1182.)
-	for i in book.COUNT:
+	stamp(800.,166.,hint+"　已具备 %d / %d"%[discovered,book.COUNT],26,SLATE,1182.)
+	var offset=g.lineage_page*g.PAIRS_PER_PAGE
+	for i in range(offset,mini(offset+g.PAIRS_PER_PAGE,book.COUNT)):
 		var col=i%2
 		var x=115.+col*699.
-		var y=199.+floori(i*.5)*131.
+		var y=199.+floori((i-offset)*.5)*131.
 		var known=book.enabled(k.level,i)
 		var would=not known and preview>=0 and book.enabled(k.level,i,preview)
 		var uses=b.weave.uses[i]
 		var c=VERMILION if known else Color("19675f") if would else GRAY
 		var area=Rect2(x,y,671.,121.)
+		var over=not b.ended and keybox(area,"recipe",i)
 		notes.area(area,"相生",i,12)
 		bevel(area,Color("fff1cecf") if known else Color("e4eeddd6") if would else Color("fff8e3b8"),Color(c,.41 if known or would else .21),8.,1.2)
+		if over:bevel(area.grow(-1.),Color.TRANSPARENT,VERMILION,8.,1.9)
 		seal_pair(k,i,x+51.,y+43.)
 		text(x+125.,y+28.,book.TITLES[i],33,c,228.,BRUSH)
 		var state=("已发 %d 次"%uses if uses else "已齐") if known else "收取可成" if would else "待凑齐"
 		if known and b.weave.damage[i]>0:state+="　·　伤害 "+compact(b.weave.damage[i])
 		if i==book.FROST and b.weave.frozen:state+="　·　冻敌 %s 次"%compact(b.weave.frozen)
 		stamp(x+487.,y+27.,state,21,c,331.)
-		text(x+125.,y+63.,book.ingredients(k,i),23,SLATE,396.)
+		ingredient_links(k,book,i,x+125.,y+63.)
 		stamp(x+588.,y+63.,"间隔 %.1f 秒"%book.GAPS[i],20,GRAY,128.)
 		var hint_line=book.HINT[i]
 		if i==book.CHIME and b.weave.silenced:hint_line="伞挡或盾撞触发，已震落 %d 支飞羽"%b.weave.silenced

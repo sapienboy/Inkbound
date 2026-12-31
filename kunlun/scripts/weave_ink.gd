@@ -1,9 +1,10 @@
 extends RefCounted
-## Eight silhouettes for the eight physical interactions. All coordinates come
+## Sixteen silhouettes for sixteen physical interactions. All coordinates come
 ## from the solver. The renderer cannot feed positions, random numbers or hits back.
 const Silk=preload("res://scripts/relic_ink_silk.gd")
 const Book=preload("res://scripts/lineage.gd")
 const Tide=preload("res://scripts/tide_ink.gd")
+const Cross=preload("res://scripts/star_weave_ink.gd")
 const PETAL=Color("fec3a1")
 const IRIS=Color("8763b5")
 const BRASS=Color("ca8434")
@@ -269,12 +270,13 @@ static func draw(s):
 	if s.has_method("begin_tracks") and s.ink_tense:pressure=true
 	var detail=not s.small and not s.simple and not pressure
 	if pressure:budget=mini(6,budget)
+	Cross.primed(s,pressure)
 	var last=s.b.weave.last
 	for j in range(maxi(0,list.size()-budget),list.size()):
 		var e=list[j]
 		var u=clampf((e.age-s.lag)/e.life,0.,1.)
 		var k=1.-smoothstep(.39,1.,u)
-		if not s.visible_point(s.project(e.p),176.):continue
+		if not s.visible_point(s.project(e.p),176.) and (e.kind<Book.STAR or not s.visible_point(s.project(e.q),176.)):continue
 		s.amount=.96 if last==e.kind or s.lavish else .791 if not s.dense else .62
 		if pressure:s.amount*=.52
 		if s.small:s.amount*=.73
@@ -290,5 +292,6 @@ static func draw(s):
 				if e.step==1:s.splinter(at,at-Vector2(0.,11.+8.*u),2.7,s.fade(s.WHITE,k))
 			Book.PETALS:flowers(s,e,u,k,focus)
 			Book.CHIME:chime(s,e,u,k,focus)
+			_:Cross.draw(s,e,u,k,focus)
 	s.amount=1.
 	Tide.draw(s,pressure)

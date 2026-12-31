@@ -345,7 +345,7 @@ func slash(at:Vector2,a:float,r:float,dmg:float,big:bool,id:int=BARE,side:int=1,
 		if not q.alive:continue
 		var d2=at.distance_squared_to(q.pos)
 		if d2>(r+q.radius)*(r+q.radius):continue
-		var dir=(q.pos-at).angle()
+		var dir=radial_angle(at,q.pos,a)
 		if absf(angle_difference(a,dir))>(1.723 if big else 1.354) and d2>2.56:continue
 		if world.cast(at,q.pos,.052,world.terrain(at)+(1.37 if q.kind==CROW else .92))<1.:continue
 		strike(q,dmg,dir,id,big,1.53 if big else .85)
@@ -428,7 +428,7 @@ func technique():
 					else:unit.chill=maxf(unit.chill,.49)
 					unit.leap=0.
 					unit.lift=0.
-				strike(unit,(37. if heavy else 17.)*force,(unit.pos-at).angle(),BARE,heavy,5.1 if heavy else 2.31)
+				strike(unit,(37. if heavy else 17.)*force,radial_angle(at,unit.pos,a),BARE,heavy,5.1 if heavy else 2.31)
 				hits+=1
 			if hits:pause_hit(.334 if heavy else .18,.036 if heavy else 0.)
 		4:
@@ -568,7 +568,7 @@ func impulse(at:Vector2,r:float,dmg:float,id:int,big:bool=false,inward:bool=fals
 				v.leap=.0
 				v.lift=.0
 		if id==5:frost(v,2.11)
-		if dmg>0.:strike(v,dmg,direction.angle(),id,big,.0 if inward else (2.14 if big else 1.1))
+		if dmg>0.:strike(v,dmg,radial_angle(at,v.pos),id,big,.0 if inward else (2.14 if big else 1.1))
 
 func ignite(at:Vector2,r:float,duration:float,weight:float,credit:int=4):
 	if ink_source>=0:credit=ink_source
@@ -605,7 +605,7 @@ func orbit(dt:float):
 					fx("ice",v.pos,.288,a,1.85,5)
 					for other:Creature in active:
 						if other!=v and other.alive and other.ice_tick<=time and other.pos.distance_squared_to(v.pos)<3.42:
-							strike(other,12.,(other.pos-v.pos).angle(),5,false,.29)
+							strike(other,12.,radial_angle(v.pos,other.pos),5,false,.29)
 	for i in range(fire.size()-1,-1,-1):
 		var f=fire[i]
 		f.age+=dt
@@ -616,7 +616,7 @@ func orbit(dt:float):
 			if f.credit==11 and not weave.clear_path(self,f.p,v.pos):continue
 			v.fire_tick=time+.36
 			var before=total_damage[f.credit]
-			strike(v,(10.4+2.1*kit.mastery)*f.dmg,(v.pos-f.p).angle(),f.credit,false,.174)
+			strike(v,(10.4+2.1*kit.mastery)*f.dmg,radial_angle(f.p,v.pos),f.credit,false,.174)
 			if f.credit==11:weave.damage[Gear.Links.WIND]+=total_damage[11]-before
 		if f.age>f.life:
 			if f.burst:impulse(f.p,f.r*.87,17.8*f.dmg,f.credit,false)
@@ -716,7 +716,7 @@ func deliver(dt:float):
 				pause_hit(.286 if q.big else .091)
 				for v:Creature in active:
 					if v.alive and v.pos.distance_squared_to(at)<q.r*q.r:
-						strike(v,q.dmg,(v.pos-at).angle(),q.id,q.big,1.147)
+						strike(v,q.dmg,radial_angle(at,v.pos,q.a),q.id,q.big,1.147)
 				var struck=[]
 				var start=at
 				for j in q.repeat:
@@ -730,7 +730,7 @@ func deliver(dt:float):
 							d2=dist
 					if not best:break
 					fx("arc",start,.156,q.a,.523,1,false,best.pos,best.eye)
-					strike(best,q.dmg*.79*pow(.84,j),(best.pos-start).angle(),q.id,false,.659)
+					strike(best,q.dmg*.79*pow(.84,j),radial_angle(start,best.pos,q.a),q.id,false,.659)
 					struck.append(best.id)
 					start=best.pos
 			"pulse":
@@ -799,7 +799,11 @@ func more_relics(_dt:float):
 
 func special(dt:float):
 	if ultimate<=0.:return
-	var fast=1. if volley.size()==1 else clampf(1.17+.22*volley.size(),1.,5.26)
+	# Preserve the established cadence, then hold a full chorus near 13 s.
+	# Each entry still receives at least 14 simulation ticks, enough for
+	# the nine ancestral hits and one independent cast of every later art.
+	var cap=5.26*maxf(1.,volley.size()/42.)
+	var fast=1. if volley.size()==1 else clampf(1.17+.22*volley.size(),1.,cap)
 	if not in_volley and chain_index==0 and volley.size()==2 and second_break_id>=0 and time-respond_at<=.92:fast=3.81
 	ultimate=maxf(0.,ultimate-dt*fast)
 	var age=1.64-ultimate
@@ -889,7 +893,7 @@ func ancestral_art(age:float,index:int,area:float):
 				for v:Creature in active:
 					if v.alive and v.ice_until>time:
 						fx("ice",v.pos,.409,0.,2.54,5,true)
-						strike(v,88.,(v.pos-p).angle(),5,true,2.)
+						strike(v,88.,radial_angle(p,v.pos),5,true,2.)
 				pause_hit(.415,.041)
 		BARE:
 			var a=primary_angle+index*2.239

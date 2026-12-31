@@ -3,6 +3,8 @@ extends RefCounted
 ## Serializable leaves are copied explicitly. No live enemies, scene objects or scripts are loaded.
 const Battle=preload("res://scripts/combat.gd")
 const FORMAT=2
+const PRIOR_RELICS=42
+const PRIOR_REACTIONS=8
 const CAMP="user://inkbound_gate_011.sav"
 const FIGHT=[
  "chapter","victories","p","travel","facing","hp","energy","max_chain","chain","chain_duration",
@@ -27,14 +29,15 @@ static func snapshot(b)->Dictionary:
 	data["patrol"]=[b.patrol.count,b.patrol.wins]
 	data["tempest"]=b.tempest
 	data["hunt_counters"]=b.pack.counters
+	data["relic_slots"]=b.kit.BARE
+	data["seeking"]=[b.kit.seek_id,b.kit.seek_left,b.kit.seek_chapter]
 	data["resonance"]=b.weave.snapshot()
 	data["tide"]=b.tide.snapshot()
 	data["gold"]=b.kit.gold_count
 	data["forge"]={"dust":b.kit.dust,"drops":b.drops.state}
 	for key in FIGHT:data.battle[key]=b.get(key)
 	for key in GEAR:data.kit[key]=b.kit.get(key)
-	# Keep the original six-band field readable by the 0.1.2 loader.
-	# New clients derive every cultivation technique directly from grade.
+	# Retain the old six-band field. Techniques are derived from grade.
 	data.kit.rank=b.kit.mastery
 	data["cultivation"]=1
 	return data.duplicate(true)
@@ -55,6 +58,45 @@ static func same(fields,template,keys)->bool:
 		if value_type==TYPE_FLOAT and not is_finite(actual):return false
 	return true
 
+# In older files 42 was the unarmed slot. It now names the first lamp.
+# Upgrade copies only. Never change an archived offer, the input or RNG state.
+static func expand_kit(k,s,c,echo)->bool:
+	if s.level.size()!=PRIOR_RELICS or not ids(s.picked,PRIOR_RELICS) or not ids(s.reserve,PRIOR_RELICS):return false
+	if not ids(c.volley,PRIOR_RELICS+1) or not ids([c.ultimate_id],PRIOR_RELICS+1):return false
+	if typeof(s.boxes)!=TYPE_INT or typeof(s.taken)!=TYPE_INT or s.boxes+s.taken>k.MAX_TIER*PRIOR_RELICS:return false
+	var empty=[]
+	empty.resize(k.BARE-PRIOR_RELICS)
+	empty.fill(0)
+	s.level+=empty
+	for key in ["counts","downed_by","total_damage","bursts"]:
+		if c[key].size()!=PRIOR_RELICS+1:return false
+		c[key]=c[key].slice(0,PRIOR_RELICS)+empty+[c[key][PRIOR_RELICS]]
+	for i in c.volley.size():
+		if c.volley[i]==PRIOR_RELICS:c.volley[i]=k.BARE
+	if c.ultimate_id==PRIOR_RELICS:c.ultimate_id=k.BARE
+	if echo!=null:
+		if not echo is Dictionary:return false
+		for key in ["counts","power"]:
+			if not echo.get(key) is Array or echo[key].size()!=PRIOR_REACTIONS:return false
+			for i in range(PRIOR_REACTIONS,k.Links.COUNT):echo[key].append(0)
+	return true
+
+static func restore_seek(k,mark,s,chapter:int)->bool:
+	if not mark is Array or mark.size()!=3:return false
+	for value in mark:
+		if typeof(value)!=TYPE_INT:return false
+	var id=mark[0]
+	var left=mark[1]
+	var origin=mark[2]
+	if origin< -1 or origin>chapter or left<0 or left>k.SEEK_SPAN:return false
+	if id==-1:
+		if left!=0:return false
+	elif id<0 or id>=k.BARE or origin<0 or s.level[id] or ((id in s.reserve)!=(left==0)):return false
+	k.seek_id=id
+	k.seek_left=left
+	k.seek_chapter=origin
+	return true
+
 static func restore(world,data):
 	if typeof(data)!=TYPE_DICTIONARY or data.get("schema")!=FORMAT:return null
 	for key in ["seed","rng_state","roll_state","study_state"]:
@@ -65,7 +107,7 @@ static func restore(world,data):
 	var c=data.battle.duplicate(true)
 	var s=data.kit.duplicate(true)
 	if not same(c,b,FIGHT) or not same(s,k,GEAR):return null
-	if c.chapter<1 or c.chapter>5 or c.chapter!=c.victories or c.time!=c.origin_time:return null
+	if typeof(c.chapter)!=TYPE_INT or c.chapter<1 or c.chapter>5 or c.chapter!=c.victories or c.time!=c.origin_time:return null
 	if c.hp<=0 or c.energy<0 or c.energy>100:return null
 	if not c.p.is_finite() or c.p.abs().x>world.LIMIT+.1 or c.p.abs().y>world.LIMIT+.1:return null
 	if world.block(c.p,.341):
@@ -73,9 +115,16 @@ static func restore(world,data):
 		var free=world.free_point(c.p,.343)
 		if free.distance_squared_to(c.p)>.49 or world.block(free,.342):return null
 		c.p=free
+	var echo=data.get("resonance")
+	if echo is Dictionary:echo=echo.duplicate(true)
+	var old=not data.has("relic_slots")
+	if old:
+		if data.has("seeking") or not expand_kit(k,s,c,echo):return null
+	elif typeof(data.relic_slots)!=TYPE_INT or data.relic_slots!=k.BARE:return null
 	if s.level.size()!=k.BARE or typeof(s.rank)!=TYPE_INT or s.rank<1 or s.rank>k.REALMS.size() or s.grade<1 or s.need<1:return null
 	if typeof(s.grade)!=TYPE_INT or c.hp>k.life_at(s.grade):return null
 	if not ids(s.level,k.MAX_TIER+1) or not ids(s.picked,k.BARE) or not ids(s.reserve,k.BARE):return null
+	if not old and not restore_seek(k,data.get("seeking"),s,c.chapter):return null
 	if s.focus!=-1 and s.focus not in s.picked:return null
 	if not ids(s.learned,k.INSIGHTS.size()) or not ids(s.insight,k.INSIGHTS.size()):return null
 	if not ids(s.boons,k.BOONS.size()) or s.boons.size()!=c.chapter:return null
@@ -106,7 +155,7 @@ static func restore(world,data):
 		if (s.level[i]>0)!=(i in s.picked) or s.picked.count(i)>1:return null
 	for kname in k.stat:
 		if typeof(s.stat.get(kname)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(s.stat[kname]):return null
-	if not ids(c.volley,k.BARE+1) or c.ultimate_id<0 or c.ultimate_id>k.BARE:return null
+	if not ids(c.volley,k.BARE+1) or not ids([c.ultimate_id],k.BARE+1):return null
 	if c.ultimate>0 and (c.chain_index<0 or c.chain_index>=c.volley.size()):return null
 	for key in ["counts","downed_by","total_damage","bursts","attacks","got_hit","exposure","hurt_sum","blocks","break_by"]:
 		if c[key].size()!=b.get(key).size():return null
@@ -125,7 +174,7 @@ static func restore(world,data):
 	var counters=data.get("hunt_counters",0)
 	if typeof(counters)!=TYPE_INT or counters<0 or counters>c.wave_id:return null
 	b.pack.counters=counters
-	if not b.weave.restore(data.get("resonance")):return null
+	if not b.weave.restore(echo):return null
 	if not b.tide.restore(data.get("tide")):return null
 	var gold=data.get("gold",0)
 	if typeof(gold)!=TYPE_INT or gold<0 or gold>s.taken:return null

@@ -124,7 +124,22 @@ func preview_king(stage,position:Vector2,angle:float,smash:float,flash:float,fal
 	var progress=fposmod(stage.now*.919,1.) if smash<=.0 else beat/.733 if beat<.733 else (beat-.733)/.267
 	place(stage,33,position,angle,clip,progress,.0,1.079*(1.-.781*fall),flash,.0,.34*fall,false)
 
+# With many creatures in the same area, a simultaneous fill can erase
+# every silhouette. Keep a single strike bright. Fade only mass impacts.
+var crowd_flash=1.
+static func flash_gain(b,low:bool)->float:
+	if b.active.size()<28:return 1.
+	var lit=0
+	for v in b.active:
+		if v.recoil<=.0 or v.pos.distance_squared_to(b.p)>225.:continue
+		lit+=1
+		if lit>=16:break
+	var gain=.111 if low else .17
+	var density=smoothstep(27.,44.,float(b.active.size()))
+	return lerpf(1.,gain,density*smoothstep(5.,16.,float(lit)))
+
 func begin(stage,b,low:bool):
+	crowd_flash=flash_gain(b,low)
 	anchors.clear()
 	bind_region(b.chapter%6)
 	native_warnings(b)
@@ -222,6 +237,7 @@ func draw(stage,b,v,id:int,outro:float):
 	var flying=v.kind==b.CROW or id==31
 	if flying:lift+=v.eye+.149*sin(stage.now*5.617+v.id)
 	var flash=clampf(v.recoil*(4.33 if v.kind==b.KING else 3.07 if v.ridge>=0 else 7.74),.0,1.)
+	if v.kind<b.KING:flash*=crowd_flash
 	var tint=2. if v.chill>.01 else 1. if v.champion or v.kind==b.KING and b.boss_enraged else .0
 	var tilt=collapse*(1.98 if v.id%2 else -1.98)*(.34 if v.kind==b.KING else 1.)
 	var ground=stage.motion.enemy(v)

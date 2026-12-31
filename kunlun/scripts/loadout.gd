@@ -1,51 +1,50 @@
 extends RefCounted
 ## Every discovered relic takes part. Focus only changes the single cast and cascade order.
 const Links=preload("res://scripts/lineage.gd")
-const BARE=42
-const NAMES=[
+const Stars=preload("res://scripts/constellation.gd")
+const BARE=Stars.END
+static var NAMES=[
  "游龙剑匣","惊雷印","掠影刃","摄魂铃","离火葫芦","玄冰镜",
  "穿云弩","定海珠","镇岳碑","开天斧","纸鹤笺","青风扇",
  "血莲灯","缚妖索","天机棋盘","墨龙砚","天罡伞","无弦琴",
  "破军戟","霜棘锥","炼魂炉","撼天鼓","天工弩台","画地笔",
  "伏潮钩","无常签","蚀骨鼎","曜日轮","弦月镰","招魂幡",
  "白鹿佩","玄武盾","散花篮","逆时漏","双鱼玦","醉仙壶",
- "青竹笛","追风靴","洗尘拂","连山尺","千幻狐面","混元盘"]
-const SHORT=[
+ "青竹笛","追风靴","洗尘拂","连山尺","千幻狐面","混元盘"]+Stars.NAMES
+static var SHORT=[
  "剑匣","雷印","影刃","魂铃","葫芦","冰镜",
  "云弩","海珠","山碑","巨斧","纸鹤","风扇",
  "莲灯","金索","棋盘","龙砚","天伞","古琴",
  "战戟","寒锥","魂炉","战鼓","弩台","仙笔",
  "金钩","命签","毒鼎","日轮","月镰","魂幡",
  "鹿佩","龟盾","花篮","时漏","双鱼","酒壶",
- "竹笛","风靴","拂尘","山尺","狐面","罗盘",
- "佩剑"]
-const ACT=[
+ "竹笛","风靴","拂尘","山尺","狐面","罗盘"]+Stars.SHORT+["佩剑"]
+static var ACT=[
  "剑引长河","九霄劫雷","万影归一","摄魄千山","焚野流火","冰轮照世",
  "天门箭雨","潮打九重","五岳压顶","轮劈八荒","千鹤渡江","三千罡风",
  "红莲业火","金锁连城","天地弈局","泼墨成龙","千机华盖","大音希声",
  "一骑当千","撞雪摧城","百炼归炉","十面埋伏","列阵飞星","走笔成阵",
  "蛟龙出渊","生死一线","瘴起千峰","白虹贯日","双月合璧","百鬼夜行",
  "踏雪寻梅","玄武镇门","天女散花","刻漏停云","阴阳逆转","醉里挑灯",
- "万竿听雨","步步生风","一拂千尘","山河一丈","千面化形","五行归一",
- "霜开一线"]
-const USE=[
+ "万竿听雨","步步生风","一拂千尘","山河一丈","千面化形","五行归一"]+Stars.ACT+["霜开一线"]
+static var USE=[
  "飞剑逐敌，沿剑路逐个命中","落雷劈入妖群，电光跳向邻敌","剑影交斩，瞬步起落各补一刀","震铃收拢群妖，震碎来袭飞羽","走过之处留火，重劈带出烈焰","冰棱绕身，撞伤并冻缓妖兽",
  "弩箭平射成排，穿透前后数敌","宝珠追逐敌人，撞上后弹向下一只","石碑从天而降，砸晕强敌","双面巨斧掷出，折返时再劈一遍","纸鹤结伴出击，俯冲穿过后排","扇出一道旋风，沿途卷走小妖",
  "踏莲炸开，命中回血，间隔六秒","金索串起群妖，一只受伤其余分摊","落下黑白二子，沿棋子连线截杀","墨龙走蛇形，沿途啃噬妖群","张伞截羽反击，收伞射出飞针","弦音一圈圈外扩，依次震退妖群",
  "挑破甲片，截停扑来的妖兽","冻住妖兽向外撞，撞墙时冰碎","炼入各招伤害，蓄得越多炸得越重","连斩越多，震地的鼓点越密","架起弩台，在原地自行转向连射","沿足迹落墨，封笔时重斩来路",
  "优先钩回远处飞妖，拖得越远越痛","寻伤最重者，斩杀小妖后换敌","毒蛊咬入骨肉，分次发作，转染邻敌","聚光灼烧强敌，照得越久越烫","双镰自敌群两侧相向合斩","借新斩的妖魂追敌，斩得多追得多",
  "行走蓄势，放白鹿踏穿敌阵","迎敌立盾，妖兽触盾时遭反震","飞花击敌后飘落，拾花回气","拖慢敌人，砂尽时收回小妖的脚步","冰火交替相击，火鱼遇寒炸开","洒酒挥拳，气血越低拳劲越重",
- "笛声落处生竹，刺伤穿林而过的妖","踢出风刃，瞬步落地时另补一脚","拂去妖群鼓舞，扫落前方飞羽","按敌我间距排下地脉，依次裂开","狐影仿出你刚用过的剑枪掌符","记住上一件出招法宝，借其五行迎敌"]
+ "笛声落处生竹，刺伤穿林而过的妖","踢出风刃，瞬步落地时另补一脚","拂去妖群鼓舞，扫落前方飞羽","按敌我间距排下地脉，依次裂开","狐影仿出你刚用过的剑枪掌符","记住上一件出招法宝，借其五行迎敌"]+Stars.USE
 # Short verbs on the draft let players compare an opener with a finisher.
-const ROLES=[
+static var ROLES=[
  "穿刺追击","连锁清群","瞬步连斩","聚怪拦羽","封路灼烧","近身冻缓",
  "纵列穿透","弹射追击","落碑定身","折返双斩","侧翼穿阵","聚敌移阵",
  "埋莲续命","连伤分摊","交叉截杀","游走穿阵","拦羽反打","震退破围",
  "截冲破甲","撞墙碎冰","蓄力破敌","连斩震地","定点连射","折返封路",
  "牵引飞妖","残血追斩","传毒噬骨","聚光破将","两翼夹击","借魂追敌",
  "步行蓄力","立盾拦冲","拾花回气","迟滞拉回","冰火引爆","残血重拳",
- "布林截路","瞬步追击","驱散反射","列阵裂地","借招分身","五行相生"]
-const SECOND=[
+ "布林截路","瞬步追击","驱散反射","列阵裂地","借招分身","五行相生"]+Stars.ROLES
+static var SECOND=[
  "每轮多出两柄飞剑","多传两道雷光","每轮多斩一道剑影","摄魂范围扩大两成",
  "火径多留一秒","多绕两枚冰棱","多发两支弩箭","多弹两次",
  "石碑砸得更宽，眩晕更长","回旋多掷一斧","鹤群多一只","旋风多留半秒",
@@ -56,8 +55,8 @@ const SECOND=[
  "月镰从更远处起刀","幡里可多藏两缕妖魂","能攒下更远的脚程","盾面加宽，守得更久",
  "每轮多撒两朵花","时砂落点扩大","冰鱼冻住邻敌","左右双拳接续出手",
  "多生两竿青竹","风刃沿途刮得更宽","拂尘多扫半圈","裂隙延到目标身后",
- "再唤一道狐影夹击","再借前一件法宝的五行"]
-const LAST=[
+ "再唤一道狐影夹击","再借前一件法宝的五行"]+Stars.SECOND
+static var LAST=[
  "飞剑穿敌后折返再斩","雷印在原处复响一次","收刀时剑痕一齐迸发","聚妖后再震一次",
  "火径熄灭前再爆一次","撞击炸出碎冰","弩箭首次穿敌时炸开","末次碰撞掀起潮浪",
  "落地后再震一次","收斧护身横扫","纸鹤飞尽时化作飞刃","旋风散时抛开群妖",
@@ -68,8 +67,8 @@ const LAST=[
  "合锋时再向前劈出一刀","妖魂耗尽时四散成刃","鹿过之处生出冻梅","反震时截停扑咬和冲锋",
  "拾花时震开附近敌人","收回脚步时困住小妖","火鱼也能引爆地火","半血以下追一记回身拳",
  "竹梢折断时向外飞刺","反斩后追两道回风","每扫落一羽多出一簇银丝","末端分出两条支脉",
- "仿招可以打出重击","两行相生时另出一招"]
-const RELEASE=[
+ "仿招可以打出重击","两行相生时另出一招"]+Stars.LAST
+static var RELEASE=[
  "飞剑绕身蓄势，再分阵贯穿妖群，合剑收尾。","朱印追索妖群，六道落雷连锁，最后一击锁住强敌。","六道分身穿阵，收刀时所有剑痕同时迸发。","先收拢群妖与飞羽，铃声落下再将妖群震开。",
  "举剑蓄力，横斩推出一片火浪，沿途烧出火径。","冰轮随身张开再收回，冻缓群妖，最后震碎冰棱。","锁定几处妖群，三阵弩箭自天而降，在落点爆开。","九次弹击逐次增重，最后一撞掀起巨浪。",
  "五道巨碑追砸，落地再震一次，镇住四周的敌人。","八柄巨斧向外开路，再一齐飞回身边横扫。","纸鹤排成雁阵掠过战场，穿阵后化出飞刃。","三股旋风分头聚妖，风散时向外抛出群妖。",
@@ -80,7 +79,7 @@ const RELEASE=[
  "三双月镰依次合拢，交汇处再裂开一道月芒。","引九缕妖魂分头索敌，在近处无妖时守候片刻。","鹿群踏雪并肩奔过，奔走蓄下的力道尽数用上。","四面立盾拦截近敌，收盾时向外推出盾墙。",
  "一阵花雨落向群妖，稍后余花自行归来。","放慢一片妖群，再把小妖拉回原位。妖王只受伤。","双鱼轮番游击，冰鱼先行，火鱼引爆寒气。","洒出烈酒，六记醉拳轮番寻敌，气血越低越重。",
  "三排竹林相继拔地而起，拦住追来的妖群。","立刻收回瞬步冷却，脚下向八方各踢出一刃。","四面拂尘，驱散鼓舞，周身来袭飞羽化成银丝。","三条地脉向前延伸，交替隆起，依次向前崩裂。",
- "四道狐影从四方扑来，各仿一种兵招。","金木水火土依次流转，挑刺、生根、推浪、点火、落石。","转身挥剑，四面破围。"]
+ "四道狐影从四方扑来，各仿一种兵招。","金木水火土依次流转，挑刺、生根、推浪、点火、落石。"]+Stars.RELEASE+["转身挥剑，四面破围。"]
 const Sets=preload("res://scripts/accord.gd")
 const Road=preload("res://scripts/campaign.gd")
 const FORMS=["随势","剑","枪","掌","符"]
@@ -172,6 +171,10 @@ var level=[]
 var picked=[]
 var focus=-1
 var reserve=[]
+const SEEK_SPAN=2
+var seek_id=-1
+var seek_left=0
+var seek_chapter=-1
 var insight=[]
 var learned=[]
 var boons=[]
@@ -228,6 +231,12 @@ var highlighted:int:
 var cost:int:
 	get:return 25 if 1 in boons else 40
 
+# Godot folds literals, but not concatenated arrays. Share the joined
+# catalog across runs and give it the same immutability as the base rows.
+static func _static_init():
+	for column in [NAMES,SHORT,ACT,USE,ROLES,SECOND,LAST,RELEASE]:
+		column.make_read_only()
+
 func _init(seed_value:int):
 	level.resize(BARE)
 	level.fill(0)
@@ -238,9 +247,59 @@ func _init(seed_value:int):
 func capacity()->int:
 	return MAX_TIER*BARE-taken
 
+# A chapter funds one search. Opening a new draft advances the search.
+# Reopening or rerolling the same draft never spends a second step.
+func can_seek(id:int,chapter:int)->bool:
+	if chapter<0 or id<0 or id>=BARE or level[id] or id in reserve or id==seek_id:return false
+	if seek_id>=0:return seek_left==SEEK_SPAN
+	return seek_chapter<chapter
+
+func seek(id:int,chapter:int)->bool:
+	if not can_seek(id,chapter):return false
+	# A mark brought across a gate still belongs to its original chapter.
+	if seek_id<0:seek_chapter=chapter
+	seek_id=id
+	seek_left=SEEK_SPAN
+	return true
+
+func seek_ready()->bool:
+	return seek_id>=0 and seek_left==0 and seek_id in reserve
+
+func finish_seek():
+	seek_id=-1
+	seek_left=0
+
+func resolve_seek(new_box:bool,held_slot:int=-1):
+	if seek_id<0 or reserve.is_empty():return
+	var found_at=reserve.find(seek_id)
+	if found_at>=0:
+		if held_slot>=0 and held_slot<reserve.size() and held_slot!=found_at:
+			reserve[found_at]=reserve[held_slot]
+			reserve[held_slot]=seek_id
+		seek_left=0
+		return
+	if new_box:seek_left=maxi(0,seek_left-1)
+	if seek_left>0:return
+	if held_slot>=0 and held_slot<reserve.size():
+		# Preserve the first fresh alternative even when the locked relic
+		# occupied slot zero before the reroll.
+		if held_slot==0 and reserve.size()>1:reserve[-1]=reserve[0]
+		reserve[held_slot]=seek_id
+		return
+	# Keep at least one chance to promote an owned item. Prefer to replace
+	# a new relic that does not complete a trio or reaction.
+	var slot=reserve.size()-1
+	for i in range(slot,-1,-1):
+		var other=reserve[i]
+		if level[other]:continue
+		slot=i
+		if not links(other) and Links.gains(self,other).is_empty():break
+	reserve[slot]=seek_id
+
 func learn_item(id:int)->bool:
 	if id<0 or id>=BARE or level[id]>=MAX_TIER:return false
 	if level[id]==0:
+		if seek_id==id:finish_seek()
 		picked.append(id)
 		if focus<0:focus=id
 	level[id]+=1
@@ -327,6 +386,7 @@ func grant(id:int)->int:
 	var next=next_tier(id)
 	extra_dust=gold and next==level[id]+1
 	boxes-=1
+	if seek_ready():finish_seek()
 	reserve.clear()
 	while level[id]<next:
 		if not learn_item(id):return -1
@@ -392,7 +452,9 @@ func offer(avoid:Array)->Array:
 
 func draw_items()->bool:
 	if boxes<=0:return false
-	if reserve.is_empty():reserve=offer([])
+	if reserve.is_empty():
+		reserve=offer([])
+		resolve_seek(true)
 	return not reserve.is_empty()
 
 func can_refresh()->bool:
@@ -403,7 +465,9 @@ func can_refresh()->bool:
 
 func refresh()->bool:
 	if not can_refresh():return false
+	var held_slot=reserve.find(seek_id) if seek_ready() else -1
 	reserve=offer(reserve)
+	resolve_seek(false,held_slot)
 	dust-=REFRESH_COST
 	return true
 

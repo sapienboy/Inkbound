@@ -24,6 +24,8 @@ var last_ink=.0
 var actions_resolved=0
 const Vault=preload("res://scripts/vault.gd")
 var vault=Vault.new()
+const Constellation=preload("res://scripts/constellation.gd")
+var constellation=Constellation.new()
 var cast_after=.0
 
 func clear_relics():
@@ -45,6 +47,7 @@ func clear_relics():
 	last_ink=.0
 	cast_after=.0
 	vault=Vault.new()
+	constellation=Constellation.new()
 
 func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick:float=1.):
 	if not v or not v.alive or ended or v.ward>0.:return
@@ -71,9 +74,20 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 			v.echo_hit[2]=time+.296
 		v.bolt_count+=1
 		if v.bolt_count>3:base*=.59
+	# A joint assigns damage to its leader. Elemental reactions require
+	# the actual attacker. Clear it across nested hit and death callbacks.
+	var implement=constellation.implement
+	constellation.implement=-1
 	super.strike(v,base,angle,id,strong,kick)
-	if kit.bonds and v.hp<before:weave.landed(self,v,id,angle)
+	if v.hp<before:
+		if kit.bonds:
+			var source=implement if id>=Constellation.BASE and id<BARE and implement>=0 else id
+			# A borrowed part of a two-piece joint cannot earn damage
+			# for the missing relic or unlock its reaction.
+			if source==id or kit.level[source]>0:weave.landed(self,v,source,angle)
+		if id==BARE and constellation.charges>0:constellation.weapon_hit(self,v,angle,strong)
 	if kit.level[Vault.KILN] or kit.level[Vault.BANNER]:vault.from_hit(self,v,before,id)
+	constellation.implement=implement
 	if id==13 or link_ttl<=0. or v not in linked or ended:return
 	var echo=minf(base,float(before))*echo_weight
 	if echo<.4:return
@@ -89,6 +103,7 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 	ink_source=prior_source
 
 func intercept(feather,dest:Vector2)->bool:
+	if constellation.gates>0 and constellation.intercept(self,feather,dest):return true
 	if shade<=0. or dest.distance_squared_to(p)>(28.3 if shade_big else 12.842):return false
 	var to=p+feather.vec.normalized()*-9.714
 	var target=nearest(dest,15.)
@@ -144,7 +159,7 @@ func blast(id:int,at:Vector2,dmg:float,r:float,big:bool,stun:float=.0,kick:float
 				unit.control_after=time+1.5
 				unit.leap=.0
 				unit.lift=.0
-		strike(unit,dmg,(unit.pos-at).angle(),id,big,kick)
+		strike(unit,dmg,radial_angle(at,unit.pos),id,big,kick)
 		hits+=1
 	return hits
 
@@ -156,7 +171,8 @@ func cast_target(id:int,big:bool,targets:Array):
 func relic_cast(id:int,strong:bool=false):
 	if id>=Vault.HALBERD and id<BARE:
 		actions_resolved+=1
-		vault.cast(self,id,strong)
+		if id>=Constellation.BASE:constellation.cast(self,id,strong)
+		else:vault.cast(self,id,strong)
 		vault.remember(id)
 		return
 	vault.remember(id)
@@ -424,7 +440,7 @@ func resound(q,dt:float)->bool:
 	for v:Creature in active:
 		if not v.alive or v.id in q.hits:continue
 		if absf(v.pos.distance_to(q.p)-q.r)>.714+v.radius:continue
-		strike(v,q.dmg,(v.pos-q.p).angle(),q.credit,q.big,-1.27 if q.back else 1.64)
+		strike(v,q.dmg,radial_angle(q.p,v.pos),q.credit,q.big,-1.27 if q.back else 1.64)
 		q.hits.append(v.id)
 	if kit.level[17]>=3 or q.big:
 		for i in range(missiles.size()-1,-1,-1):
@@ -445,6 +461,7 @@ func bind_targets(pool:Array):
 
 func relic_period(id:int)->float:
 	if id<6:return super.relic_period(id)
+	if id>=Constellation.BASE and id<BARE:return Constellation.CYCLE[id-Constellation.BASE]*kit.delay_scale(id)
 	return (CYCLE[id-6] if id<Vault.HALBERD else Vault.CYCLE[id-Vault.HALBERD])*kit.delay_scale(id)
 
 func more_relics(dt:float):
@@ -477,7 +494,7 @@ func more_relics(dt:float):
 			if id<6 or reloads[id]>.0:continue
 			if id==13 and link_ttl>0. and binding_storm:continue
 			if id==16 and shade>0. and shade_big:continue
-			if id not in [12,16] and not (id==Vault.WHISK and missiles):
+			if id not in [12,16] and not (id in [Vault.WHISK,Constellation.GATE] and missiles):
 				if not searched:
 					has_enemy=nearest(p,11.972)!=null
 					searched=true
@@ -491,6 +508,7 @@ func more_relics(dt:float):
 			relic_cast(id)
 			break
 	if vault.casts:vault.tick(self,dt)
+	constellation.tick(self,dt)
 	for i in range(paths.size()-1,-1,-1):
 		ink_source=paths[i].credit
 		if resolve_path(paths[i],dt):paths.remove_at(i)
