@@ -58,7 +58,7 @@ func prize(request:int=-1,refine:bool=false,caption:String=""):
 		var before=energy
 		restore_ultimate(13.)
 		var reward="蓄气 +%d"%ceili(energy-before) if energy>before else ""
-		notify(caption+(reward if reward else "法宝尽满"))
+		notify(caption+(reward if reward else "法宝已全部满阶"))
 	return id
 
 func leaves(n:int,base:float,gap:float):

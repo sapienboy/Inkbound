@@ -231,7 +231,7 @@ func move_player(dt:float,input:Vector2):
 			fx("sunder",p,.321,away.angle(),8.918,BARE,true,edge,1.171)
 			act("back",.326,away.angle(),2)
 			pause_hit(.337,.038)
-			if not staggered:notify("踏险反斩　·　蓄气 +18",.817)
+			if not staggered:notify("反斩　·　蓄气 +18",.817)
 		if dash<=0. and 2 in kit.picked:
 			slash(p,dash_angle,3.91*kit.stat.area,22.,true,2)
 	stride=minf(1.,length/dt/5.5)
@@ -952,7 +952,7 @@ func tick(dt:float,input:Vector2=Vector2.ZERO):
 		energy=100.
 		shield=maxf(1.,shield)
 		realm_flash=2.61
-		notify("踏入"+kit.realm_title+"　·　绝式已满",1.875)
+		notify("踏入"+kit.realm_title+"　·　气已回满",1.875)
 		fx("gift",p,.756,facing,4.38,kit.highlighted,true)
 
 func claim(which:int,refine_choice:bool=false)->int:

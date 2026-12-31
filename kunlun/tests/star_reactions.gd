@@ -174,7 +174,7 @@ func venom():
 	var b=scene([47,26])
 	var v=enemy(b,Vector2(1.,.0))
 	called(b,v,26)
-	assert(v.venom_until>b.time and "未染毒" in b.weave.guidance(b,L.VENOM))
+	assert(v.venom_until>b.time and "没中毒" in b.weave.guidance(b,L.VENOM))
 	called(b,v,47)
 	assert(not b.weave.uses[L.VENOM],"no fresh target")
 	var points=[]
@@ -352,12 +352,12 @@ func guidance():
 	var mark=v.cracked_until
 	for i in [L.SPLIT,L.FORGE]:
 		var s:String=w.guidance(b,i)
-		assert("裂痕" in s and "2.2秒" in s and "先到先用" in s and s.length()<=20,s)
+		assert("裂痕" in s and "2.2秒" in s and "先命中先触发" in s and s.length()<=20,s)
 	assert(v.cracked_until==mark)
 	called(b,v,52)
 	advance(b,1)
 	assert("重剑落下" in w.guidance(b,L.FORGE))
-	assert("先开裂痕" in w.guidance(b,L.SPLIT) and "先到先用" not in w.guidance(b,L.SPLIT))
+	assert("先打出裂痕" in w.guidance(b,L.SPLIT) and "先命中先触发" not in w.guidance(b,L.SPLIT))
 	called(b,v,14)
 	called(b,v,10)
 	called(b,v,46)

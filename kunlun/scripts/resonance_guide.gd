@@ -56,15 +56,15 @@ static func marked(b,i:int)->String:
 			return "让火或日光与蛊毒击中同一只妖"
 		Book.VENOM:
 			if venom>b.time:
-				return "蛊毒 "+seconds(venom-b.time)+(" · 等蜂刺传毒" if clean else " · 等未染毒的妖靠近")
-			return "先用毒鼎下蛊，身旁要有未染者"
+				return "蛊毒 "+seconds(venom-b.time)+(" · 等蜂刺传毒" if clean else " · 等没中毒的敌人靠近")
+			return "先用毒鼎下蛊，附近要有没中毒的敌人"
 		Book.SPLIT,Book.FORGE:
-			var prefix="裂痕 "+seconds(cracked-b.time)+" · " if cracked>b.time else "先开裂痕 · "
+			var prefix="裂痕 "+seconds(cracked-b.time)+" · " if cracked>b.time else "先打出裂痕 · "
 			var other=Book.FORGE if i==Book.SPLIT else Book.SPLIT
 			if b.weave.eligible(b,other):
-				var window="裂痕"+seconds(cracked-b.time)+"，" if cracked>b.time else "先开裂痕，"
-				return window+"弩、铡、筒、砧先到先用"
-			return prefix+("等弩箭击中" if i==Book.SPLIT else "等铡、筒或砧击中")
+				var window="裂痕"+seconds(cracked-b.time)+"，" if cracked>b.time else "先打出裂痕，"
+				return window+"两招共用，先命中先触发"
+			return prefix+("等弩箭命中" if i==Book.SPLIT else "等铡、筒或砧命中")
 	return ""
 
 static func line(w,b,i:int)->String:
@@ -77,7 +77,7 @@ static func line(w,b,i:int)->String:
 		if q.kind==i and q.due>b.time:
 			return seconds(q.due-b.time)+"后"+("重剑落下" if i==Book.FORGE else "鹰击落地" if i==Book.EAGLE else "再出一招")
 	if w.ready[i]>b.time:
-		return "冷却 "+seconds(w.ready[i]-b.time)+" · 已发 %d次"%w.uses[i]
+		return "冷却 "+seconds(w.ready[i]-b.time)+" · 触发 %d 次"%w.uses[i]
 	match i:
 		Book.WIND:
 			var life=.0
@@ -88,21 +88,21 @@ static func line(w,b,i:int)->String:
 		Book.CONDUIT:
 			if w.electric_until>b.time:return "余电 "+seconds(w.electric_until-b.time)+" · 等飞剑命中"
 			return "先让惊雷印击中敌人"
-		Book.FROST:return "走进浅水或河道，踏出冰面"
+		Book.FROST:return "走进浅水或河道就能结冰"
 		Book.PETALS:
 			for q in b.vault.casts:
-				if q.id==32 and q.phase>0 and q.age<q.life:return "已有落花，靠近拾取"
-			return "等散花篮落花，再靠近拾取"
+				if q.id==32 and q.phase>0 and q.age<q.life:return "走近地上的花"
+			return "等花落地后，走近拾取"
 		Book.CHIME:
 			if b.shade>.0:return "张伞 "+seconds(b.shade)+" · 迎向飞羽"
-			if k.level[16] and k.level[31]:return "等伞截羽或盾撞敌"
-			return "等天罡伞截住飞羽" if k.level[16] else "等玄武盾撞敌"
+			if k.level[16] and k.level[31]:return "用伞挡飞羽，或用盾撞敌人"
+			return "用天罡伞挡飞羽" if k.level[16] else "用玄武盾撞敌人"
 		Book.STAR:
 			if w.routes.stars:
 				var life=w.routes.stars.back().born+w.routes.STAR_AGE-b.time
-				if life>.0:return "星痕 "+seconds(life)+" · 贴星瞬步"
-			if k.level[42] and k.level[43]:return "走动或星针留星，再贴星瞬步"
-			return "走动留星，再贴星瞬步" if k.level[42] else "等星针命中，再贴星瞬步"
+				if life>.0:return "星痕 "+seconds(life)+" · 在星点旁瞬步"
+			if k.level[42] and k.level[43]:return "走动或星针留星，再在星点旁瞬步"
+			return "走动留星，再在星点旁瞬步" if k.level[42] else "等星针命中，再在星点旁瞬步"
 		Book.BOARD,Book.EAGLE,Book.HOWL:return paired(w,b,i)
-		Book.SALVO:return "等玄潮闸截住飞羽"
+		Book.SALVO:return "用玄潮闸挡飞羽"
 		_:return marked(b,i)

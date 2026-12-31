@@ -115,7 +115,7 @@ func contents():
 	for alias in Manual.ALIASES:verify_text(Manual.read(g,alias))
 	assert("天劫" in Manual.PAGES[5] and "双重劫雷" in Manual.PAGES[5])
 	var thunder="".join(Manual.read(g,"双重劫雷"))
-	for part in ["三分钟","部分结伴精英","接连引下两道雷","前路","锁定","换向","斩将不消雷","沿原路瞬步"]:
+	for part in ["三分钟","部分结伴精英","连续引来两道雷","前路","锁定","换方向","打倒精英后雷还会落","沿原路瞬步"]:
 		assert(part in thunder)
 	assert(Manual.read(g,"绝技")==Manual.read(g,"绝式"))
 	assert(Manual.read(g,"合击")==Manual.read(g,"合招"))
@@ -141,7 +141,7 @@ func title():
 	await linger(171.,809.,"指引","合招")
 	await button("guide")
 	await phrase(501.,556.,24,"同组凑两件，把其中一件设为","领招","领招","领招")
-	await phrase(501.,556.,24,"同组凑两件，把其中一件设为领招，便会自动","合招","合招","同组")
+	await phrase(501.,556.,24,"同组凑两件，把其中一件设为领招。遇敌时自动","合招","合招","同组")
 	await button("manual")
 	assert(g.page=="manual")
 	for i in Manual.PAGES.size():
@@ -195,7 +195,7 @@ func difficulty():
 	await process_frame
 	await button("settings")
 	await linger(968.,210.,"难度","本局")
-	await linger(1164.,301.,"双重劫雷","斩将不消雷")
+	await linger(1164.,301.,"双重劫雷","打倒精英后雷还会落")
 	assert(not ui.hit(Vector2(968.,210.)))
 	await click(Vector2(968.,210.))
 	g.action("tempest")
@@ -352,7 +352,7 @@ func inventory():
 		await linger(447.,y,"索敌范围","%.1f 丈"%g.battle.target_range(n))
 		await linger(627.,y,"招式范围","重招 %.1f 丈"%g.battle.technique_span(n,true))
 		await linger(806.,y,"兵招冷却","常招 %.2f 秒　·　重招 %.2f 秒"%[g.battle.interval(n),g.battle.interval(n,true)])
-	await linger(1246.,528.,"冷却","余 ")
+	await linger(1246.,528.,"冷却","还剩 ")
 	await button("realms")
 	await linger(313.,244.,"境界","炼气")
 	await button("realm_back")
@@ -471,7 +471,7 @@ func learned():
 	var phrase_="心法与神通　"+k.learned_text()
 	var x=800.-ui.FONT.get_string_size(phrase_,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x*.5
 	await phrase(x,405.,25,"心法与神通　","归元","神通","单放")
-	await phrase(x,405.,25,"心法与神通　归元　","生息","心法","四秒")
+	await phrase(x,405.,25,"心法与神通　归元　","生息","心法","4 秒")
 	await phrase(x,405.,25,"心法与神通　归元　生息　","破阵歌","心法","迎战妖王")
 	await button("close")
 

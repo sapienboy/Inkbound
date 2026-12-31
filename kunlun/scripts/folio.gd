@@ -11,12 +11,12 @@ const BOOK=[
 	31,13,32,14,15,33,55,56,57,58,59,60]
 const OLD_NAMES=["魇狼","烬羽","赤角","夜啼鸦后","吞月狼王","镇山君"]
 const OLD_TIPS=[
- "头顶红签的狼会夹扑。横移出线，或等红线变金时瞬步反斩。",
- "虚线一出就变向。带红签的飞鸦会齐射，等飞羽逼近再瞬步。",
- "冲起来便难改方向。侧身让过，再追着它停步的地方反击。",
- "一扇飞羽过后，会招来鸦群。贴近她的侧面，留意脚下的落印。",
+ "头顶有红签的狼会夹击。横移躲开，或等红线变金时瞬步反斩。",
+ "见到虚线就转向。红签飞鸦齐射时，等飞羽靠近再瞬步。",
+ "冲锋时它很难转弯。横移躲开，等它停下再反击。",
+ "她会先射飞羽，再召来鸦群。绕到侧面，留意脚下的红印。",
  "先扑两次，再震地。第一次横移，用瞬步躲第二次。",
- "看清落石的先后。等外圈落定，再从正中撤出来。"]
+ "先看落石顺序。等外圈的石头砸完，再从中间撤出来。"]
 const FAMILIES=["山野","凶兽","妖王"]
 const COUNTER=["","长枪","破甲","控场","远攻","牵引","瞬步","眩晕","拂羽","侧闪","飞钩","绕侧","变向","近身","绕行","断招","绕背","离井","横闪","剪丝","避火","折返","近身","灭灯","绕侧","闪剑","离雾","避骑","横移","借石","诱撞","避羽","避扑","走位","缺口","折返","换线"]
 var art={}
@@ -98,7 +98,7 @@ func attributes():
 	ink_band(Rect2(156.,454.,1285.,296.),Color("fff5e0",.63))
 	var hp_bonus=b.max_hp-100
 	var groups=[
-		[["气血","%d / %d"%[ceili(b.hp),b.max_hp]],["血上限成长","+%d"%hp_bonus],["受伤减免","%.1f%%"%(b.defense*100.)],["脱险回血","无" if k.stat.heal<=0. else "%.2f / 秒"%k.stat.heal]],
+		[["气血","%d / %d"%[ceili(b.hp),b.max_hp]],["气血上限加成","+%d"%hp_bonus],["受伤减免","%.1f%%"%(b.defense*100.)],["脱险回血","无" if k.stat.heal<=0. else "%.2f / 秒"%k.stat.heal]],
 		[["全招增伤",bonus(b.power)],["招式范围",bonus(k.stat.area)],["出招速度",bonus(k.rate())],["绝式蓄气",bonus(k.stat.gain)]],
 		[["移动速度","%.2f 丈 / 秒"%(5.861*k.stat.speed)],["瞬步冷却","%.2f 秒"%b.max_dash],["瞬步剩余","可用" if b.dash_cd<=0. else "%.2f 秒"%b.dash_cd],["单放消耗","%d 气"%k.cost]]]
 	for j in 3:
@@ -127,7 +127,7 @@ func attributes():
 		stamp(cols[1],y,"%.1f 丈"%b.target_range(kind),24,INK,161.)
 		stamp(cols[2],y,"%.1f / %.1f"%[b.technique_span(kind),b.technique_span(kind,true)],24,INK,173.)
 		stamp(cols[3],y,"%.2f / %.2f"%[b.interval(kind),b.interval(kind,true)],24,INK,174.)
-	stamp(537.,715.,"常招 / 重招　·　剑、掌、符记半径，枪记长度　·　丈 / 秒",21,GRAY,740.)
+	stamp(537.,715.,"左边普通攻击，右边重招　·　剑、掌、符看半径，枪看长度",21,GRAY,740.)
 	stroke_line(925.,467.,925.,721.,Color(GRAY,.27))
 	var x=1183.
 	if k.picked:
@@ -137,20 +137,20 @@ func attributes():
 		notes.area(Rect2(948.,506.,460.,45.),"冷却",id)
 		notes.area(Rect2(948.,552.,460.,94.),"合招",id)
 		stamp(1235.,483.,"领招　"+Gear.NAMES[id]+"　"+Gear.GRADES[k.level[id]],26,VERMILION,370.,FONT,"领招")
-		stamp(1235.,529.,"常招冷却 %.2f 秒　余 %.2f 秒"%[b.relic_period(id),maxf(.0,b.reloads[id])],23,INK,370.)
+		stamp(1235.,529.,"常招冷却 %.2f 秒　还剩 %.2f 秒"%[b.relic_period(id),maxf(.0,b.reloads[id])],23,INK,370.)
 		var n=k.links(id)
 		stamp(x,577.,Gear.Sets.NAMES[Gear.Sets.of(id)]+"　%d / 3　同组增伤 %s"%[n,bonus(Gear.LINK_FORCE[n])],23,SLATE,457.)
-		stamp(x,620.,"再收一件同组法宝可合招" if n<2 else "合招间隔 %.2f 秒　余 %.2f 秒"%[b.joint_period(n),maxf(.0,b.pair_charge)],23,INK,440.,FONT,"合招")
+		stamp(x,620.,"再拿一件同组法宝就能合招" if n<2 else "合招间隔 %.2f 秒　还剩 %.2f 秒"%[b.joint_period(n),maxf(.0,b.pair_charge)],23,INK,440.,FONT,"合招")
 	else:
-		stamp(x,510.,"尚未收取法宝",30,VERMILION,410.)
-		stamp(x,572.,"收得首匣后，自选一件领招。",24,SLATE,424.)
+		stamp(x,510.,"还没有法宝",30,VERMILION,410.)
+		stamp(x,572.,"第一件法宝自动领招。",24,SLATE,424.)
 	if b.ridge.relics:
 		var names=[]
 		for i in 3:
 			if b.ridge.owns(i):names.append(Hunts.TREASURES[i])
 		stamp(x,676.,"灵宝　"+"　".join(names),22,VERMILION,448.)
-	else:stamp(x,676.,"外圈金印可寻灵宝",23,GRAY,438.)
-	if hp_bonus<100:stamp(x,715.,"每四级气血上限 +4，灵砂 +1",22,SLATE,454.)
+	else:stamp(x,676.,"打败外圈精英可得灵宝",23,GRAY,438.)
+	if hp_bonus<100:stamp(x,715.,"每 4 级气血上限 +4，灵砂 +1",22,SLATE,454.)
 	row([["attributes_back","返回" if g.prev_attributes else "继续",true],["realms","境界与招式"],["lineage","相生谱" if touch else "相生谱 K"]],751.,252.,67.)
 
 func realms():
@@ -173,14 +173,14 @@ func realms():
 		text(x+32.,y,Gear.REALMS[i],32,c,127.)
 		text(x+146.,y,"当前" if current else "已成" if learned else "%d 级"%Gear.THRESHOLDS[i],22,c,180.)
 		text(x+4.,y+40.,Gear.GIFTS[i],22,INK if learned else GRAY,385.)
-	stamp(800.,739.,"境界招式自动生效　·　每次破境补满气，护身一秒　·　混元后每六级再破一重",22,SLATE,1172.)
+	stamp(800.,739.,"破境自动学会新招，气回满，免伤 1 秒　·　混元后每 6 级再进一重",22,SLATE,1172.)
 	row([["realm_back","返回属性",true]],773.,232.,60.)
 
 func bag():
 	var k=b.kit
 	board("指定升阶" if g.forging else "万宝录",1468.,834.)
 	manual_link(1241.,58.)
-	if not touch:stamp(1116.,87.,"悬停词条看用法",22,GRAY,196.)
+	if not touch:stamp(1116.,87.,"鼠标停在词条上看说明",22,GRAY,196.)
 	var id=g.selected
 	if id<0 or id>=Gear.BARE:id=0
 	var tier=k.level[id]
@@ -191,11 +191,11 @@ func bag():
 	bound_note(133.,110.,193.,"参战  %d / %d"%[k.picked.size(),Gear.BARE])
 	if k.seek_id>=0 and not g.forging:
 		var tag=Rect2(326.,76.,239.,55.)
-		var title=("在匣 · " if k.seek_ready() else "寻宝 · ")+Gear.NAMES[k.seek_id]
+		var title=("已寻到 · " if k.seek_ready() else "寻宝 · ")+Gear.NAMES[k.seek_id]
 		small_button(tag,"find_mark",title,-1,k.seek_id==id,23)
 	text(133.,165.,"五阶 %d 件"%k.level.count(Gear.MAX_TIER),23,GRAY,97.)
 	tabs(Vector2(461.,144.),idx,351.,ceili(list.size()/float(g.PAGESIZE)))
-	option(Rect2(249.,140.,202.,61.),"sort",["拾取顺序","伤害排序","合招分组"][g.view_sort]+" · 切换",false,-1,true,23)
+	option(Rect2(249.,140.,202.,61.),"sort",["获得顺序","伤害排序","合招分组"][g.view_sort]+" · 切换",false,-1,true,23)
 	for j in range(start,limit):
 		var i=j-start
 		var no=list[j]
@@ -243,7 +243,7 @@ func bag():
 	stamp(center,253.,Gear.USE[id],25,INK,562.)
 	stamp(center,291.,"二阶　"+Gear.SECOND[id],23,VERMILION if tier>=2 else GRAY,556.)
 	stamp(center,324.,"三阶　"+Gear.LAST[id],23,VERMILION if tier>=3 else GRAY,556.)
-	stamp(center,359.,"四阶减两成冷却　·　五阶增伤三成，四招合击，同组三秒一次",21,VERMILION if tier>=4 else GRAY,583.)
+	stamp(center,359.,"四阶冷却 -20%　·　五阶伤害 +30%，每 4 次常招可追加合招",21,VERMILION if tier>=4 else GRAY,583.)
 	stamp(center,403.,"绝式　"+Gear.ACT[id],31,VERMILION,544.,FONT,"绝式")
 	wrap_text(center,443.,Gear.RELEASE[id],21,24,INK,31.)
 	var group=Gear.Sets.of(id)
@@ -263,7 +263,7 @@ func bag():
 			badge(r.position+Vector2(29.,28.),other,44.)
 			stamp(r.position.x+106.,607.,Gear.SHORT[other]+(" · 已得" if k.level[other] else " · 缺"),21,INK if k.level[other] else GRAY,111.)
 	ink_band(Rect2(856.,643.,635.,110.),Color("fff5e0",.695))
-	var info="点同组法宝可查看它的招式"
+	var info="点同组法宝看招式"
 	if tier>0:info="常招冷却 %.2f 秒　·　伤害 %s　·　绝式 %d 次"%[b.relic_period(id),compact(b.total_damage[id]),b.bursts[id]]
 	elif not g.forging:
 		info=Manual.search_line(b,id)
@@ -271,28 +271,28 @@ func bag():
 	stamp(center,666.,info,23,GRAY,552.)
 	if g.forging:
 		ink_band(Rect2(133.,617.,647.,112.),Color("fff5e0",.714))
-		stamp(472.,647.,"点选已有法宝　·　消耗当前宝匣与 2 粒灵砂",26,VERMILION,697.)
+		stamp(472.,647.,"选一件已有法宝　·　花 1 个宝匣和 2 粒灵砂",26,VERMILION,697.)
 		if k.seek_ready():
-			stamp(472.,703.,"确认升阶会放弃本匣寻得的"+Gear.NAMES[k.seek_id],25,VERMILION,664.)
+			stamp(472.,703.,"确认后将放弃这次寻到的"+Gear.NAMES[k.seek_id],25,VERMILION,664.)
 		else:stamp(472.,703.,"宝匣 × %d　　灵砂 × %d"%[k.boxes,k.dust],25,SLATE,664.)
 		var can=k.can_refine(id)
 		var end=k.next_tier(id) if can else 0
 		var extra="　灵砂 +1" if k.golden() and can and end==tier+1 else ""
 		var benefit=Gear.benefit(id,end)
-		var change=("金匣 " if k.golden() else "")+"升至"+Gear.GRADES[end]+"　·　"+benefit+extra if can else "已达五阶" if tier==Gear.MAX_TIER else "尚未收取"
+		var change=("金匣 " if k.golden() else "")+"升至"+Gear.GRADES[end]+"　·　"+benefit+extra if can else "已达五阶" if tier==Gear.MAX_TIER else "尚未获得"
 		if can and end==tier+2:
 			stamp(center,699.,"金匣 "+Gear.GRADES[tier+1]+"　·　"+Gear.benefit(id,tier+1,true),22,VERMILION,570.)
-			stamp(center,731.,"再到 "+Gear.GRADES[end]+"　·　"+Gear.benefit(id,end,true),22,VERMILION,570.)
+			stamp(center,731.,"再升到 "+Gear.GRADES[end]+"　·　"+Gear.benefit(id,end,true),22,VERMILION,570.)
 		else:stamp(center,718.,change,24,VERMILION if can else GRAY,556.)
 		option(Rect2(503.,765.,223.,68.),"close","返回宝匣",false,-1,true,26)
 		option(Rect2(749.,765.,389.,68.),"refine","确认升阶" if touch else "确认升阶  ·  回车",true,-1,can,26)
 		return
 	notes.area(Rect2(126.,621.,695.,34.),"合招",id)
-	stamp(472.,638.,"领招两件合击 %.2f 秒　·　三件 %.2f 秒　·　同组均获增伤"%[b.joint_period(2),b.joint_period(3)],23,GRAY,697.)
+	stamp(472.,638.,"选同组法宝领招　·　两件每 %.2f 秒合招，三件每 %.2f 秒"%[b.joint_period(2),b.joint_period(3)],23,GRAY,697.)
 	for i in 5:
 		option(Rect2(120+i*142.,668.,132.,61.),"form",Gear.FORM_TITLES[i],b.form==i,i,true,23)
 	if tier:
-		option(Rect2(905.,691.,261.,69.),"lead","设为领招" if k.highlighted!=id else "已领招",false,-1,k.highlighted!=id,27)
+		option(Rect2(905.,691.,261.,69.),"lead","设为领招" if k.highlighted!=id else "当前领招",false,-1,k.highlighted!=id,27)
 		var can=b.energy+.001>=k.cost and b.ultimate<=.0
 		option(Rect2(1184.,691.,269.,69.),"single","单放 · %d 气"%k.cost,can,-1,can,27)
 	else:
@@ -300,7 +300,7 @@ func bag():
 		var seek_title="寻宝 · "+Gear.NAMES[id] if k.seek_id<0 else "改寻 · "+Gear.NAMES[id]
 		if active and not touch:seek_title+="  F"
 		if not active:
-			seek_title="本关已寻宝" if k.seek_id<0 else "已寻得 · 换批保留" if k.seek_ready() else "正在寻宝"
+			seek_title="本关已寻宝" if k.seek_id<0 else "已寻到 · 换一批保留" if k.seek_ready() else "正在寻宝"
 		if id in k.reserve:
 			option(Rect2(905.,691.,548.,69.),"box","查看宝匣 · "+Gear.NAMES[id],true,id,k.boxes>0,27)
 		elif k.seek_id>=0 and k.seek_id!=id:
@@ -342,8 +342,8 @@ func catalogue():
 	stroke_line(599.,195.,599.,698.,Color(SLATE,.47))
 	var x=1021.
 	if picked<1 or not g.library.has(picked):
-		stamp(x,347.,"此卷尚无墨迹",54,INK,654.,BRUSH)
-		stamp(x,442.,"入山见过的妖物，才会留在谱上。",29,SLATE,604.)
+		stamp(x,347.,"本页暂无记录",54,INK,654.,BRUSH)
+		stamp(x,442.,"遇到新妖物后，来这里看它的招式。",29,SLATE,604.)
 	else:
 		var kind=family(picked)
 		notes.area(Rect2(688.,197.,665.,412.),"妖物",picked)
@@ -363,7 +363,7 @@ func catalogue():
 
 func report():
 	var k=b.kit
-	var q=board("此行战绩",1420.,793.)
+	var q=board("本局战绩",1420.,793.)
 	var ordered=k.picked.duplicate()
 	ordered.append(Gear.BARE)
 	ordered.sort_custom(func(a,c):return b.total_damage[a]>b.total_damage[c])
@@ -399,15 +399,15 @@ func report():
 		draw_circle(Vector2(px,344.),34.,INK)
 		stamp(px,344.,names[i],35,SHELL,0.,BRUSH)
 		stamp(px,406.,str(b.attacks[i]),24,INK)
-	stamp(x,461.,"反斩 %d 次　·　断招 %d 次　·　合击 %d 次"%[b.ripostes,b.breach_count,b.pair_casts],25,INK,518.)
-	stamp(x,508.,"护体挡伤 %d 次　·　采得灵芝 %d 株"%[b.blocks[2],b.foraged],23,GRAY,512.)
+	stamp(x,461.,"反斩 %d 次　·　断招 %d 次　·　合招 %d 次"%[b.ripostes,b.breach_count,b.pair_casts],25,INK,518.)
+	stamp(x,508.,"护体挡伤 %d 次　·　拾取灵芝 %d 株"%[b.blocks[2],b.foraged],23,GRAY,512.)
 	stamp(x,570.,"战斗 "+time_text(b.time)+"　·　破关 "+str(b.victories),26,VERMILION)
 	var words=PackedStringArray()
 	for id in k.boons:words.append(Gear.BOONS[id][0])
 	notes.listing=true
-	stamp(x,622.,"神通　"+("　".join(words) if words else "尚未破境"),24,INK,522.)
+	stamp(x,622.,"神通　"+("　".join(words) if words else "还没选神通"),24,INK,522.)
 	notes.listing=false
-	stamp(x,668.,"合招伤害归入发动合招的法宝",22,GRAY,486.)
+	stamp(x,668.,"合招伤害算在发起合招的法宝上",22,GRAY,486.)
 	row([["summaryback","返回",true],["lineage","相生谱" if touch else "相生谱 K"]],724.,249.)
 
 func seal_pair(k,family:int,x:float,y:float):
@@ -465,11 +465,11 @@ func lineage():
 		if book.enabled(k.level,i):discovered+=1
 	tabs(Vector2(1173.,77.),g.lineage_page,251.,ceili(book.COUNT/float(g.PAIRS_PER_PAGE)))
 	var preview=g.reaction_context()
-	var hint="两侧各取一件　·　点名字查法宝，点条目查缺件" if not b.ended else "两侧各有一件即可相生，按下列条件自动出招。"
+	var hint="左右各需一件　·　点名字看法宝，点一行看还缺什么" if not b.ended else "左右各有一件，再满足下方条件就能触发相生。"
 	if preview>=0 and preview<k.BARE:
 		var extra=book.gains(k,preview)
-		if extra:hint="收下"+k.NAMES[preview]+"，可再添 %d 种相生。"%extra.size()
-	stamp(800.,166.,hint+"　已具备 %d / %d"%[discovered,book.COUNT],26,SLATE,1182.)
+		if extra:hint="收下"+k.NAMES[preview]+"，可多触发 %d 种相生。"%extra.size()
+	stamp(800.,166.,hint+"　已凑齐 %d / %d"%[discovered,book.COUNT],26,SLATE,1182.)
 	var offset=g.lineage_page*g.PAIRS_PER_PAGE
 	for i in range(offset,mini(offset+g.PAIRS_PER_PAGE,book.COUNT)):
 		var col=i%2
@@ -486,7 +486,7 @@ func lineage():
 		if over:bevel(area.grow(-1.),Color.TRANSPARENT,VERMILION,8.,1.9)
 		seal_pair(k,i,x+51.,y+43.)
 		text(x+125.,y+28.,book.TITLES[i],33,c,228.,BRUSH)
-		var state=("已发 %d 次"%uses if uses else "已齐") if known else "收取可成" if would else "待凑齐"
+		var state=("触发 %d 次"%uses if uses else "已齐") if known else "选后凑齐" if would else "未凑齐"
 		if known and b.weave.damage[i]>0:state+="　·　伤害 "+compact(b.weave.damage[i])
 		if i==book.FROST and b.weave.frozen:state+="　·　冻敌 %s 次"%compact(b.weave.frozen)
 		stamp(x+487.,y+27.,state,21,c,331.)
@@ -510,8 +510,8 @@ func draw_page():
 	elif page=="realms":realms()
 	elif page=="restart":
 		board("另起一局",913.,483.)
-		stamp(800.,427.,"重新入山会覆盖上一关的存档。",31,INK,777.)
-		row([["close","保留存档",true],["fresh","重新入山"]],536.,236.)
+		stamp(800.,427.,"开始新局会覆盖当前存档。",31,INK,777.)
+		row([["close","取消",true],["fresh","开始新局"]],536.,236.)
 	else:super.draw_page()
 
 func manual_samples(key:String):
@@ -617,7 +617,6 @@ func manual_page():
 	for i in list.size():
 		var at=Vector2(256.+(i%2)*236.,301.+height*.5+floori(i*.5)*pitch)
 		var caption=list[i]
-		if caption=="绝式":caption="绝式 · 绝技"
 		if caption=="借势":caption="借势 · 回锋"
 		if i==idx:
 			var mark_height=minf(66.,height-4.)
@@ -628,7 +627,7 @@ func manual_page():
 		if i+2<list.size():stroke_line(at.x-86.,at.y+pitch*.5,at.x+86.,at.y+pitch*.5,Color(GRAY,.334))
 	stroke_line(374.,321.,374.,638.,Color(GRAY,.248))
 	ink_band(Rect2(158.,664.,434.,55.),Color("fff8e9f5"))
-	stamp(375.,691.,"点上方换卷，点词条看用法" if touch else "鼠标停在词上查看　·　方向键选词",23,SLATE,411.)
+	stamp(375.,691.,"点上方分类，再点词条看说明" if touch else "鼠标停在词条上看说明　·　方向键选词",23,SLATE,411.)
 	var key=list[idx]
 	var entry=Manual.read(g,key)
 	var rect=Rect2(634.,286.,819.,421.)

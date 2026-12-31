@@ -68,11 +68,11 @@ header{height:56px;min-height:0}.shelf footer{display:none}main{height:calc(100d
 <div id="tray"></div><footer><span id="matches"></span><span>一念斩万妖　·　离线图鉴</span></footer>
 </section><article class="leaf" id="sheet" aria-live="polite"></article></main>
 </div>
-<dialog id="tips"><button class="x" aria-label="关闭">×</button><h3>想凑齐一招</h3>
-<p><b>查缺件</b>　战斗中按 K 看相生谱。点招名可找缺件，点具体法宝名能查看那一件。打开宝匣后，点卡面右上角的「相生」签只会预览。</p>
-<p><b>标记</b>　按 I 翻万宝录，选一件未得法宝按 F。每关一次，标记后尚未开新匣时可以改寻。最迟到第二个新开的宝匣，候选里就会出现它。</p>
-<p><b>收取</b>　寻得后换一批仍会保留它。若改拿别件，或用该匣指定升阶，这次寻宝就结束了。</p>
-<p><b>升阶</b>　开匣界面的 F 是指定升阶。消耗当前宝匣和两粒灵砂，选择已有法宝升阶。</p>
+<dialog id="tips"><button class="x" aria-label="关闭">×</button><h3>怎么找到需要的法宝</h3>
+<p><b>查缺件</b>　按 K 打开相生谱，点招名看还缺什么。开匣时点卡片上的「相生」预览，不会选走法宝。</p>
+<p><b>标记</b>　按 I 打开万宝录，选一件还没有的法宝，按 F 寻宝。每关免费一次。开新匣前可以换目标。</p>
+<p><b>收取</b>　按 B 开匣，最迟第二个新匣就有。换一批会保留它，选别的或指定升阶会放弃它。</p>
+<p><b>升阶</b>　在开匣页按 F 可以指定升阶。确认后消耗 1 个宝匣和 2 粒灵砂。</p>
 </dialog><dialog id="glass"><button class="x" aria-label="关闭">×</button><img id="object" alt=""><div id="caption"></div></dialog>
 <script>
 const catalog=/*DATA*/{}
@@ -98,17 +98,17 @@ function notes(x){
    const team=tables.t[x.group],bonds=tables.l.filter(q=>members(q).includes(x.id)).map(q=>q.id)
    const effect='<p>二阶　'+x.second+'。<br>三阶　'+x.third+'。</p>'
    const jump=edition?'<a style="color:#8c3425" href="index.html#r'+x.id+'">看 2K 出招画面　→</a>':''
-   return band('绝式 · '+x.spell,'<p>'+x.release+'</p>'+jump)+band('升阶',effect,'四阶缩短冷却，五阶可追加合击')+
+   return band('绝式 · '+x.spell,'<p>'+x.release+'</p>'+jump)+band('升阶',effect,'四阶冷却缩短 20%，五阶增伤 30%')+
           band('同组 · '+team.name,'<p>'+team.tip+'。</p>'+list(team.members))+
-          (bonds.length?band('可接相生',list(bonds,'l')):'')+'<div class="hint">冷却按初始修为、一阶常招显示。游戏内数值随心法、领招和境界变化。</div>'
+          (bonds.length?band('能触发的相生',list(bonds,'l')):'')+'<div class="hint">这里显示一阶常招的初始冷却。进游戏后按 I 看实际冷却。</div>'
  }
- if(tab==='t')return band('同组三宝',list(x.members))+band('两件合招','<p>收齐两件，任一件领招。组内法宝增伤 32%，基础合招间隔 5.80 秒。</p>')+band('三件齐聚','<p>组内法宝增伤 61%，基础合招间隔缩至 3.52 秒。更换领招不会丢失同组增伤。</p>')+band('五阶余势','<p>每四次常招尝试追加合击。至少持有同组两件，无需领招。同组额外合击间隔三秒。</p>')
- return band('这一侧选一件',list(x.a))+band(x.b.length?'另一侧选一件':'另一侧借水势',x.b.length?list(x.b):'<p>踩入浅水或河面，让冰系法宝冻住过路妖兽。</p>')+band('触发时机','<p>'+x.hint+'。</p>')+'<p class="hint">满足条件时自动触发，无需领招。持有搭配后，可在游戏的相生谱悬停查看战况。</p>'
+ if(tab==='t')return band('同组法宝',list(x.members))+band('两件合招','<p>同组两件增伤 32%。把其中一件设为领招，基础合招间隔为 5.80 秒。</p>')+band('三件齐聚','<p>三件都增伤 61%，基础合招间隔缩短至 3.52 秒。更换领招后，同组增伤保留。</p>')+band('五阶追加合招','<p>同组凑两件后，五阶法宝每出 4 次常招可多合招一次。无需领招，同组冷却 3 秒。</p>')
+ return band('这一侧选一件',list(x.a))+band(x.b.length?'另一侧选一件':'走进水里',x.b.length?list(x.b):'<p>走进浅水或河道，就能冻住路过的走兽。</p>')+band('触发时机','<p>'+x.hint+'。</p>')+'<p class="hint">相生不需要领招。游戏中按 K，鼠标停在招名上就能看触发进度。</p>'
 }
 function show(id,scroll=false){
  const x=tables[tab][id];if(!x)return
  chosen=id
- const tag=tab==='r'?x.role:tab==='t'?'同组合招':'相生 · '+x.cd+' 秒间隔'
+ const tag=tab==='r'?x.role:tab==='t'?'合招':'相生 · '+x.cd+' 秒间隔'
  const lead=tab==='r'?x.act+'。常招冷却 '+x.cool+' 秒。':tab==='t'?x.tip+'。':x.trigger+'。'
  const art=tab==='r'?'<button id="zoom" title="看原图" aria-label="查看原图">'+img(id)+'</button>':miniature(x)
  const tryOne=tab==='r'?'<button id="try">'+(owned(id)?'看试配':'试配 ＋')+'</button>':''
@@ -177,7 +177,7 @@ function redrawPlan(){
  const groupList=complete.map(({team,n})=>{
    const damage=Math.round((catalog.factors[n]-1)*100)
    const gap=catalog.duration[n-2].toFixed(2)
-   return link('t',team.id,team.name+'　'+n+' / 3','组内增伤 '+damage+'%　·　领招合击 '+gap+' 秒')
+   return link('t',team.id,team.name+'　'+n+' / 3','同组增伤 '+damage+'%　·　合招间隔 '+gap+' 秒')
  }).join('')
  const activeList=active.map(x=>link('l',x.id,x.name+'　'+x.cd+' 秒',x.hint)).join('')
  const suggestions=missing.map(({id,gains})=>'<div class="gain">'+toggle(id,false)+'<small>'+gains.join('、')+'</small></div>').join('')
@@ -185,7 +185,7 @@ function redrawPlan(){
  const controls='<button id="reset" class="pill"'+(hand.size?'':' disabled')+'>清空</button>'
  const header='<div class="topline"><h2>试配</h2>'+controls+'</div>'
  const summary='<p class="totals" id="plan-line" role="status">已选 '+hand.size+' 件　·　'+complete.length+' 组合招　·　'+active.length+' 种相生</p>'
- const help='<p class="intro-plan">点法宝加入，重选移出。试配只留在本页。合招需同组领招，相生看命中时机与地形。</p>'
+ const help='<p class="intro-plan">点法宝加入，再点一次移除。试配不影响游戏。合招需要同组领招，相生看招式和地形。</p>'
  const demos=examples.map(([name,ids],i)=>'<button class="demo" data-sample="'+i+'"><span class="sample-pics">'+ids.map(img).join('')+'</span><strong>'+name+'</strong><small>'+joinIds(ids)+'</small></button>').join('')
  const intro=band('先试三件','<div class="examples">'+demos+'</div>')
  let info=header+summary+help
@@ -194,7 +194,7 @@ function redrawPlan(){
    if(groupList)info+=band('可合招',groupList)
    if(activeList)info+=band('可相生',activeList)
    if(suggestions)info+=band('再添一件',suggestions,'点 ＋ 试一试')
-   if(!missing.length&&hand.size<tables.r.length)info+='<div class="hint">已选法宝可以配出的招式都齐了。继续选别的法宝，还能再试一组。</div>'
+   if(!missing.length&&hand.size<tables.r.length)info+='<div class="hint">这套法宝能配出的招式都齐了。再选一件试试。</div>'
  }else info+=intro
  panel.innerHTML=info
  panel.scrollTop=0
@@ -243,7 +243,7 @@ function draw(){
    redrawPlan()
    return
  }
- if(!shown.length){$('sheet').innerHTML='<h2>未找到</h2><p class="hint">试试法宝全名、招式名或一个字。</p>';box.innerHTML='<p class="empty">没有匹配的条目，换个词试试。</p>';return}
+ if(!shown.length){$('sheet').innerHTML='<h2>未找到</h2><p class="hint">试试法宝名、招式名，或其中一个字。</p>';box.innerHTML='<p class="empty">没有匹配的条目，换个词试试。</p>';return}
  if(!shown.includes(chosen))chosen=shown[0]
  show(chosen,true)
 }

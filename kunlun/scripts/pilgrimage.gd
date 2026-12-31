@@ -50,12 +50,12 @@ func enterable(b)->bool:
 func offer_text(b)->String:
 	if active:return ("斩将 %d / 3"%stage if selection==0 else "守泉 %.1f / 6 秒"%progress)+"　余 %d 秒"%ceili(waiting)
 	if over:return result
-	if not available(b):return "山路已闭"
-	if b.trial>=0:return "试炼结束后可入"
-	if b.blockade.mode>=0:return "躲过险阵后可入"
+	if not available(b):return "暂时不能进入"
+	if b.trial>=0:return "等试炼结束"
+	if b.blockade.mode>=0:return "躲过这波攻击再进"
 	if b.chap_time<=3.6:return "等山门开启"
-	if not enterable(b):return "下一场试炼后可入"
-	return "择一，停留片刻接下"
+	if not enterable(b):return "下次试炼结束后再进"
+	return "二选一，站进圈里稍等"
 
 func message():
 	if selection==0:
@@ -75,7 +75,7 @@ func begin(b,i:int):
 	start_skill=b.terrain_hits
 	start_dodge=b.ripostes
 	wounds=b.hurt_frame
-	b.notify("圈内斩三将　·　借势或反斩一次" if not i else "守灵泉　·　受伤退一秒",1.51)
+	b.notify("圈内斩三将　·　借势或反斩一次" if not i else "守灵泉　·　受伤扣 1 秒",1.51)
 	b.sounds.append("gift")
 	if not i:summon(b)
 
@@ -96,7 +96,7 @@ func grant(b):
 		var before=b.hp
 		b.heal(16.)
 		reserve_hit=b.protections==0
-		result="灵泉　·　气血 +%d"%roundi(b.hp-before)+("　护体一次" if reserve_hit else "　两次回锋挡羽")
+		result="灵泉　·　气血 +%d"%roundi(b.hp-before)+("　护体一次" if reserve_hit else "　接下来两次回锋可挡飞羽")
 	else:
 		var kit=b.kit
 		var goal=-1
@@ -126,7 +126,7 @@ func end(b,success:bool):
 	if rival!=null:rival.elite_mark=false
 	rival=null
 	if success:grant(b)
-	else:result=NAMES[selection]+"　·　时辰已过"
+	else:result=NAMES[selection]+"　·　时间到"
 	b.notify(result,1.81)
 
 func tick(b,dt:float):
@@ -144,7 +144,7 @@ func tick(b,dt:float):
 			return
 		if not prompted and b.chap_time>=5.86 and b.message_left<.01:
 			prompted=true
-			b.notify("战帖补宝　·　灵泉护身　·　地图择路",2.74)
+			b.notify("战帖拿法宝，灵泉能回血　·　打开地图二选一",2.74)
 		hover=-1
 		for i in 2:
 			if b.p.distance_squared_to(spots[i])<7.18:
@@ -165,7 +165,7 @@ func tick(b,dt:float):
 		if rival!=null and not rival.alive:
 			if rival.hp<=0:
 				if b.p.distance_squared_to(spots[0])<33.64:stage+=1
-				else:b.notify("回到金圈内，斩将才作数",1.32)
+				else:b.notify("回到金圈里，斩将才算数",1.32)
 			rival=null
 			turn=.877
 		if stage>=3:

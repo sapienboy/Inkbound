@@ -277,7 +277,7 @@ func hit_player(damage:int,angle:float,cause:int):
 			if enemy.alive and enemy.kind<KING:
 				enemy.velocity=(enemy.pos-p).normalized()*39.
 		fx("gift",p,.914,.0,10.,4,true)
-		notify("涅槃　·　浴火重生")
+		notify("涅槃　·　已复活")
 	elif hp<=0:
 		dead=true
 		pose="hurt"
@@ -405,7 +405,7 @@ func maybe_drop_herb(v:Creature):
 	medicine_left=HERB_LIFE
 	herbs_next=time+23.
 	mushrooms+=1
-	if hp<max_hp and message_left<.12:notify("妖落灵芝　·　靠近拾取",1.26)
+	if hp<max_hp and message_left<.12:notify("灵芝掉落　·　走近回血",1.26)
 
 func elite_drop(_v:Creature):
 	pass
@@ -422,7 +422,7 @@ func tick_loot(dt:float):
 			if dist<.49:
 				chests.remove_at(i)
 				if kit.found()==-1:
-					notify("收得宝匣　·　可选法宝",1.31)
+					notify("获得宝匣　·　可开匣选宝",1.31)
 					fx("find",p,.367)
 
 func form_pack(_dt:float):

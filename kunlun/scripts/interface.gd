@@ -192,19 +192,19 @@ func title():
 	ink_band(Rect2(r.position+Vector2(4.,6.),r.size),Color(DEEP,.738))
 	ink_band(r,Color("c33f20") if over else VERMILION)
 	bevel(r.grow(-12.),Color.TRANSPARENT,Color(GOLD,.885),8.,1.55)
-	stamp(249.,550.,"再入山门" if not g.milestone.is_empty() else "拔剑入山",56,Color.WHITE if over else SHELL,0.,BRUSH)
+	stamp(249.,550.,"继续上局" if not g.milestone.is_empty() else "拔剑入山",56,Color.WHITE if over else SHELL,0.,BRUSH)
 	var cx=393. if over else 386.
 	flourish(Vector2(cx,551),Vector2(cx+64.,551),PALE,4.44)
 	flourish(Vector2(cx-3.,537),Vector2(cx+10.,564),GOLD,3.12)
 	stroke_line(cx-18.,551.,cx+2.,551.,PALE,3.)
 	inlay(Vector2(cx-17,551),4.1,GOLD)
 	if g.milestone.is_empty():
-		var line="剑枪掌符　·　五十四件法宝　·　约三十分钟"
+		var line="剑枪掌符　·　54 件法宝　·　一局约 30 分钟"
 		if g.easy:line="拖动走位　·　点按瞬步　·　自动出招" if touch else "WASD 走位　·　空格瞬步　·　自动出招"
 		draw_label(Vector2(108.,645.),line,26,Color("f3e9ca"),false,FONT,Color(DEEP,.68),551.)
 	else:
 		var data=g.milestone.battle
-		text(108.,644.,"续闯"+Gear.Road.CHAPTERS[data.chapter]+"　·　"+time_text(data.time)+"　·　法宝 %d 件"%g.milestone.kit.picked.size(),26,PALE,524.)
+		text(108.,644.,"上次进度　"+Gear.Road.CHAPTERS[data.chapter]+"　·　"+time_text(data.time)+"　·　法宝 %d 件"%g.milestone.kit.picked.size(),26,PALE,524.)
 		var start=Rect2(496.,498.,177.,94.)
 		var lit=keybox(start,"newrun")
 		ink_band(start,VERMILION if lit else Color(INK,.861))
@@ -438,7 +438,7 @@ func vitals():
 		stamp(254.,125.,("" if touch else "H  ")+"心法 ×"+str(k.pending),23,SHELL,132.)
 		inlay(Vector2(314.,102.),4.3,BLUE)
 	elif cmd or grab:
-		draw_label(Vector2(294.,125.),"%d 斩   探境 %d/7"%[b.kills,k.visits.size()],22,SHELL,true,FONT,INK)
+		draw_label(Vector2(294.,125.),"%d 斩   地标 %d/7"%[b.kills,k.visits.size()],22,SHELL,true,FONT,INK)
 	streak.show(self,Vector2(32.,239.))
 	if b.chain>=3 and not b.ended:notes.area(Rect2(15.,178.,streak.script_size(str(b.chain).length())*.548*str(b.chain).length()+91.,102.),"连斩")
 	if b.weave.title_time>0. and b.weave.last>=0:
@@ -454,7 +454,7 @@ func clockline():
 	var live=b.boss!=null and b.boss.hp>0
 	var caption=b.boss_name+(" · 暴怒" if b.boss_enraged else "") if live else b.chapter_text
 	var soon=not live and b.remaining<=20.
-	var info="王临 "+str(ceili(b.remaining))+"秒" if soon else time_text(b.time)
+	var info="妖王 "+str(ceili(b.remaining))+" 秒后到" if soon else time_text(b.time)
 	if b.patrol_live:
 		info="巡山 %d秒"%ceili(b.Patrol.left(b))
 		soon=b.Patrol.left(b)<=5.
@@ -484,12 +484,12 @@ func topbar():
 	var pct=.0
 	if b.breach_live:
 		action="断招  ·  "+("单放或反斩" if not busy and b.energy>=k.cost else "瞬步反斩")
-		if g.easy:action="迎招瞬步　·　反斩"
+		if g.easy:action="快命中时瞬步反斩"
 		pct=b.breach_window/1.134
 	elif b.pursuit_ready:
-		action="断招　·　追剑" if g.easy else "点追剑" if touch else "空格  ·  追剑"
+		action="已断招　·　自动追剑" if g.easy else "点追剑" if touch else "空格  ·  追剑"
 		pct=(b.stagger_until-b.time)/(b.STAGGER+.392)
-	elif b.staggered:action="破绽已开"
+	elif b.staggered:action="妖王露出破绽"
 	elif b.pack.opportunity>=0:
 		action="点瞬步破阵" if touch else "空格瞬步　·　破阵反斩" if g.easy else "Shift 瞬步　·　破阵反斩"
 	elif b.pack.reward_left>.0:
@@ -497,7 +497,7 @@ func topbar():
 	elif b.pack.caption>.0 and b.pack.mode>=0:
 		action=b.pack.NAMES[b.pack.mode]+"　·　"+b.pack.HINT[b.pack.mode]
 	elif b.tide.waiting>.0:
-		action="入内圈拔剑　·　圈内反斩多两秒，得灵砂"
+		action="进内圈拔剑　·　圈内反斩多 2 秒，得 1 粒灵砂"
 		pct=b.tide.waiting/b.tide.LINGER
 	elif b.tide.active>.0:
 		action="剑潮 · "+b.tide.TITLES[b.tide.mode]+("　灵砂 +1" if b.tide.perfect and b.tide.elapsed<1.6 else "")+"　%d 秒"%ceili(b.tide.active)
@@ -522,7 +522,7 @@ func topbar():
 	var detour=b.byway
 	if detour.active or b.trial>=0:
 		var top=detour.message() if detour.active else b.EVENTS[b.trial]+"    "+b.trial_readout()+"   "+str(ceili(b.trial_timer))+"秒"
-		var bottom=(("圈内斩将" if detour.proof else "圈内斩将并借势或反斩一次") if detour.selection==0 else "受伤退一秒，离开暂停") if detour.active else b.EVENT_HELP[b.trial]
+		var bottom=(("圈内斩将" if detour.proof else "圈内斩将，借势或反斩一次") if detour.selection==0 else "受伤扣 1 秒，离开泉水暂停计时") if detour.active else b.EVENT_HELP[b.trial]
 		notes.area(Rect2(1215.,108.,366.,80.),("战帖" if detour.selection==0 else "灵泉") if detour.active else "试炼")
 		ink_band(Rect2(1215.,108.,366.,80.),Color(DEEP,.801))
 		stamp(1399.,132.,top,23,PALE,328.)
@@ -530,11 +530,11 @@ func topbar():
 	if busy:Cadence.technique(self)
 	elif b.time>4.68 and Cadence.end_mark(self):return
 	elif k.boxes>0 and k.discovered==1 and b.time<17.:
-		draw_label(Vector2(800,855),"点左上角开匣　·　稍后再选也会保留" if touch else "按 B 开匣　·　按 H 选心法　·　可稍后再选",24,PALE,true,FONT,INK)
+		draw_label(Vector2(800,855),"点左上角开匣，也可以稍后再选" if touch else "B 开匣　·　H 选心法　·　可以稍后再选",24,PALE,true,FONT,INK)
 	elif b.time<4.68:
-		var hint="拖动移动　点左上角换招　满气放绝式" if touch else "WASD 移动　Shift 瞬步　Q 换招　E 单放　空格齐鸣"
+		var hint="拖动走位　·　点左上角换招　·　满气可齐鸣" if touch else "WASD 移动　Shift 瞬步　Q 换招　E 单放　空格齐鸣"
 		if g.easy:hint="拖动走位　·　右下瞬步" if touch else "WASD 或方向键走位　·　空格瞬步"
-		if not touch:hint+="　·　悬停看招式"
+		if not touch:hint+="　·　鼠标停在招式名上看说明"
 		draw_label(Vector2(800,864),hint,23,SHELL,true,FONT,Color(DEEP,.939))
 
 const Hunts=preload("res://scripts/ridge.gd")
@@ -596,7 +596,7 @@ func ridge_hud():
 		Charm.charm(self,Vector2(616.,167.),26.,i)
 		text(651.,158.,Hunts.NAMES[i],25,PALE,145.)
 		var edge=Hunts.FENCE-b.p.distance_to(h.shrine)
-		var move="离圈撤离  %d丈"%ceili(edge) if edge<4. else Hunts.MOVES[i] if h.warning else "蓄势"
+		var move="距圈边 %d 丈"%ceili(edge) if edge<4. else Hunts.MOVES[i] if h.warning else "蓄势"
 		stamp(888.,159.,move,22,Color("ff9971") if h.warning or edge<4. else DIM,185.)
 		solid(651.,179.,335.,6.,SLATE)
 		solid(651.,179.,335.*clampf(float(v.hp)/v.max_hp,.0,1.),6.,GOLD)
@@ -604,7 +604,7 @@ func ridge_hud():
 	var id=h.near(b)
 	if id<0:return
 	option(Rect2(605.,693.,390.,70.),"challenge",("" if touch else "F  ")+"挑战 · "+Hunts.NAMES[id],true,-1,true,28)
-	draw_label(Vector2(800.,792.),"可绕行　·　离开金圈即可撤退",23,SHELL,true,FONT,INK)
+	draw_label(Vector2(800.,792.),"可绕过　·　离开金圈就能撤退",23,SHELL,true,FONT,INK)
 
 func ridge_pins(pins:Array):
 	var h=b.ridge
@@ -622,12 +622,12 @@ func ridge_pins(pins:Array):
 
 func ridge_hint(j:int)->String:
 	var h=b.ridge
-	if h.owns(j):return "已装备，本局一直生效"
-	if h.won(j):return "靠近宝物即可拾取"
-	if h.choice==j:return "正在交手，离开金圈可撤"
-	if b.patrol_live:return "巡山战结束后，本关仍可挑战"
-	if b.boss or b.remaining<15.:return "守关王将至，下一关可再来" if not b.boss else "先过守关王，下一关可再来"
-	return "自行挑战，离开金圈可撤" if touch else "到场按 F 挑战，离开金圈可撤"
+	if h.owns(j):return "已获得，本局有效"
+	if h.won(j):return "走近拾取灵宝"
+	if h.choice==j:return "正在交手，出圈可撤退"
+	if b.patrol_live:return "巡山王离开后，本关仍可挑战"
+	if b.boss or b.remaining<15.:return "守关王快到了，下关可再来" if not b.boss else "打败守关王，下关可再来"
+	return "走近后点「挑战」，出圈可撤退" if touch else "走近按 F 挑战，出圈可撤退"
 
 func ridge_panel():
 	var h=b.ridge
@@ -641,7 +641,7 @@ func ridge_panel():
 		var y=zone.get_center().y
 		Charm.charm(self,Vector2(986.,y),26.,i)
 		text(1026.,y,Hunts.NAMES[i],26,SHELL if lit else INK,158.)
-		var status="已入手" if h.owns(i) else "待拾取" if h.won(i) else "交手中" if h.choice==i else Hunts.Land.WATCH[i]
+		var status="已获得" if h.owns(i) else "待拾取" if h.won(i) else "战斗中" if h.choice==i else Hunts.Land.WATCH[i]
 		stamp(1271.,y,status,22,PALE if lit else SLATE,120.)
 		if h.focus==i:inlay(Vector2(1364.,y),8.,VERMILION if not lit else GOLD)
 	notes.area(Rect2(943.,414.,474.,125.),"精英",j)
@@ -679,7 +679,7 @@ func battlefield():
 			if trip.spots[i].distance_to(b.p)>12.:continue
 			var spot=stage_ref.project(trip.spots[i])
 			if not Rect2(142.,244.,1296.,524.).has_point(spot):continue
-			var cap="战帖 · 斩三将补宝" if i==0 else "灵泉 · 守六秒护体"
+			var cap="战帖 · 斩三将拿法宝" if i==0 else "灵泉 · 守 6 秒回血"
 			if trip.hover==i:cap=trip.offer_text(b)
 			occupied.append(Rect2(spot-Vector2(193.,102.),Vector2(386.,40.)))
 			draw_label(spot-Vector2(0.,87.),cap,23,INK,true,FONT,Color(SHELL,.953))
@@ -824,11 +824,11 @@ func talent(at:Vector2,k:int,boon:bool,span:float):
 func easy_guide():
 	var q=board("简易操作",1168.,716.)
 	manual_link(1103.,q.y+47.)
-	stamp(800.,q.y+146.,"走位躲招，满气自动放绝式。",32,VERMILION)
+	stamp(800.,q.y+146.,"你来走位和瞬步，角色自动出招。",32,VERMILION)
 	var cards=[
-		["走位","在战场空白处拖动。" if touch else "WASD、方向键或按住左键移动。","剑、枪、掌、符随敌变招。"],
-		["瞬步","点右下角瞬步。" if touch else "按空格或点右键，向前闪避。","掠过冰面、竹林和水面会自动回锋。"],
-		["选宝","点左上角开匣或选心法。宝匣可换一批或指定升阶。" if touch else "B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。","同组凑两件，把其中一件设为领招，便会自动合招。"]]
+		["走位","在战场空白处拖动。" if touch else "用 WASD、方向键或按住鼠标左键移动。","角色会按敌人的位置换用剑、枪、掌、符。"],
+		["瞬步","点右下角的「瞬步」。" if touch else "按空格或点鼠标右键闪避。","快被打中时闪避，落地会自动反斩。"],
+		["选宝","点左上角开匣或选心法。选重复的法宝能升阶。" if touch else "B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。","同组凑两件，把其中一件设为领招。遇敌时自动合招。"]]
 	for i in 3:
 		var y=q.y+235.+i*104.
 		var x=415.
@@ -837,8 +837,8 @@ func easy_guide():
 		text(501.,y-20.,cards[i][1],29,INK,777.)
 		text(501.,y+21.,cards[i][2],24,SLATE,779.)
 		if i!=2:stroke_line(339.,y+52.,1261.,y+52.,Color(DARK_GOLD,.329))
-	stamp(800.,q.y+510.,"靠近金剑可引六秒剑潮。在金色虚圈内反斩，可引八秒剑潮，另得一粒灵砂。",24,GRAY,958.)
-	var hint="点血条查属性。地图上点金印找精英，靠近后可自行挑战。" if touch else "C 查属性　·　K 看相生谱　·　M 看图　·　到金印处按 F 挑战精英"
+	stamp(800.,q.y+510.,"靠近金剑，剑潮持续 6 秒。圈内反斩可延长到 8 秒，再得 1 粒灵砂。",24,GRAY,958.)
+	var hint="点血条看属性。点地图上的金印找精英，走近后点「挑战」。" if touch else "C 看属性　·　K 查相生　·　M 看地图　·　到金印处按 F 挑战精英"
 	stamp(800.,q.y+550.,hint,24,VERMILION,1012.)
 	row([["see" if b else "close","返回法宝" if b else "返回",true]],q.y+585.,225.)
 
@@ -849,7 +849,7 @@ func choice_hover(rect:Rect2,id:String,i:int)->bool:
 	return over
 
 func choice_tip()->String:
-	return "左右选择　·　空格确认" if g.easy else "点选或按 1 至 3"
+	return "左右键选择　·　空格确认" if g.easy else "点选或按 1 至 3"
 
 # Leave the main pause controls in place as the two counters empty.
 # The two seals share their colours and shortcuts with the live HUD.
@@ -868,22 +868,22 @@ func paused_reward(x:float,chest:bool,count:int):
 func tiles(gear:bool):
 	var k=b.kit
 	var gold=gear and k.golden()
-	var q=board("金匣" if gold else "开匣" if gear else "领悟",1264,732)
+	var q=board("金匣" if gold else "开匣" if gear else "选心法",1264,732)
 	manual_link(265.,q.y+46.)
 	var setlist=k.reserve if gear else k.insight
 	var back="返回暂停" if g.reward_return=="pause" else "稍后再选"
-	var summary="%s · 第 %d 级　　待选心法 × %d　　选一门，立即生效"%[k.realm_title,k.grade,k.pending]
+	var summary="%s · %d 级　　还能选 %d 次　　心法立即生效"%[k.realm_title,k.grade,k.pending]
 	if gear:
-		summary="宝匣 × %d　　灵砂 × %d　　同名升阶，最高五阶"%[k.boxes,k.dust]
+		summary="宝匣 × %d　　灵砂 × %d　　重复选同一件可升阶，最高五阶"%[k.boxes,k.dust]
 		if gold:
-			summary="本匣升两阶，至多五阶　·　只升一阶时另得 1 灵砂　　灵砂 × %d"%k.dust
+			summary="一次升两阶，最高五阶　·　只升一阶补 1 粒灵砂　　灵砂 × %d"%k.dust
 			for side in [-1.,1.]:
 				var x=800.+side*202.
 				inlay(Vector2(x,q.y+75.),9.2,GOLD)
 				inlay(Vector2(x,q.y+75.),4.7,VERMILION)
 		elif not touch and k.seek_id<0:summary+="　　← → 选择　空格确认"
 		if k.seek_id>=0:
-			summary+="　　寻宝 · "+Gear.SHORT[k.seek_id]+(" 已在匣中，换批保留" if k.seek_ready() else " · 余 %d 匣"%k.seek_left)
+			summary+="　　寻宝 · "+Gear.SHORT[k.seek_id]+(" 已在匣中，换一批会保留" if k.seek_ready() else " · 最多再开 %d 匣"%k.seek_left)
 		option(Rect2(1128.,q.y+46.,199.,58.),"lineage","相生谱" if touch else "相生谱 K",false,-1,true,25)
 	stamp(800.,q.y+139.,summary,26,SLATE,1140.)
 	for i in setlist.size():
@@ -924,7 +924,7 @@ func tiles(gear:bool):
 				next=k.Links.TITLES[linked[0]]+"　·　"+k.Links.QUICK[linked[0]]
 			if gold:
 				var gift="　·　灵砂 +1" if final_tier==level+1 else ""
-				next=("直得" if level==0 else "升至")+Gear.GRADES[final_tier]+gift+("　·　"+k.Links.TITLES[linked[0]] if linked else "")
+				next=("获得" if level==0 else "升至")+Gear.GRADES[final_tier]+gift+("　·　"+k.Links.TITLES[linked[0]] if linked else "")
 				flourish(Vector2(cx-129.,r.position.y+5.),Vector2(cx+129.,r.position.y+5.),GOLD,3.4)
 			var teach=next.left(2) if next.begins_with("绝式") or next.begins_with("合招") else "三宝齐" if next.begins_with("三宝齐") else ""
 			stamp(cx,p.y+157.,next,25,VERMILION,308.,FONT,teach)
@@ -947,7 +947,7 @@ func tiles(gear:bool):
 			notes.area(Rect2(cx-159.,r.position.y+11.,318.,216.),"心法",id,12)
 			var tier=k.learned.count(id)+1
 			if entry[4]>1:
-				stamp(cx,p.y+156.,"领悟第二重" if tier==2 else "可叠两重",24,VERMILION,264.)
+				stamp(cx,p.y+156.,"升到第二重" if tier==2 else "可选两次",24,VERMILION,264.)
 			else:
 				inlay(p+Vector2(0,154),5.,VERMILION)
 				for side in [-1.,1.]:flourish(p+Vector2(side*11.,154.),p+Vector2(side*99.,154.),DARK_GOLD,1.44)
@@ -956,9 +956,9 @@ func tiles(gear:bool):
 	if gear:
 		var y=q.y+605.
 		option(Rect2(233.,y,202.,71.),"later",back,false,-1,true,25)
-		option(Rect2(453.,y,315.,71.),"reroll",("R  " if not touch else "")+"换一批 · 1 灵砂",true,-1,k.can_refresh(),25)
-		option(Rect2(785.,y,342.,71.),"forge",("F  " if not touch else "")+"指定升阶 · 2 灵砂",false,-1,k.ready_to_refine(),25)
-		option(Rect2(1146.,y,216.,71.),"see","查看法宝" if k.seek_id>=0 or k.seek_chapter==b.chapter else "法宝 · 寻宝",false,-1,true,25)
+		option(Rect2(453.,y,315.,71.),"reroll",("R  " if not touch else "")+"换一批 · 1 粒灵砂",true,-1,k.can_refresh(),25)
+		option(Rect2(785.,y,342.,71.),"forge",("F  " if not touch else "")+"指定升阶 · 2 粒灵砂",false,-1,k.ready_to_refine(),25)
+		option(Rect2(1146.,y,216.,71.),"see","查看法宝" if k.seek_id>=0 or k.seek_chapter==b.chapter else "查看法宝 · 寻宝",false,-1,true,25)
 	else:
 		var controls=[["later",back]]
 		if k.boxes:controls.append(["box",("" if touch else "B  ")+("金匣" if k.golden() else "开匣")+" ×%d"%k.boxes])
@@ -974,9 +974,9 @@ func bag():
 
 func boon_page():
 	var k=b.kit
-	var q=board("破境",1298.,730.)
+	var q=board("选神通",1298.,730.)
 	manual_link(255.,q.y+46.)
-	stamp(800.,q.y+138.,b.boss_name+"已伏诛　·　选一门神通带入下一关，回复 18 点气血",27,SLATE,1090)
+	stamp(800.,q.y+138.,b.boss_name+"已败　·　选一门神通进入下一关，回复 18 点气血",27,SLATE,1090)
 	var section=k.gate
 	for i in 3:
 		var id=Gear.Road.BOON_ORDER[section]*3+i
@@ -1081,24 +1081,24 @@ func map_page():
 		var name_=b.ridge.title(h_focus)
 		stamp(x,263.,name_+"　·　%d 丈"%roundi(b.p.distance_to(b.ridge.destination(h_focus))),38,INK,431.,BRUSH)
 		Charm.grain(self,Vector2(x,369.),63.)
-		stamp(x,473.,"靠近驿台，拾取两粒灵砂",26,VERMILION,440.)
-		stamp(x,533.,"开匣时，花一粒灵砂可换一批",24,SLATE,428.)
-		stamp(x,581.,"花两粒可指定已有法宝升阶",24,SLATE,428.)
+		stamp(x,473.,"走近驿台，拾取 2 粒灵砂",26,VERMILION,440.)
+		stamp(x,533.,"开匣时，花 1 粒灵砂换一批",24,SLATE,428.)
+		stamp(x,581.,"花 2 粒给已有法宝指定升阶",24,SLATE,428.)
 		stamp(x,664.,"已指路　·　再点取消",24,VERMILION,428.)
 		row([["mapback","收起地图",true]],q.y+687.,232.)
 		return
-	var cap=path.NAMES[aim] if aim>=0 else b.world.names[pin] if pin>0 else "七处已探明"
+	var cap=path.NAMES[aim] if aim>=0 else b.world.names[pin] if pin>0 else "已探明全部 7 处地标"
 	stamp(x,221.,cap+(" · %d 丈"%roundi(b.p.distance_to(destination)) if destination!=b.p else ""),37,INK,423.)
 	if aim>=0:
-		stamp(x,283.,"金圈内连斩三将" if aim==0 else "守泉六秒，受伤倒退一秒",25,VERMILION,422.)
-		stamp(x,324.,"还须在圈中借势或反斩一次" if aim==0 else "气血 +16，无金身时护体一次",23,SLATE,422.)
-		stamp(x,362.,"补领招同组法宝，优先补缺件" if aim==0 else "护体仅在本关有效",22,SLATE,417.)
+		stamp(x,283.,"金圈内连斩三将" if aim==0 else "守泉 6 秒，受伤扣 1 秒",25,VERMILION,422.)
+		stamp(x,324.,"圈内借势或反斩一次" if aim==0 else "气血 +16，无金身时护体一次",23,SLATE,422.)
+		stamp(x,362.,"优先给领招同组缺少的法宝" if aim==0 else "护体仅在本关有效",22,SLATE,417.)
 	elif pin>0:
 		stamp(x,284.,b.world.GIFTS[pin],26,VERMILION,421.)
-		stamp(x,324.,"可得"+Gear.NAMES[Gear.TREASURES[pin]] if pin in [1,3,5,7] else "随机炼宝一阶",24,SLATE,415.)
-		stamp(x,363.,"妖王提前两秒现身" if not b.boss else b.boss_name+"已现身",23,SLATE,396.)
+		stamp(x,324.,"可得"+Gear.NAMES[Gear.TREASURES[pin]] if pin in [1,3,5,7] else "随机给一件法宝升一阶",24,SLATE,415.)
+		stamp(x,363.,"守关王提前 2 秒出现" if not b.boss else b.boss_name+"已现身",23,SLATE,396.)
 	else:
-		stamp(x,291.,"桥面可借镇山，林间可借斩竹",24,SLATE,420.)
+		stamp(x,291.,"桥上能用镇山，林中能用斩竹",24,SLATE,420.)
 		stamp(x,339.,"瞬步掠过，自动回锋" if g.easy else "瞬步掠过，按 E 回锋",24,VERMILION,410.)
 	stroke_line(958.,397.,1387.,397.,Color(SLATE,.285))
 	if show:
@@ -1117,7 +1117,7 @@ func map_page():
 	elif path.over:
 		stamp(x,456.,path.result,25,VERMILION,412.)
 		stamp(x,523.,("回锋追敌" if path.selection==0 else "回锋挡羽")+" · 剩余 %d 次"%path.bonuses if path.won else "此地山路已闭",25,SLATE,422.)
-		if path.reserve_hit:stamp(x,589.,"灵泉护体尚在",24,SLATE,421.)
+		if path.reserve_hit:stamp(x,589.,"灵泉还能挡一次伤",24,SLATE,421.)
 	else:
 		stamp(x,458.,"点地名指路，点金印看精英",25,SLATE,411.)
 		var echo=["冰面裂冰，林间斩竹","林中斩竹，水中走雷","林间枫火，水中走雷","步入水面，借水走雷","台上镇山，水中走雷","山道返锋，冰面裂冰"][section]
@@ -1150,8 +1150,8 @@ func verdict():
 	var champ=Gear.NAMES[lead] if lead<Gear.BARE else "兵招"
 	stamp(661.,549.,champ,37,INK,219.,BRUSH)
 	stroke_line(787.,527.,787.,572.,Color(DARK_GOLD,.637),1.3)
-	stamp(959.,548.,"伤害居首　·　斩妖 %d"%b.downed_by[lead],25,VERMILION,320.)
-	var msg="法宝与心法随身，下一劫等你拔剑。" if b.won else ("无尽 %d 劫　·　最高 %d 劫"%[maxi(0,b.victories-6),g.best_endless] if b.endless else b.chapter_text+"　·　看准朱红预警，变向或瞬步避开。")
+	stamp(959.,548.,"伤害最高　·　斩妖 %d"%b.downed_by[lead],25,VERMILION,320.)
+	var msg="继续挑战无尽，保留本局法宝和心法。" if b.won else ("无尽 %d 劫　·　最高 %d 劫"%[maxi(0,b.victories-6),g.best_endless] if b.endless else b.chapter_text+"　·　看地上的红印，转向或瞬步躲开。")
 	if not b.won and not b.endless:
 		var king=b.boss!=null and b.boss.hp>0
 		var fraction=1.-float(b.boss.hp)/b.boss.max_hp if king else b.chap_time/maxf(.01,b.kit.boss_at-b.origin_time)
@@ -1162,7 +1162,7 @@ func verdict():
 		solid(491.,647.,618.*stop,5.,VERMILION)
 		inlay(Vector2(491.+618.*stop,649.5),6.4,DARK_GOLD)
 	else:stamp(800,632,msg,27,SLATE,840.)
-	var buttons=[["statistics","本局战绩"],["retry","同局再战",not b.won],["fresh","另起一局"],["home","回到山门"]]
+	var buttons=[["statistics","本局战绩"],["retry","重打这一局",not b.won],["fresh","另起一局"],["home","回到山门"]]
 	if b.won:buttons.push_front(["endless","再战无尽",true])
 	if g.native_exit:buttons.append(["exit","退出游戏"])
 	row(buttons,683.,181. if buttons.size()>5 else 195.)
@@ -1207,21 +1207,21 @@ func draw_page():
 				stamp(977.,211.,label+" · 本局",28,VERMILION if hard else SLATE,302.)
 				notes.area(rules,"难度",-1,12)
 			else:option(rules,"tempest",label,hard)
-			var controls="走位和瞬步由你掌控，绝式、回锋和追剑自动施展。" if g.easy else "手动出招。Shift 瞬步，E 单放或回锋，空格齐鸣或追剑。"
-			if not g.easy and touch:controls="手动出招。右侧分别点按瞬步、单放和齐鸣。"
+			var controls="你来走位和瞬步，角色自动放绝式、回锋和追剑。" if g.easy else "Shift 瞬步，E 单放或回锋，空格齐鸣或追剑。"
+			if not g.easy and touch:controls="点右侧按钮瞬步、单放或齐鸣。"
 			stamp(800.,265.,controls,23,SLATE,881.)
-			var challenge="天劫中侧翼袭击更频繁，精英结伴，守关王暴怒后多借一招。"
-			challenge+="本局已定。" if b else "仅限新局。"
+			var challenge="天劫下夹击更频繁，精英会结伴，守关王暴怒后多一招。"
+			challenge+="本局不能改。" if b else "只影响新局。"
 			stamp(710.,292.,challenge,21,SLATE,694.)
-			stamp(710.,318.,"三分钟后，部分结伴精英引双重劫雷。第二道截前路，见印换向。",21,VERMILION if hard else GRAY,694.,FONT,"双重劫雷")
+			stamp(710.,318.,"3 分钟后，部分精英会放双重劫雷。看到第二道雷印就换方向。",21,VERMILION if hard else GRAY,694.,FONT,"双重劫雷")
 			notes.area(Rect2(366.,305.,688.,27.),"双重劫雷",-1,12)
-			option(Rect2(1077.,275.,172.,53.),"manual","劫雷拆招",false,-1,true,24)
+			option(Rect2(1077.,275.,172.,53.),"manual","怎么躲雷",false,-1,true,24)
 			stroke_line(437.,335.,1163.,335.,Color(DARK_GOLD,.376))
 			var screen=g.video
 			var dims=screen.field_size
 			var spell=screen.effect_size
 			if screen.mobile:
-				stamp(800.,388.,"横屏游玩，画面随屏幕旋转。",30,INK)
+				stamp(800.,388.,"横屏游玩，竖屏时画面会旋转。",30,INK)
 			else:
 				var buttons=[["quality","场景　流畅" if screen.light else "场景　原生"]]
 				if screen.available:buttons.push_front(["fullscreen","退出全屏　F11" if screen.is_full(get_window()) else "进入全屏　F11"])
@@ -1233,9 +1233,9 @@ func draw_page():
 			stroke_line(437.,508.,1163.,508.,Color(DARK_GOLD,.376))
 			var style=["清晰","华丽","精简"][g.effect_mode]
 			row([["sound",toggle("音效",not g.quiet)],["music",toggle("音乐",not g.no_music)],["effects","特效　"+style,true],["low",toggle("低动效",g.low)]],535.,211.,71.)
-			var tip=["突出兵招和当前绝式，遇险时淡去旁侧刀光","保留更多法宝轨迹和火花，敌招预警仍在最前","收起多余的剑影与碎光，保留出招、命中和预警"][g.effect_mode]
+			var tip=["突出当前招式。危险时淡化周围的刀光。","保留更多轨迹和火花。敌招预警始终在最上层。","减少剑影和火花，保留命中和预警。"][g.effect_mode]
 			stamp(800.,633.,tip,24,SLATE,893.)
-			stamp(676.,671.,"低动效减轻震动和闪光，收起飞溅的血点。",21,GRAY,555.)
+			stamp(676.,671.,"低动效会减轻震动和闪光，关闭血迹飞溅。",21,GRAY,555.)
 			option(Rect2(979.,647.,221.,54.),"blood","血迹　"+["朱砂","水墨","关"][g.blood_style],g.blood_style!=2,-1,true,25)
 			row([["close","返回暂停" if b else "返回",true]],697.,242.,70.)
 		"credits":
@@ -1271,14 +1271,14 @@ func draw_page():
 			board("退出游戏",964.,478.)
 			var line="确认关闭游戏？"
 			if b and not b.ended:
-				if g.milestone.is_empty():line="尚无关间存档，关闭后本局结束。"
-				elif not g.camp_ok:line="本关存档写入失败，关闭后可能失去进度。"
-				else:line="下次可从"+b.chapter_text+"的关口继续，本关进度会重置。"
+				if g.milestone.is_empty():line="还没有过关存档。退出后要从头开始。"
+				elif not g.camp_ok:line="存档失败，退出可能丢失进度。"
+				else:line="下次从"+b.chapter_text+"开头继续，本关要重打。"
 			stamp(800.,429.,line,30,INK,814.)
 			row([["cancel_exit","返回" if touch else "返回  Esc",true],["confirm_exit","确认退出" if touch else "确认退出  回车"]],525.,269.,74.)
 		"retire":
 			q=board("退出本局",856.,494.)
-			stamp(800,436,("离开后可从"+b.chapter_text+"的关口继续，本关进度会重置。") if not g.milestone.is_empty() else "尚无关间存档，退出后本局结束。",29,INK,733.)
+			stamp(800,436,("离开后可从"+b.chapter_text+"开头继续，本关要重打。") if not g.milestone.is_empty() else "还没有过关存档。返回山门后要从头开始。",29,INK,733.)
 			row([["close","继续战斗",true],["home","回到山门"]],551.,242.)
 
 func _draw():

@@ -115,7 +115,7 @@ func turn_attack(method:int):
 	pause_hit(.481,.048)
 	energy=minf(100.,energy+14.)
 	sounds.append("breakseal")
-	notify(["踏险断招　·　追剑","绝式断招　·　追剑","破甲断招　·　伤害提高"][method],1.09)
+	notify(["瞬步断招　·　可追剑","绝式断招　·　可追剑","破甲断招　·　伤害提高"][method],1.09)
 
 func pursue()->bool:
 	if not pursuit_ready:return false

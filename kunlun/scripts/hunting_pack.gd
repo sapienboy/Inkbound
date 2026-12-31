@@ -8,7 +8,7 @@ const MIXED=3
 const GATE=4
 const RELAY=5
 const NAMES=["双狼夹扑","交错飞羽","横列截路","狼鸦合围","双狼锁门","三才连扑"]
-const HINT=["侧移让开交点","穿过羽隙","从两道红线之间穿过","先避狼扑，再躲飞羽","先留中路，再侧让飞羽","三狼依次扑来，斜退或反斩"]
+const HINT=["横移避开交点","从箭雨的空隙穿过","从两道红线之间穿过","先避狼扑，再躲飞羽","先走中间，再侧身躲飞羽","三狼依次扑来，斜退或反斩"]
 const ORDER=[[PINCER,FAN,PINCER,LANES],[LANES,FAN,PINCER,MIXED],[FAN,MIXED,GATE,PINCER],
  [MIXED,PINCER,GATE,LANES],[GATE,MIXED,RELAY,FAN],[RELAY,LANES,GATE,MIXED]]
 const PAY=3

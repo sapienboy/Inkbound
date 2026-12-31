@@ -54,7 +54,7 @@ def build():
                            ('swordplay_atlas','PASS 3172 silk'), ('yao_atlas','PASS 60 illustrations'),
                            ('tempest','PASS tempest pairs'), ('incursion','fixed replays, 60 portraits'), ('patrol_ink','PASS patrol cues'),
                            ('patrol_foley','PASS patrol foley'), ('cut_mix','PASS 10 cut sounds'),
-                           ('ink_response','PASS presentation readback'),
+                           ('ink_response','PASS presentation readback'), ('reader','PASS choice text'),
                            ('duel_relics','issues=[]'),
                            ('hover_guide','PASS ledger hover'), ('command_scope','PASS page input'), ('easy_play','PASS assisted actions'), ('keyboard','PASS desktop'),
                            ('hd_motion','PASS live rig'), ('sight','PASS sight'),
