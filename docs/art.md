@@ -14,6 +14,25 @@
 
 ![竹海里火随扇走，火斩与飞枪交错](press/v021-flame.jpg)
 
+## 法宝从原件到图标
+
+[万宝录](relics.md)里 54 张物品图共用 384 × 384 的透明底图。编号 42 到 53 沿用前一批法宝的灯位、镜头取景和材质。七星灯有七个独立灯盏，虎符的弓背与爪底包金分开塑形，镇海螺沿螺旋开口，锻剑砧的锤头、剑胚和砧面各有受光。旧物与新物并排缩进宝匣时，先认轮廓，再看点翠、玉和金属的分界。战斗特效用的限色零件单独制作，物品图保留边缘透明度和材质过渡。
+
+![旧法宝与十二件新法宝两两对照](press/v021-relics.png)
+
+从左到右每两件一对，左边是旧法宝，右边是本版新器。下方三档小样依次为 97、54、26 像素。对照图用来检查金属反光和轮廓，[金匣内的实际大小](press/v021-seek.png)还要连着卡框、品阶和招式一起看。
+
+`art/icons/constellation.blend` 内有 12 个场景。要从头重建，使用 Blender 4.4.3 的独立后台进程。下列命令在仓库根目录运行，结果写入校样目录。可加 `--only 46 50` 单看虎符和海螺。正式图以每像素 48 次采样和 4 次反弹渲染，进背包前不用二次放大。
+
+```powershell
+blender -b --factory-startup --disable-autoexec -t 2 --python-exit-code 1 -P authoring/constellation_models.py -- --out review/stars --blend
+godot --headless --path kunlun --script ../authoring/bake_constellation_actors.gd -- ../authoring/constellation_actors.svg ../review/stars/constellation_actors.png
+```
+
+`constellation.gd` 记录起手、截羽、扑击、落点与转火。`constellation_ink.gd` 从同一条记录取样，驱动鹰翼、虎爪、蜂翅、潮头和锻器。绝式与合招共用实际命中位置。箭被闸门拦下时，那一面会提前推浪，其余几面仍能挡箭。低动效保留接敌方向和触地瞬间。
+
+![镇海螺在惊雷观推开浪环，靠近剑客的地面和敌人仍可见](press/v021-tide.png)
+
 ## 粒子与预警
 
 `gpu_brush.gd` 在透明特效层里管理两组 `MultiMeshInstance2D`。天气的随机种子只建立一次，顶点着色器根据镜头、天气和战斗时钟安排雨雪、涟漪、飞叶和流萤。每个命中点与地火由独立实例承载，着色器计算碎屑的散射、飞行、下坠与褪色。低动效会关闭环境粒子。
@@ -24,6 +43,8 @@
 
 飞出的雷叉、水浪和劫雷可以先于施法者的倒下留在场上。它们仍须按原定时点预警和结算，绘制时不再索取已经退场的武器位置。对照落点时先用步行，再用瞬步，分别核对血量、护身、反斩、残留箭和伤害类型。
 
+同一区域内大量妖兽同时受击时，`yao_cast.gd` 只调低妖身的闪白。场上不足 28 只，或身边 15 丈内同时后仰的不超过 5 只，强度不变。密度再增加时平滑收敛，保留单次击中的亮锋、击退、破甲、朱印和敌方警示。
+
 ## 战场的三个层次
 
 场地在 Godot 正交相机下绘制。镜头从上方斜看，人物脚底随地形高度起落，桥栏、树干、石座和门柱采用实际碰撞。战场负责远近虚实、地面、光源和天气。高清版的剑客由原模型实时求解手腕、肩肘和脚底。独立的正交镜头按像素网格着色，再把人物放回战场。接地影读取鞋底位置。桌面特效在独立的 2560 × 1440 视口中按真实出招位置绘制，最后绘制预警和界面。
@@ -33,7 +54,7 @@
 | `art/swordplay.blend` | 本版剑客。左右手、护臂、衣领、腰带、剑穗、斗笠、兵器与飘带分开编辑。 |
 | `art/menagerie.blend`、`pacts.blend`、`native.blend`、`ancients.blend`、`wardens.blend` | 妖兽、六位妖王和外环三位守擂精英。烘焙方法及动作时点见[模型说明](actors.md)。 |
 | `art/Inkbound.blend`、`sculpt.blend`、`river.blend`、`districts.blend` | 石桥、山门、雕像、亭阁、竹林、水车、舟船、钟楼和星盘等场景源件。 |
-| `art/icons/items.blend`、`wonders.blend`、`vault.blend`、`stag.blend` | 法宝及其战斗模型。物品栏图与出手动作分别烘焙。 |
+| `art/icons/items.blend`、`wonders.blend`、`vault.blend`、`stag.blend`、`constellation.blend` | 法宝及其战斗模型。物品栏图与出手动作分别烘焙。 |
 | `kunlun/assets/yao/`、`swordplay/`、`gear/` | 透明图集、姿势索引、法宝动作和命中材质。 |
 | `kunlun/assets/seasons/`、`pixels/` | 六境地面、树木、各地建筑、风物与地图。 |
 | `kunlun/assets/court/` | 卷轴内画、28 幅心法与 15 幅神通。 |

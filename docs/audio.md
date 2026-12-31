@@ -8,13 +8,14 @@
 | --- | --- | --- |
 | 刀风、金属、布料、脚步、弓弦、木石等基础声部 | [Leonxlnx / Earshot](https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05) 1.0.0，MIT 许可。固定种子生成，底层素材署名见该版目录与 [Earshot 声明](../kunlun/assets/Earshot-notices.txt) | `authoring/earshot_bank.py` |
 | 武器音色、不同法宝的起手与收招 | 项目自制瞬态、滤波噪声、共振和音高包络，与上述声部混合 | `authoring/foley.py`、`authoring/vault_foley.py`、`authoring/pavilion_mix.py` |
-| 八种相生、剑印显现、拔剑、三种剑潮 | 以滤波噪声、短促冲击与不等距金属泛音分层合成，全部固定种子 | `authoring/accord_foley.py` |
+| 前八种相生、剑印显现、拔剑、三种剑潮 | 以滤波噪声、短促冲击与不等距金属泛音分层合成，全部固定种子 | `authoring/accord_foley.py` |
 | 6 位巡山王的入场、落招 | 原创合成，动作分层与起音按每一位的身体和武器设计 | `authoring/patrol_foley.py` |
-| 164 条短音效 | 处理后的单声道 WAV，含 42 条绝式、24 条法宝常规招式、16 条脚步、12 条妖王出场和其他动作声 | `kunlun/assets/sound/*.wav` |
+| 星阵、灵兽、潮浪与锻器 | 原创常招和绝式各 12 条，另有 8 条相生。以翼振、蜂群、浪沫和锻击等声部合成 | `authoring/constellation_foley.py` |
+| 196 条短音效 | 处理后的单声道 WAV，含 54 条绝式、36 条独立的法宝常招、16 条相生、16 条脚步、12 条妖王出场和其他动作声 | `kunlun/assets/sound/*.wav` |
 | 6 条环境循环 | 山风、竹叶、风火、拍岸水声、檐雨和压低的高山风声 | `kunlun/assets/sound/places/d0.ogg` 至 `d5.ogg` |
 | 3 首器乐配乐 | 用 Sound 为本作生成，整理起落、响度和循环点，按独立曲目使用。参考视频中的音乐、音轨及游戏素材均未放进工程 | `kunlun/assets/sound/score/` |
 
-配乐中，`unseal` 约 53.33 秒，用于入山和较疏的妖潮。`rush` 为 56 秒，用于紧迫的追击。`ascend` 为 60 秒，用于妖王战。同一首曲子在各关复用。旧版通关录像选用连续的 `rush`。0.2 的短片只回放动作和界面音效，方便听清相生与剑潮。发布工程内是可直接使用的 Ogg Vorbis 文件。原始生成会话和私有下载链接不随包分发。
+配乐中，`unseal` 约 53.33 秒，用于入山和较疏的妖潮。`rush` 为 56 秒，用于紧迫的追击。`ascend` 为 60 秒，用于妖王战。同一首曲子在各关复用。旧版通关录像选用连续的 `rush`。0.2 和 0.2.1 的短片只回放动作和界面音效，方便听清出招和命中。发布工程内是可直接使用的 Ogg Vorbis 文件。原始生成会话和私有下载链接不随包分发。
 
 ## 为什么要分声道
 
@@ -36,9 +37,15 @@
 
 `patrol_foley.gd` 在每关实际触发出场和落招，带入受伤、警报、连斩、相生、剑潮等同帧声部，按各自的音量和音高解码复核。十声部重叠的六组峰值均未超过 −4.3 dBFS。此项未混入音乐，未测实物扬声器。
 
+### 四组新法宝
+
+鹰翼先破风，虎啸从落地的低频起来。金蜂追刺带有连续振翅声，传毒时接上短促湿响。潮闸截羽后的三次拨弦与三支弩箭呼应。锻剑砧把锤头击中和金属余震分开，重剑追击时能听到第二道切风。
+
+32 个新增文件均为 24 kHz、16 位单声道，合计 15.348 秒。时长 217 至 830 毫秒，峰值 −8.18 至 −4.88 dBFS，起音最迟 4.21 毫秒。重新生成后逐文件比对一致。全部 196 个短音效合计 107.967 秒。战斗中的声音仍按实际触发、同帧合并和各路音量处理。
+
 ## 复现音效
 
-单独重制 0.2.1 的 12 个音效可用下列命令中的 `patrol_foley.py`，也可用 `--out` 指定校样目录。0.2 的 13 个相生和剑潮音效由 `accord_foley.py` 生成。重制完整音效库还需 SciPy、SoundFile 和上表固定版本的 Earshot。按该版本的依赖清单准备本地环境，确保 `from earshot.make import make` 可导入。从仓库根目录执行下列命令，会重新写入短音效和场景循环。已有的配乐文件保持原样。
+单独重制 0.2.1 的 12 个巡山音效可用 `patrol_foley.py`。重制 32 个新法宝与相生音效可用 `constellation_foley.py`。两者都能用 `--out` 指定校样目录。0.2 的 13 个相生和剑潮音效由 `accord_foley.py` 生成。重制完整音效库还需 SciPy、SoundFile 和上表固定版本的 Earshot。按该版本的依赖清单准备本地环境，确保 `from earshot.make import make` 可导入。从仓库根目录执行下列命令，会重新写入短音效和场景循环。已有的配乐文件保持原样。
 
 ```powershell
 python authoring/earshot_bank.py
@@ -47,6 +54,7 @@ python authoring/vault_foley.py --out review/dry
 python authoring/pavilion_mix.py
 python authoring/accord_foley.py
 python authoring/patrol_foley.py
+python authoring/constellation_foley.py
 godot --headless --path kunlun --import
 godot --headless --path kunlun --script res://tests/soundscape.gd
 godot --headless --path kunlun --script res://tests/vault_audio.gd

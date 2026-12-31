@@ -83,7 +83,7 @@ async function view(browser,width,height,touch){
    await page.mouse.move(...point(18,96))
    await wait()
    const plain=await picture('inventory')
-   for(const [what,x,y] of [['joint',1098,520],['ultimate',1169,405],['leader',1027,732]]){
+   for(const [what,x,y] of [['joint',1098,520],['ultimate',1169,405],['leader',191,638],['seek',1027,732]]){
      await page.mouse.move(...point(x,y))
      await wait()
      const focus=await picture(what)
@@ -115,10 +115,37 @@ async function view(browser,width,height,touch){
    await wait()
    const closed=await picture('glossary-return')
    assert.ok(changes(plain,closed)[1]<700,'return lost inventory page')
+   // This profile has no items. The inventory action is a free search,
+   // while the leader explainer is on the left side of the ledger.
+   await page.keyboard.press('k')
+   await wait()
+   const first=await picture('reactions')
+   assert.ok(changes(closed,first)[1]>4800,'no reaction list')
+   await page.keyboard.press('ArrowRight')
+   await wait()
+   const second=await picture('reactions-next')
+   assert.ok(changes(first,second)[1]>1500,'reaction pages identical')
+   await click(1115,359)
+   await page.mouse.move(...point(18,96))
+   await wait()
+   const tiger=await picture('inspect-tiger')
+   assert.ok(changes(tiger,second)[1]>4800,'recipe did not open inventory')
+   await page.keyboard.press('f')
+   await wait()
+   const marked=await picture('marked')
+   assert.ok(changes(tiger,marked)[1]>670,'missing search mark')
+   await page.keyboard.press('k')
+   await wait()
+   const reopened=await picture('marked-context')
+   assert.ok(changes(second,reopened)[1]<700,'selected item opened the wrong reaction page')
+   await page.keyboard.press('Escape')
+   await wait()
+   const back=await picture('marked-return')
+   assert.ok(changes(marked,back)[1]<520,'return lost search or selected item')
  }
  assert.deepEqual(fail,[])
  await page.close()
- console.log('PASS',kind,width,'manual, difficulty and pointer checks')
+ console.log('PASS',kind,width,'manual, difficulty and pointer checks' + (touch?'':', two reaction pages and a free search'))
 }
 async function run(){
  const browser=await launch()

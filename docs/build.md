@@ -15,6 +15,8 @@
 
 上述脚本在 `kunlun/scripts/`。桌面设置、妖谱与最高纪录写入 `user://kunlun.cfg`。每次破境选完神通，`waystone.gd` 在新关起点写入 `user://inkbound_gate_011.sav`。这份进度保留种子、随机数状态、法宝、心法和关口数值，另记录灵砂、已取驿台、未领宝匣和心法的候选、破阵次数、精英掉落位置和持有的灵宝。0.2 追加了相生、剑潮和金匣的统计。0.2.1 记录当前局的妖潮难度、巡山交手和斩杀次数。旧档按常规续战，原有 36 个妖谱编号保持不变，新条目从 37 开始。续战和同局重试沿用局内难度，山门上的偏好仅用于新局。加载旧档时从已有法宝重建相生，计数从零开始，不带入上一关的飞剑、地火和冰面。旧档保留等级和本级进度比例，按新等级表换算境界并重排后续掉匣时间。另开新局或结案会清除该局进度。需要做档案对照时，先复制用户目录。
 
+新版关口存档用 `relic_slots` 记录法宝槽数，`seeking` 保存所寻法宝、剩余开匣数与发起关卡。旧存档缺少这两项时，把 42 件的阶数、施放次数和相生统计补齐。旧版用编号 42 表示空手，读取到齐鸣或绝式的空手标记时改为 54。新增的七星灯占用 42，不能把旧空手记成灯。原有法宝的编号保持不变，未完成的寻宝可以过关。
+
 ## 导出
 
 使用 Python 3.10 以上版本、Godot 4.5.1 及同版 Web 与 Windows x86_64 导出模板。正式包在 Windows 上制作，优先使用控制台版 Godot。以下命令从仓库根目录执行。可以把 `godot` 换成引擎完整路径。
@@ -27,9 +29,11 @@ python authoring/check_package.py
 
 脚本复制一份临时工程，重新导入、运行规则和资源检查，再导出两端。为防止 Godot 4.5.1 在 Windows 上批量导入时中断，工程设置为逐项导入资源。首次导入可能需要几分钟，该设置只影响编辑器。Windows 版在模板副本中嵌入图标和版本资源。Windows 压缩包另附 16 至 256 像素的七档图标及 UTF-16 编码的快捷方式脚本。完整解压后运行脚本，只在当前用户桌面创建快捷方式。脚本会保留同名的其他快捷方式。模板目录可用 `--templates` 指定。输出在 `release/v0.2.1/dist/`，构建和测试日志在 `review/`。
 
-`authoring/check_package.py` 只读取两个 ZIP 中的游戏数据，另建隔离目录，用 Godot 依次加载 Windows 的嵌入包和 Web 的 PCK。它核对 60 张妖谱头像、60 套动作的 15,440 个姿势区域、七卷释义、主场景与 164 个音效。如果命令行找不到 `godot`，先设 `$env:GODOT` 为引擎的完整路径。另用下方浏览器测试验证实际运行与交互。
+`authoring/check_package.py` 只读取两个 ZIP 中的游戏数据，另建隔离目录，用 Godot 依次加载 Windows 的嵌入包和 Web 的 PCK。它核对 60 张妖谱头像、60 套动作的 15,440 个姿势区域、七卷 60 条释义、54 张 384 像素透明法宝图、18 组合招、16 种相生、主场景与 196 个音效。如果命令行找不到 `godot`，先设 `$env:GODOT` 为引擎的完整路径。另用下方浏览器测试验证实际运行与交互。
 
 Web ZIP 采用单线程模板。网页玩家使用实时剑客，Web 导出仅保留含瞬步和回身残影的剑客图集 `silk1.webp`。原有的三张备用图集留在工程里供无窗口和制作校样使用。部署时完整解压，保留相对路径和带内容摘要的文件名。原始引擎导出目录 `release/v0.2.1/web/` 仅作中间产物。发布使用的 ZIP 由 `authoring/assemble.py` 加入键盘焦点处理和压缩资源读取逻辑。服务器须直接返回包内的 `index.wasm.<内容摘要>.gz` 文件字节，解压交给网页加载器处理。离线 HTML 内嵌同一份游戏数据和运行库。两种网页版本都需要 WebGL 2 和 DecompressionStream。
+
+纹理导入使用 Godot 的 WebP 压缩方法 4，无损压缩参数 68。物品栏保留 384 像素原图。导出时会创建临时工程并重新导入，避免沿用其他版本缓存。网页包将展开后的所有文件合计限制在 50,000,000 字节内。
 
 ## 高清版复测
 
@@ -61,7 +65,7 @@ node authoring/hd.cjs
 
 `gpu_ink.gd` 需要带图形输出的运行环境。它在独立的透明视口检查六境天气、静帧、前后时刻、七种命中及火焰效果，并确认资源回收后视口清空。该测试和 `travel_gallery.gd` 的校样写在 `review/hd/`。后者取自种子 4 的正常宝匣和探索奖励。`ridge_view.gd` 另用固定装备和攻击时刻检查同一位置在多种尺寸下的操作。
 
-`hd_layout.gd` 保存两档画面、独立特效层和宽屏校样。`window` 选项还会切换全屏。`hd_pace.gd` 分别在初入山门和 42 件满阶法宝的压力场景中用真实时钟采样，只有后者直接布置敌群。菜单和录像不计入帧率。测试 2K 高帧演示时，沿用下方关口存档，以 `--fixed-fps 120 --resolution 2560x1440 --script res://tests/hd_reel.gd` 录制。
+`hd_layout.gd` 保存两档画面、独立特效层和宽屏校样。`window` 选项还会切换全屏。`hd_pace.gd` 分别在初入山门和 54 件满阶法宝的压力场景中用真实时钟采样，只有后者直接布置敌群。菜单和录像不计入帧率。测试 2K 高帧演示时，沿用下方关口存档，以 `--fixed-fps 120 --resolution 2560x1440 --script res://tests/hd_reel.gd` 录制。
 
 ## 外环实战录制
 
@@ -86,6 +90,11 @@ godot --headless --path kunlun --script res://tests/patrol_foley.gd
 godot --headless --path kunlun --script res://tests/tempest.gd
 godot --headless --path kunlun --script res://tests/hunt_rhythm.gd
 godot --headless --path kunlun --script res://tests/resonance.gd
+godot --headless --path kunlun --script res://tests/constellation.gd
+godot --headless --path kunlun --script res://tests/constellation_ink.gd
+godot --headless --path kunlun --script res://tests/seeking.gd
+godot --headless --path kunlun --script res://tests/star_reactions.gd
+godot --headless --path kunlun --script res://tests/star_reactions_ink.gd
 godot --headless --path kunlun --script res://tests/tempo.gd
 godot --headless --path kunlun --script res://tests/relic_range.gd -- --moving
 godot --headless --path kunlun --script res://tests/easy_run.gd -- 4
@@ -99,7 +108,7 @@ godot --headless --path kunlun --script res://tests/easy_run.gd -- 4 mix
 
 `stored_rewards.gd` 只在测试里提供两分钟护身，用于测量放着奖励不选时的升级间隔和操作。随后它通过退出按钮关闭测试进程。`hunt_rhythm.gd` 对照六种猎阵的站立、瞬步、眩晕和提前击杀，另核对境界招式、反弹击杀妖王和旧存档。移动靶输出在 `review/relic-moving.csv`，三种阶数各测近身、远处、围攻与纵列，固定同一档基础强度。整局测试的四种选宝偏好分别为首项、收新宝、优先升阶和凑相生。
 
-`resonance.gd` 验证八种相生的接触、错过、墙体阻挡和重复触发。测试点有人为放置的高血量木桩。`tempo.gd` 按战斗时钟检查十二次拔剑机会、反斩、错过和地形遮挡，再覆盖金匣暂存、重抽和指定升阶。相生和剑潮的额外伤害已经归在法宝或兵招的总伤害下。
+`constellation.gd` 和 `constellation_ink.gd` 覆盖新十二件的出手、合招、碰撞与绘制。`seeking.gd` 用 54 件法宝各配 12 个种子检查寻宝时限、换批保留和过关还原。`resonance.gd` 验证前八种相生的接触、错过、墙体阻挡和重复触发。`star_reactions.gd` 和 `star_reactions_ink.gd` 验证后八种相生与对应笔触。测试点有人为放置的高血量木桩。`tempo.gd` 按战斗时钟检查十二次拔剑机会、反斩、错过和地形遮挡，再覆盖金匣暂存、重抽和指定升阶。相生和剑潮的额外伤害已经归在法宝或兵招的总伤害下。
 
 项目的[战斗策划 Skill](../.agents/skills/inkbound-combat/SKILL.md)带有[对照脚本](../.agents/skills/inkbound-combat/references/field-notes.md)。先在原工程执行一次导入，再从仓库根目录用 Python 3.10 以上运行 `python .agents/skills/inkbound-combat/scripts/rehearse.py --help`。规则、开局、整局和移动靶共用 `review/combat/` 目录，各次执行有独立的结果和测试档，不读玩家存档。
 
@@ -154,7 +163,18 @@ node authoring/terms.cjs
 Remove-Item Env:OFFLINE
 ```
 
-用 `--terms` 或 `terms.cjs` 分别从本地网页和离线 HTML 入山。桌面用鼠标依次指向合招、绝式、领招，移开检查提示消失，再从释义页用键盘翻页并返回。横屏触控用模拟点击打开暂停菜单的招式释义并换一条。脚本比较画布中的色块，需人工复看截图中文字、增伤与冷却。两轮分别使用独立的浏览器上下文。
+用 `--terms` 或 `terms.cjs` 分别从本地网页和离线 HTML 入山。桌面用鼠标依次指向合招、绝式、领招和寻宝，移开检查提示消失。从释义页用键盘翻页并返回，再从相生谱第二卷点进山君符，标记寻宝，来回检查选中位置。横屏触控用模拟点击打开暂停菜单的招式释义并换一条。脚本比较画布中的色块，需人工复看截图中文字、增伤与冷却。两轮分别使用独立的浏览器上下文。
+
+## 制作离线万宝录
+
+导入游戏并建立导出目录后，在仓库根目录运行。第一条命令读取正式战斗表、基础冷却与 54 张物品图，在同版发行目录生成单个 HTML。第二条用 Chrome 和 `playwright-core` 检查本地打开、原图、跨页、试配与查缺件，截图写入 `review/wanbaolu/`。
+
+```powershell
+godot --headless --audio-driver Dummy --path kunlun --script "$PWD/authoring/wanbaolu.gd" -- "$PWD/authoring/wanbaolu.html" "$PWD/release/v0.2.1/dist/Inkbound-v0.2.1-Wanbaolu.html"
+node authoring/check_wanbaolu.cjs
+```
+
+万宝录单独分发，游戏无需加载它。发布检查逐个还原嵌入的 PNG，核对与游戏图标一致，并检查版本、成员和模板。扩充法宝时同步核对游戏规则、释义、图鉴和试配结果。
 
 ## 录制和校验
 

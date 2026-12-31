@@ -94,6 +94,30 @@ def check_playable():
         require(link==LATEST or (ROOT/link).is_file(), '首页链接无效 '+link)
     print(f'Windows, Web, offline, README {VERSION} OK')
 
+def check_reference(path):
+    html = path.read_text('utf8')
+    source = (ROOT/'authoring/wanbaolu.html').read_text('utf8')
+    rows = re.search(r"^const catalog=(.+)$", html, re.M)
+    art = re.search(r"^const images=(\[.+\])\.map\(code=>", html, re.M)
+    require(rows and art, '万宝录缺少技能或图标')
+    book = json.loads(rows[1])
+    icons = json.loads(art[1])
+    require(len(icons)==54 and len(set(icons))==54, '万宝录图标重复或缺失')
+    for i, token in enumerate(icons):
+        require(base64.b64decode(token, validate=True)==(ROOT/f'kunlun/assets/gear/{i}.png').read_bytes(),
+                f'万宝录图标与游戏不符 {i}')
+    for group, size in [('relics',54), ('trios',18), ('links',16)]:
+        require([entry['id'] for entry in book[group]]==list(range(size)), '万宝录缺少条目 '+group)
+    require(sorted(i for trio in book['trios'] for i in trio['members'])==list(range(54)),
+            '万宝录合招成员有误')
+    for entry in book['relics']:
+        require(entry['id'] in book['trios'][entry['group']]['members'], '万宝录分组不一致')
+    for link in book['links']:
+        require(link['a'] and all(0<=i<54 for i in link['a']+link['b']), '相生缺件有误')
+    require(html==source.replace('{{VERSION}}',VERSION).replace('/*DATA*/{}',rows[1]).replace('/*ART*/[]', art[1]),
+            '离线万宝录与正式模板不同')
+    print('Offline guide',VERSION,'54 relics, 18 groups, 16 reactions, 54 identical icons')
+
 def source_pack():
     require(git('branch','--show-current')=='main','请从 main 构建源码包')
     require(not git('status','--porcelain'), '工作树尚有变更')
@@ -121,9 +145,12 @@ def source_pack():
                      'kunlun/scripts/enemy_wash.gd','kunlun/scripts/relic_ink_silk.gd','kunlun/scripts/vault_ink_trails.gd',
                      'kunlun/tests/sword_ink_review.gd','kunlun/tests/relic_ink_gestures.gd','kunlun/tests/vault_ink_rhythm.gd',
                      'authoring/yao_sockets.json','authoring/ink_cels.cjs','authoring/bake_incursion.py',
+                     'authoring/wanbaolu.gd','authoring/wanbaolu.html','authoring/check_wanbaolu.cjs',
                      'authoring/check_package.py','authoring/check_package.gd','authoring/terms.cjs','authoring/patrol_foley.py',
-                     'docs/play.md','docs/build.md','docs/qa.md','docs/art.md','docs/actors.md',
+                     'docs/relics.md','docs/audio.md','docs/play.md','docs/build.md','docs/qa.md','docs/art.md','docs/actors.md',
                      'docs/press/v021-swords.jpg','docs/press/v021-flame.jpg','docs/press/v021-dragon.png',
+                     'docs/press/v021-seek.png','docs/press/v021-reactions.png','docs/press/v021-stars.jpg',
+                     'docs/press/v021-tiger.png','docs/press/v021-tide.png','docs/press/v021-relics.png',
                      'docs/press/v021-stag.jpg','docs/press/v021-feathers.jpg','docs/press/v021-joint.jpg',
                      'kunlun/scripts/patrol_ink.gd','kunlun/scripts/patrol_brush.gd','kunlun/scripts/patrol_footprint.gd',
                      'kunlun/scripts/incursion.gd','kunlun/scripts/patrol.gd','kunlun/scripts/tempest.gd',
@@ -131,8 +158,9 @@ def source_pack():
                      'kunlun/assets/sound/patrol5.wav','kunlun/assets/sound/patrol_hit5.wav','kunlun/assets/swordplay/duelist.res','kunlun/assets/yao/yao_36.png','kunlun/scripts/ridge.gd','kunlun/scripts/gpu_brush.gd','kunlun/shaders/strike_spray.gdshader','kunlun/shaders/weather_ink.gdshader','kunlun/assets/court/insights.png','kunlun/assets/court/boons.png','kunlun/assets/sound/score/rush.ogg','kunlun/assets/Earshot-notices.txt','tools/shortcut.vbs','kunlun/scripts/easy_play.gd','docs/press/gate.png','docs/press/streak.png','docs/press/hd-choice.png','docs/press/ridge-fight.png','docs/press/ridge-map.png','docs/press/ridge-stats.png','README.md']:
             require(archive.read(PREFIX+'/'+item)==(ROOT/item).read_bytes(), '源码包文件有异 '+item)
     require((DIST / (PREFIX + '-Gameplay.mp4')).stat().st_size > 1000000, '缺少演示视频')
+    check_reference(DIST/(PREFIX+'-Wanbaolu.html'))
     files=sorted(DIST.glob(PREFIX+'-*'))
-    require(len(files)==5, '需要两端、离线版、演示和源码包')
+    require(len(files)==6, '需要两端、离线版、万宝录、演示和源码包')
     contents=''.join(digest(item)+'  '+item.name+chr(10) for item in files)
     (DIST / 'SHA256SUMS.txt').write_bytes(contents.encode('ascii'))
     print('Source and release digests',git('rev-parse','HEAD'))
@@ -145,7 +173,9 @@ def verify():
     with ZipFile(DIST / (PREFIX+'-Source.zip')) as archive:
         require(archive.comment.decode()==head, '源码包的提交不匹配')
     lines=(DIST/'SHA256SUMS.txt').read_text('ascii').splitlines()
-    require(len(lines)==5, '校验清单不完整')
+    check_reference(DIST/(PREFIX+'-Wanbaolu.html'))
+    wanted={PREFIX+'-'+end for end in ['Windows-x64.zip','Web.zip','Offline.html','Wanbaolu.html','Gameplay.mp4','Source.zip']}
+    require(len(lines)==6 and {line.split('  ',1)[1] for line in lines}==wanted, '校验清单不完整')
     for line in lines:
         expect,name=line.split('  ',1)
         require(digest(DIST/name)==expect, '本地校验值不符 '+name)
