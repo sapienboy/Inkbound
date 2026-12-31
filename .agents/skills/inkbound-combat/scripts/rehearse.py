@@ -27,6 +27,11 @@ RULES = {
     "growth": "PASS progression",
     "waystone": "PASS checkpoint restore",
     "soundscape": "PASS soundscape",
+    "tempest": "PASS tempest pairs",
+    "incursion": "fixed replays, 60 portraits",
+    "patrol_ink": "PASS patrol cues",
+    "patrol_foley": "PASS patrol foley",
+    "hover_guide": "PASS ledger hover",
 }
 
 def number(text, key, kind=float):
@@ -65,6 +70,20 @@ def read_battle(raw):
         metrics["survived_opening"] = metrics["battle_s"] >= 119.99 and number(line(raw, "PROBE"), "hp") > 0
     if metrics["battle_s"] > 0 and "hits" in metrics:
         metrics["hits_per_minute"] = round(60 * metrics["hits"] / metrics["battle_s"], 3)
+    if line(raw, "HUNTS"):
+        hunts = line(raw, "HUNTS")
+        metrics.update(patrols=number(hunts, "HUNTS", int), patrol_wins=number(hunts, "wins", int))
+        times = json.loads(re.search(r"elapsed (\[[^\]]*\])", hunts)[1])
+        roster = json.loads(re.search(r"seen (\[[^\]]*\])", hunts)[1])
+        metrics["patrol_s"] = round(sum(times), 3)
+        metrics["species"] = len(set(roster))
+        metrics["arrivals"] = len(set(roster).intersection(range(37, 61)))
+    if line(raw, "TEMPEST"):
+        attacks = line(raw, "TEMPEST")
+        metrics["paired_elites"] = number(attacks, "paired", int)
+        metrics["royal_echoes"] = number(attacks, "echoes", int)
+        if " omens " in attacks:
+            metrics["twin_bolts"] = number(attacks, "omens", int)
     if line(raw, "FUSION"):
         fusion = json.loads(line(raw, "FUSION")[7:])
         if len(fusion["counts"]) != 8 or len(fusion["direct"]) != 8:
@@ -124,6 +143,8 @@ def schedule(o):
     for seed in dict.fromkeys(o.seeds or [4]):
         for profile in dict.fromkeys(profiles):
             args = [str(seed), *(["opening"] if o.case=="opening" else []), *PROFILES[profile]]
+            if o.tempest:
+                args.append("tempest")
             yield f"{seed}-{profile}", "easy_run", args, "PROBE " if o.case=="opening" else "PASS simple campaign"
 
 def run(o, key, name, args, marker, temp, logs):
@@ -135,7 +156,7 @@ def run(o, key, name, args, marker, temp, logs):
     if name == "relic_range":
         env["INKBOUND_PRIVATE_RANGE"] = "1"
     cmd = [o.godot,"--headless","--audio-driver","Dummy","--path",str(PROJECT),
-           "--log-file",str(private/"engine.log"),"--quit-after", "2000" if name=="stored_rewards" else "7",
+           "--log-file",str(private/"engine.log"),"--quit-after", "2000" if name in ("stored_rewards","hover_guide") else "7",
            "--script","res://tests/"+name+".gd"]
     if args:
         cmd += ["--", *args]
@@ -171,6 +192,7 @@ def main():
     ap.add_argument("case", choices=["opening","campaign","range","rules"])
     ap.add_argument("--seeds", nargs="+", type=int, default=None)
     ap.add_argument("--styles", nargs="+", choices=PROFILES)
+    ap.add_argument("--tempest", action="store_true", help="use the optional high-pressure rules for a new game")
     ap.add_argument("--godot", default=os.environ.get("GODOT","godot"))
     ap.add_argument("--label", default=None, help="unique name inside review/combat")
     ap.add_argument("--baseline", type=Path, help="earlier JSON from the same case and profiles")
@@ -182,8 +204,8 @@ def main():
         ap.error("expected a non-negative Godot seed below 2**63")
     if o.timeout <= 0:
         ap.error("timeout must be positive")
-    if o.case in ("rules", "range") and (o.styles or o.seeds):
-        ap.error("fixed fixtures do not use styles or seeds")
+    if o.case in ("rules", "range") and (o.styles or o.seeds or o.tempest):
+        ap.error("fixed fixtures do not use styles, seeds or difficulty")
     if o.case=="campaign" and "bank" in (o.styles or ()):
         ap.error("bank is an opening-only probe")
     if not (PROJECT/"scripts"/"hunting_pack.gd").exists():
@@ -220,7 +242,7 @@ def main():
                     ap.error(f"invalid reaction counters for {key}")
     settings=(PROJECT/"project.godot").read_text("utf8")
     report={"version":re.search(r'config/version="([^"]+)"',settings)[1],"case":o.case,
-            "step_hz":60,"planned":len(tasks),"label":label,"baseline":before["label"] if base else None,"runs":{}}
+            "step_hz":60,"tempest":o.tempest,"planned":len(tasks),"label":label,"baseline":before["label"] if base else None,"runs":{}}
     logs.mkdir()
     with tempfile.TemporaryDirectory(dir=OUT) as td:
         for key, name, args, marker in tasks:

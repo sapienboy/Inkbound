@@ -54,9 +54,11 @@ func run():
 	g.quiet=true
 	g.no_music=true
 	g.force_seed=id
+	g.tempest="tempest" in args
 	tap(g,KEY_SPACE)
 	var b=g.battle
 	var k=b.kit
+	assert(g.tempest==b.tempest)
 	var pilot=Pilot.new(g.world,"circle" if circle else "trials")
 	var opens=0
 	var studies=0
@@ -192,6 +194,8 @@ func run():
 	var spells=b.bursts.slice(0,k.BARE)
 	var cast=spells.filter(func(q):return q>0).size()
 	print("EASY ",id," won ",b.won," seconds ",snappedf(b.time,.01)," stops ",snappedf(stops*DT,.01)," HP min ",min_hp," choices ",[opens,studies,boons]," kills ",b.kills," dash ",avoided," return ",b.terrain_hits," pursuits ",b.pursuits," breaks ",b.break_by," contact ",b.got_hit," group ",b.pair_casts," items ",k.picked.size()," ultimates ",cast," trials ",b.optional,"/",b.attempted)
+	print("TEMPEST ",b.tempest," paired ",b.tempest_plan.paired," echoes ",b.tempest_plan.echoed," omens ",b.tempest_plan.omens)
+	print("HUNTS ",b.patrol.count," wins ",b.patrol.wins," elapsed ",b.patrol.durations," seen ",b.first_seen," hits ",b.got_hit," steps ",avoided)
 	print("GROW ",k.grade," HP ",b.hp," / ",b.max_hp," waves ",b.segment_times," bosses ",b.king_times," heals ",b.foraged," of ",b.mushrooms," guards ",b.blocks," damage ",b.hurt_sum," refined ",spent," rolled ",rolled," tiers ",[k.level.count(1),k.level.count(2),k.level.count(3),k.level.count(4),k.level.count(5)]," ridge skipped ",b.ridge.wins==0," landmarks ",k.visits.size())
 	print("HUNT ",[b.pack.launched,b.pack.warned,b.pack.sent,b.pack.counters,b.pack.cuts]," skills ",k.learned," tier ",k.level)
 	print("RESULT grade ",k.grade," ten ",ten," full ",snappedf(first_full,.01)," forced pickups ",interruptions," rank ",k.rank," attacks ",b.exposure," wards ",b.blocks," actual ",b.hurt_sum," lotus ",snappedf(b.lotus_health,.1))
@@ -210,6 +214,12 @@ func run():
 		return
 	var coverage=ten>0 and ten<30 and interruptions==0 and (first_full<0. or first_full>1100.) and cast>=k.picked.size()-1
 	if refine:coverage=coverage and k.level.count(k.MAX_TIER)>=3 and spent>0
+	var newcomers=0
+	for creature in range(b.Incursion.FIRST,b.Incursion.LAST+1):
+		if creature in b.studied_mobs:newcomers+=1
+	print("DEMONS ",newcomers," new, roster ",b.first_seen.size()," complete ",b.patrol.count)
+	coverage=coverage and newcomers==24 and b.patrol.count==6
+	if b.tempest:coverage=coverage and b.tempest_plan.paired>0 and b.tempest_plan.echoed>0 and b.tempest_plan.omens>0
 	var success=b.won and b.victories==6 and boons==5 and coverage and (circle or b.terrain_hits>0) and b.pair_casts>0 and b.ridge.wins==0 and (b.pursuits>0 or casual)
 	g.sounds.retire()
 	g.queue_free()

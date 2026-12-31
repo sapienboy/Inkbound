@@ -804,7 +804,7 @@ func resolve(b,q:Cast,dt:float)->bool:
 					trace(b,q,"thread",q.base,v.pos,.86,.241)
 				b.strike(v,(73. if remove else 21.)*force,yaw,id,big,1.672)
 			for i in range(b.missiles.size()-1,-1,-1):
-				if b.missiles.is_empty():break # Reflected silk can finish a guardian.
+				if i>=b.missiles.size():continue # A patrol may leave unrelated shots.
 				var feather=b.missiles[i]
 				var delta=feather.p-q.base
 				if delta.length_squared()>r*r or absf(angle_difference(a,delta.angle()))>q.charge:continue

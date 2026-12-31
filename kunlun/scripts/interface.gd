@@ -26,16 +26,20 @@ var page=""
 var g
 var stage
 var touch=false
-var hover=""
+const Manual=preload("res://scripts/manual.gd")
+var notes=preload("res://scripts/margin_notes.gd").new()
 
 func _ready():
 	size=Vector2(1600.,900.)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	# The display face omits some punctuation and rare item names.
+	# Resolve these in the matching Kai subset on all export platforms.
+	if BRUSH.fallbacks.is_empty():BRUSH.set_fallbacks([FONT])
 	for n in Gear.BARE:
 		items.append(load("res://assets/gear/%d.png"%n))
 
-func draw_label(pos:Vector2,s:String,pt:int,c:Color=INK,center:bool=false,face:Font=FONT,hint:Color=Color.TRANSPARENT,limit:float=.0):
+func draw_label(pos:Vector2,s:String,pt:int,c:Color=INK,center:bool=false,face:Font=FONT,hint:Color=Color.TRANSPARENT,limit:float=.0,term:String=""):
 	if s=="":return
 	var span=face.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
 	if limit>0 and span>limit:
@@ -44,9 +48,19 @@ func draw_label(pos:Vector2,s:String,pt:int,c:Color=INK,center:bool=false,face:F
 	var loc=pos+Vector2(-span*.5 if center else 0.,(face.get_ascent(pt)-face.get_descent(pt))*.5)
 	if hint.a>0:draw_string_outline(face,loc.round(),s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,5,hint)
 	draw_string(face,loc.round(),s,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,c)
+	if notes.reading:notes.label(Vector2(loc.x,pos.y),span,s,pt,face,c)
+	# Quiet dotted leaders on the first places a new player sees the
+	# three core terms. Their width follows the same fitted text size.
+	if term and not touch:
+		var start=s.find(term)
+		if start<0:return
+		var offset=face.get_string_size(s.left(start),HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
+		var phrase=face.get_string_size(term,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
+		var a=Vector2(loc.x+offset+1.,pos.y+pt*.615).round()
+		draw_dashed_line(a,a+Vector2(phrase-2.,.0),Color(DARK_GOLD,.746),1.83,3.5)
 
-func stamp(x:float,y:float,s:String,sz:int,c:Color=INK,w:float=0.,face:Font=FONT):
-	draw_label(Vector2(x,y),s,sz,c,true,face,Color.TRANSPARENT,w)
+func stamp(x:float,y:float,s:String,sz:int,c:Color=INK,w:float=0.,face:Font=FONT,term:String=""):
+	draw_label(Vector2(x,y),s,sz,c,true,face,Color.TRANSPARENT,w,term)
 func text(x:float,y:float,s:String,sz:int,c:Color=INK,w:float=.0,face:Font=FONT):
 	draw_label(Vector2(x,y),s,sz,c,false,face,Color.TRANSPARENT,w)
 func stroke_line(x1:float,y1:float,x2:float,y2:float,c:Color,width:float=1.):
@@ -55,6 +69,7 @@ func solid(x:float,y:float,w:float,h:float,c:Color):
 	draw_rect(Rect2(x,y,w,h),c)
 func keybox(r:Rect2,id:String,v:int=-1)->bool:
 	actions.append([r,id,v])
+	if notes.reading:notes.button(g,r,id,v)
 	return not touch and r.has_point(hot)
 func hit(p:Vector2):
 	for i in range(actions.size()-1,-1,-1):
@@ -94,6 +109,7 @@ func inlay(p:Vector2,r:float,c:Color):
 
 func option(r:Rect2,id:String,s:String,main:bool=false,v:int=-1,enabled:bool=true,pt:int=30):
 	var over=enabled and keybox(r,id,v)
+	if not enabled and notes.reading:notes.button(g,r,id,v)
 	var dark=main or over
 	var bg=VERMILION if over else INK if main else Color("f6efe0") if enabled else Color(PAPER,.6)
 	var edge=GOLD if dark else Color("9e7c51") if enabled else Color(GRAY,.22)
@@ -107,6 +123,9 @@ func option(r:Rect2,id:String,s:String,main:bool=false,v:int=-1,enabled:bool=tru
 			var p=center+Vector2(side*(r.size.x*.5-14.),.0)
 			inlay(p,5.2 if dark else 4.1,edge)
 	stamp(center.x,center.y,s,pt,SHELL if dark else (INK if enabled else Color(GRAY,.53)),r.size.x-24.)
+
+func manual_link(x:float,y:float):
+	option(Rect2(x,y,201.,58.),"manual","招式释义",false,-1,true,25)
 
 func row(actions_list:Array,y:float,width:float=209.,height:float=78.):
 	var x=800.-(.5*(width+20.)*actions_list.size())+10.
@@ -146,6 +165,15 @@ func title():
 	stamp(318.,181.,"昆 仑  ·  六 境",30,PALE)
 	inlay(Vector2(451.,181.),4.8,GOLD)
 	flourish(Vector2(452.,181.),Vector2(566.,175.),GOLD,1.31)
+	var saved_hard=g.milestone.get("tempest",false)
+	if saved_hard or g.tempest:
+		var mark="天劫"
+		if not g.milestone.is_empty() and saved_hard!=g.tempest:mark=("续档" if saved_hard else "新局")+" · 天劫"
+		var seal=Rect2(573.,159.,85. if mark=="天劫" else 153.,44.)
+		ink_band(seal,Color(VERMILION,.951))
+		var center=seal.get_center()
+		stamp(center.x,center.y,mark,25,SHELL,seal.size.x-15.,BRUSH)
+		notes.area(seal,"难度",-1,12)
 	draw_set_transform(Vector2(70.,350.),-.055,Vector2.ONE)
 	draw_label(Vector2(-1.,5.),"一念斩万妖",153,INK,false,LOGO,Color(DEEP,.452),652.)
 	draw_label(Vector2(.0,.0),"一念斩万妖",153,SHELL,false,LOGO,Color(DEEP,.272),652.)
@@ -180,7 +208,7 @@ func title():
 		var lit=keybox(start,"newrun")
 		ink_band(start,VERMILION if lit else Color(INK,.861))
 		stamp(582.,546.,"另起一局",30,SHELL)
-	text(110.,696.,"I N K B O U N D     /     "+str(ProjectSettings.get_setting("application/config/version"))+"  HD    ·    万法相生",19,Color(DIM,.879))
+	text(110.,696.,"I N K B O U N D     /     "+str(ProjectSettings.get_setting("application/config/version"))+"  HD    ·    万妖压境",19,Color(DIM,.879))
 	var x=89.
 	var menu=[["guide","招式与操作"],["bestiary","妖谱"],["settings","设置"],["credits","制作"]]
 	if g.native_exit:menu.append(["exit","退出游戏"])
@@ -307,7 +335,7 @@ func easy_controls():
 	var sub="%.1f"%maxf(.1,b.dash_cd) if not ready else "" if touch else "空格"
 	stamp(p.x,p.y-(.0 if sub=="" else r*.183),caption,43 if touch else 34,SHELL if ready else DIM,r*1.64,BRUSH)
 	if sub:stamp(p.x,p.y+r*.419,sub,24 if touch else 20,trim,r*1.5)
-	if hover_dash:draw_label(p-Vector2(24.,82.),"朝移动方向闪避",22,SHELL,true,FONT,DEEP)
+	if hover_dash:notes.area(Rect2(p-Vector2.ONE*hit,Vector2.ONE*(hit*2.)),"破阵" if counter else "瞬步")
 	if b.ultimate>.0:return
 	var end=p-Vector2(r-11.,.0)
 	var bar=Rect2(end-Vector2(138.,24.),Vector2(130.,52.))
@@ -315,6 +343,8 @@ func easy_controls():
 	var title="自动齐鸣" if b.kit.picked.size()>1 else "自动绝式"
 	if b.breach_live:title="自动断招" if b.energy>=b.kit.cost else "蓄气"
 	if b.pursuit_ready:title="追剑"
+	notes.area(bar,"追剑" if b.pursuit_ready else "断招" if b.breach_live else "齐鸣" if b.kit.picked.size()>1 else "绝式")
+	notes.area(Rect2(bar.position.x,p.y+10.,bar.size.x,15.),"蓄气")
 	stamp(bar.get_center().x-1.,p.y-2.,title,22,PALE if b.energy>=100. else SHELL,108.)
 	solid(bar.position.x+15.,p.y+15.,99.,3.,SLATE)
 	solid(bar.position.x+15.,p.y+15.,clampf(b.energy*.99,.0,99.),3.,GOLD)
@@ -363,9 +393,7 @@ func shortcuts(busy:bool):
 		draw_label(Vector2(center,floor_-36.),caption,20,CLEAR_SHELL,true,FONT,Color(DEEP,.81))
 		stamp(center,floor_-1.,tips[i],24,PALE if lit or ratios[i]>.999 else SHELL,98.)
 		solid(x+9.,floor_+17.,90.*ratios[i],2.37,color)
-		if active:
-			var hover_tip=["朝移动方向瞬步","单放消耗 %d 气"%k.cost,"满气齐鸣"][i]
-			draw_label(Vector2(clampf(center,1190.,1467.),769.),hover_tip,22,SHELL,true,FONT,DEEP)
+		if active and i==1 and raised:notes.area(Rect2(x-3.,800.,112.,93.),"借势",-1,12)
 
 func vitals():
 	var k=b.kit
@@ -374,7 +402,10 @@ func vitals():
 	disc(Vector2(56.,49.),33.,VERMILION if cmd else INK,GOLD)
 	stamp(56.,47.,Gear.FORMS[b.actual_form if b.form==0 else b.form],36,SHELL,.0,BRUSH)
 	var vitals_over=keybox(Rect2(102.,13.,213.,70.),"attributes")
-	if vitals_over:draw_label(Vector2(211.,94.),"属性  C",21,SHELL,true,FONT,INK)
+	if vitals_over:
+		notes.area(Rect2(102.,13.,108.,34.),"境界")
+		notes.area(Rect2(102.,61.,190.,21.),"修为")
+		if b.protections or b.byway.reserve_hit:notes.area(Rect2(292.,25.,24.,51.),"护体")
 	text(102.,36.,Gear.REALMS[k.rank-1]+" "+str(k.grade)+"级",21,PALE,102.)
 	stamp(250.,36.,str(ceili(b.hp))+" / "+str(b.max_hp),20,SHELL,93.)
 	solid(103.,52.,188.,8.,Color("526267"))
@@ -386,7 +417,6 @@ func vitals():
 	if b.protections or b.byway.reserve_hit:
 		gems(Vector2(306.,56.),b.protections)
 		if b.byway.reserve_hit:draw_circle(Vector2(306.,37.),4.81,BLUE)
-	if cmd:draw_label(Vector2(52.,103.),"换招" if g.easy else "Q 换招",21,SHELL,true,FONT,INK)
 	var waiting=k.boxes>0
 	var grab=keybox(Rect2(14,93,161,73),"bag")
 	var plate=Rect2(24,101,144 if waiting or grab else 111,49)
@@ -397,6 +427,7 @@ func vitals():
 	else:
 		if k.picked:
 			badge(Vector2(52.,125.),k.highlighted,46.)
+			notes.area(Rect2(27.,101.,49.,49.),"领招",-1,12)
 			stamp(103.,125.,"法宝" if grab else str(k.picked.size()),21,SHELL,59.)
 		else:stamp(plate.get_center().x,125.,"万宝录",24,PALE,95.,BRUSH)
 	if k.pending>0:
@@ -407,18 +438,23 @@ func vitals():
 	elif cmd or grab:
 		draw_label(Vector2(294.,125.),"%d 斩   探境 %d/7"%[b.kills,k.visits.size()],22,SHELL,true,FONT,INK)
 	streak.show(self,Vector2(32.,239.))
+	if b.chain>=3 and not b.ended:notes.area(Rect2(15.,178.,streak.script_size(str(b.chain).length())*.548*str(b.chain).length()+91.,102.),"连斩")
 	if b.weave.title_time>0. and b.weave.last>=0:
 		var idx=b.weave.last
 		var age=1.31-b.weave.title_time
 		var offset=0. if g.low else 23.*pow(maxf(.0,1.-age*6.6),2.)
 		var pos=Vector2(30.-offset,306.)
+		notes.area(Rect2(pos-Vector2(6.,19.),Vector2(191.,42.)),"相生",idx)
 		var alpha=minf(1.,b.weave.title_time*4.)
 		ink_band(Rect2(pos-Vector2(6.,19.),Vector2(191.,42.)),Color(DEEP,.76*alpha))
 		inlay(pos+Vector2(12.,1.),5.,Color(GOLD,alpha))
 		draw_label(pos+Vector2(28.,0.),Gear.Links.TITLES[idx],27,Color(PALE,alpha),false,BRUSH,Color(DEEP,.74*alpha))
 	elif b.pair_left>.0 and k.picked:
-		var idx=Gear.Sets.of(k.highlighted)
+		# A fifth-tier follow-up can belong to another trio. Keep the
+		# caption and its note together even when the leader changes.
+		var idx=Gear.Sets.NAMES.find(b.pair_caption)
 		if idx>=0:
+			notes.area(Rect2(26.,282.,196.,42.),"合招",Gear.Sets.SETS[idx][0],12)
 			draw_label(Vector2(35.,303.),b.pair_caption,25,PALE,false,BRUSH,Color(DEEP,.893))
 
 func clockline():
@@ -426,7 +462,11 @@ func clockline():
 	var caption=b.boss_name+(" · 暴怒" if b.boss_enraged else "") if live else b.chapter_text
 	var soon=not live and b.remaining<=20.
 	var info="王临 "+str(ceili(b.remaining))+"秒" if soon else time_text(b.time)
-	var wide=346. if live else 292.
+	if b.patrol_live:
+		info="巡山 %d秒"%ceili(b.Patrol.left(b))
+		soon=b.Patrol.left(b)<=5.
+	var wide=400. if b.patrol_live else 346. if live else 292.
+	notes.area(Rect2(800.-wide*.5,11.,wide,62.),"巡山王" if b.patrol_live else "妖王" if live or soon else "妖潮")
 	ink_band(Rect2(800.-wide*.5,11.,wide,51.),Color(DEEP,.786))
 	stamp(800.-wide*.196,35.,caption,25 if not live else 24,SHELL,wide*.59)
 	stamp(800.+wide*.246,35.,info,24,PALE if not soon else Color("ffad71"),wide*.428)
@@ -482,10 +522,17 @@ func topbar():
 		ink_band(Rect2(800.-width*.5,83.,width,45.),Color(VERMILION if b.staggered else DEEP,.855))
 		stamp(800.,104.,action,23,PALE,width-32.)
 		if pct>.0:solid(816.-width*.5,124.,(width-32.)*minf(1.,pct),2.3,GOLD)
+		var hint_area=Rect2(800.-width*.5,83.,width,45.)
+		if b.breach_live or b.staggered:notes.area(hint_area,"追剑" if b.pursuit_ready else "断招")
+		elif b.pack.opportunity>=0 or b.pack.reward_left>.0 or b.pack.caption>.0:notes.area(hint_area,"破阵")
+		elif b.tide.waiting>.0 or b.tide.active>.0:notes.area(hint_area,"剑潮")
+		elif b.realm_flash>.0:notes.area(hint_area,"境界")
+		elif action.begins_with("双重劫雷"):notes.area(hint_area,"双重劫雷")
 	var detour=b.byway
 	if detour.active or b.trial>=0:
 		var top=detour.message() if detour.active else b.EVENTS[b.trial]+"    "+b.trial_readout()+"   "+str(ceili(b.trial_timer))+"秒"
 		var bottom=(("圈内斩将" if detour.proof else "圈内斩将并借势或反斩一次") if detour.selection==0 else "受伤退一秒，离开暂停") if detour.active else b.EVENT_HELP[b.trial]
+		notes.area(Rect2(1215.,108.,366.,80.),("战帖" if detour.selection==0 else "灵泉") if detour.active else "试炼")
 		ink_band(Rect2(1215.,108.,366.,80.),Color(DEEP,.801))
 		stamp(1399.,132.,top,23,PALE,328.)
 		stamp(1399.,162.,bottom,21,SHELL,327.)
@@ -496,6 +543,7 @@ func topbar():
 		var progress=str(b.chain_index+1)+"/"+str(n) if n>1 else ""
 		var r=Rect2(800.-(151. if n>1 else 113.),822.,302. if n>1 else 226.,56.)
 		ink_band(r,Color(DEEP,.773))
+		notes.area(r,"绝式",cur,12)
 		if cur!=Gear.BARE:badge(Vector2(r.position.x+33.,849.),cur,46.)
 		stamp(800.+(-9. if n>1 else 17.),849.,cap,31,SHELL,155.,BRUSH)
 		if n>1:
@@ -506,6 +554,7 @@ func topbar():
 	elif b.time<4.68:
 		var hint="拖动移动　点左上角换招　满气放绝式" if touch else "WASD 移动　Shift 瞬步　Q 换招　E 单放　空格齐鸣"
 		if g.easy:hint="拖动走位　·　右下瞬步" if touch else "WASD 或方向键走位　·　空格瞬步"
+		if not touch:hint+="　·　悬停看招式"
 		draw_label(Vector2(800,864),hint,23,SHELL,true,FONT,Color(DEEP,.939))
 
 const Hunts=preload("res://scripts/ridge.gd")
@@ -538,6 +587,7 @@ func ridge_hud():
 		if Rect2(155.,145.,1290.,598.).has_point(tip):
 			var face=Color(DEEP,.918)
 			var box=Rect2(tip-Vector2(63.,18.),Vector2(126.,36.))
+			notes.area(box,"剑潮")
 			ink_band(box,face)
 			stamp(tip.x,tip.y-1.,"拔剑 "+str(ceili(b.tide.waiting))+" 秒",22,PALE,110.)
 			solid(box.position.x+6.,box.end.y-2.,114.*b.tide.waiting/b.tide.LINGER,2.,GOLD)
@@ -561,6 +611,7 @@ func ridge_hud():
 		var v=h.champion
 		var i=h.choice
 		var r=Rect2(581.,137.,438.,62.)
+		notes.area(r,"精英",i,12)
 		ink_band(r,Color(DEEP,.817))
 		Charm.charm(self,Vector2(616.,167.),26.,i)
 		text(651.,158.,Hunts.NAMES[i],25,PALE,145.)
@@ -589,6 +640,15 @@ func ridge_pins(pins:Array):
 		elif h.won(i):inlay(p+Vector2(18.,17.),7.,GOLD)
 		if lit:draw_arc(p,29.,.0,TAU,36,VERMILION,2.41,true)
 
+func ridge_hint(j:int)->String:
+	var h=b.ridge
+	if h.owns(j):return "已装备，本局一直生效"
+	if h.won(j):return "靠近宝物即可拾取"
+	if h.choice==j:return "正在交手，离开金圈可撤"
+	if b.patrol_live:return "巡山战结束后，本关仍可挑战"
+	if b.boss or b.remaining<15.:return "守关王将至，下一关可再来" if not b.boss else "先过守关王，下一关可再来"
+	return "自行挑战，离开金圈可撤" if touch else "到场按 F 挑战，离开金圈可撤"
+
 func ridge_panel():
 	var h=b.ridge
 	var x=1173.
@@ -604,13 +664,12 @@ func ridge_panel():
 		var status="已入手" if h.owns(i) else "待拾取" if h.won(i) else "交手中" if h.choice==i else Hunts.Land.WATCH[i]
 		stamp(1271.,y,status,22,PALE if lit else SLATE,120.)
 		if h.focus==i:inlay(Vector2(1364.,y),8.,VERMILION if not lit else GOLD)
+	notes.area(Rect2(943.,414.,474.,125.),"精英",j)
 	stamp(x,436.,Hunts.TREASURES[j],38,VERMILION,387.,BRUSH)
 	wrap_text(x,489.,Hunts.POWERS[j],17,24,INK,34.)
 	stroke_line(975.,554.,1370.,554.,Color(SLATE,.31))
 	stamp(x,588.,Hunts.HINTS[j],23,SLATE,441.)
-	var lead="已装备，本局一直生效" if h.owns(j) else "靠近宝物即可拾取" if h.won(j) else "自行挑战，离开金圈可撤" if touch else "到场按 F 挑战，离开金圈可撤"
-	if not h.won(j) and (b.boss or b.remaining<15.):lead="妖王将至，下一关可再来"
-	stamp(x,631.,lead,22,INK,416.)
+	stamp(x,631.,ridge_hint(j),22,INK,416.)
 	var where="点精英或金印指路"
 	if h.focus==j:where="已指路  ·  %d 丈  ·  再点取消"%roundi(b.p.distance_to(h.destination(j)))
 	if h.choice>=0:where="战斗暂停"
@@ -772,11 +831,12 @@ func talent(at:Vector2,k:int,boon:bool,span:float):
 
 func easy_guide():
 	var q=board("简易操作",1168.,716.)
+	manual_link(1103.,q.y+47.)
 	stamp(800.,q.y+146.,"走位躲招，满气自动放绝式。",32,VERMILION)
 	var cards=[
 		["走位","在战场空白处拖动。" if touch else "WASD、方向键或按住左键移动。","剑、枪、掌、符随敌变招。"],
 		["瞬步","点右下角瞬步。" if touch else "按空格或点右键，向前闪避。","掠过冰面、竹林和水面会自动回锋。"],
-		["选宝","点左上角开匣或选心法。宝匣可换一批或指定升阶。" if touch else "B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。","同组两件能合击，跨组相生可在万宝录里查看。"]]
+		["选宝","点左上角开匣或选心法。宝匣可换一批或指定升阶。" if touch else "B 开匣，H 选心法。开匣时 R 换一批，F 指定升阶。","同组凑两件，把其中一件设为领招，便会自动合招。"]]
 	for i in 3:
 		var y=q.y+235.+i*104.
 		var x=415.
@@ -817,6 +877,7 @@ func tiles(gear:bool):
 	var k=b.kit
 	var gold=gear and k.golden()
 	var q=board("金匣" if gold else "开匣" if gear else "领悟",1264,732)
+	manual_link(265.,q.y+46.)
 	var setlist=k.reserve if gear else k.insight
 	var back="返回暂停" if g.reward_return=="pause" else "稍后再选"
 	var summary="%s · 第 %d 级　　待选心法 × %d　　选一门，立即生效"%[k.realm_title,k.grade,k.pending]
@@ -833,6 +894,7 @@ func tiles(gear:bool):
 	stamp(800.,q.y+139.,summary,26,SLATE,1140.)
 	for i in setlist.size():
 		var id=setlist[i]
+		notes.item_id=id if gear else -1
 		var cx=800.+(i-(setlist.size()-1)*.5)*388.
 		var r=Rect2(cx-181.,q.y+178.,362.,396.)
 		var over=choice_hover(r,"take" if gear else "study",i)
@@ -846,8 +908,8 @@ func tiles(gear:bool):
 			var desc=Gear.benefit(id,level+1)
 			stamp(cx,p.y+107.,Gear.NAMES[id],43,INK,297.,BRUSH)
 			var final_tier=k.next_tier(id)
-			var period=b.relic_period(id)*(.8 if level<4 and final_tier>=4 else 1.)
-			if not k.picked and k.rank>=7:period*=.85
+			var period=Manual.offered_period(b,id)
+			notes.area(Rect2(cx-166.,r.position.y+339.,332.,40.),"冷却",id)
 			stamp(cx,r.position.y+359.,Gear.ROLES[id]+"　·　冷却 %.2f 秒"%period,20,SLATE,289.)
 			var near=k.links(id)
 			var next="升至"+Gear.GRADES[level+1] if level>0 else (("三宝齐 · " if near==2 else "合招 · ")+Gear.Sets.NAMES[Gear.Sets.of(id)] if near>=1 else "绝式 · "+Gear.ACT[id])
@@ -861,7 +923,15 @@ func tiles(gear:bool):
 				var gift="　·　灵砂 +1" if final_tier==level+1 else ""
 				next=("直得" if level==0 else "升至")+Gear.GRADES[final_tier]+gift+("　·　"+k.Links.TITLES[linked[0]] if linked else "")
 				flourish(Vector2(cx-129.,r.position.y+5.),Vector2(cx+129.,r.position.y+5.),GOLD,3.4)
-			stamp(cx,p.y+157.,next,25,VERMILION,308.)
+			var teach=next.left(2) if next.begins_with("绝式") or next.begins_with("合招") else "三宝齐" if next.begins_with("三宝齐") else ""
+			stamp(cx,p.y+157.,next,25,VERMILION,308.,FONT,teach)
+			var next_area=Rect2(cx-162.,p.y+136.,324.,40.)
+			if linked:
+				notes.area(Rect2(cx+70.,r.position.y+15.,102.,38.),"相生",linked[0],12)
+				notes.area(next_area,"相生",linked[0])
+			elif level==0 and near>0:notes.area(next_area,"合招",id)
+			elif not gold and level==0:notes.area(next_area,"绝式",id)
+			else:notes.area(next_area,"升阶",id)
 			if final_tier==level+2:
 				# Every gilded pick shows both benefits before selection.
 				stamp(cx,p.y+197.,desc,24,INK,319.)
@@ -871,6 +941,7 @@ func tiles(gear:bool):
 			var entry=Gear.INSIGHTS[id]
 			talent(p,id,false,146. if over else 136.)
 			stamp(cx,p.y+108.,entry[0],45,VERMILION if over else INK,277.,BRUSH)
+			notes.area(Rect2(cx-159.,r.position.y+11.,318.,216.),"心法",id,12)
 			var tier=k.learned.count(id)+1
 			if entry[4]>1:
 				stamp(cx,p.y+156.,"领悟第二重" if tier==2 else "可叠两重",24,VERMILION,264.)
@@ -878,6 +949,7 @@ func tiles(gear:bool):
 				inlay(p+Vector2(0,154),5.,VERMILION)
 				for side in [-1.,1.]:flourish(p+Vector2(side*11.,154.),p+Vector2(side*99.,154.),DARK_GOLD,1.44)
 			wrap_text(cx,p.y+200.,entry[1],11,26,INK,34.)
+	notes.item_id=-1
 	if gear:
 		var y=q.y+605.
 		option(Rect2(233.,y,202.,71.),"later",back,false,-1,true,25)
@@ -900,6 +972,7 @@ func bag():
 func boon_page():
 	var k=b.kit
 	var q=board("破境",1298.,730.)
+	manual_link(255.,q.y+46.)
 	stamp(800.,q.y+138.,b.boss_name+"已伏诛　·　选一门神通带入下一关，回复 18 点气血",27,SLATE,1090)
 	var section=k.gate
 	for i in 3:
@@ -911,6 +984,7 @@ func boon_page():
 		if over and not g.low:r.position.y-=8.
 		choice_frame(r,i,over,Color("a9713b"))
 		var pt=Vector2(x,r.position.y+95.)
+		notes.area(Rect2(x-157.,r.position.y+10.,314.,228.),"神通",id,12)
 		talent(pt,id,true,153. if over else 143.)
 		stamp(x,pt.y+111.,data[0],48,VERMILION if over else INK,0.,BRUSH)
 		inlay(pt+Vector2(0,154),5.,VERMILION)
@@ -954,6 +1028,7 @@ func map_page():
 		draw_line(loc,tip,Color(SHELL,.94),3.,true)
 		draw_line(loc,tip,Color(SLATE,.91),1.26,true)
 		var h=(not done and keybox(box,"track",i)) or chosen
+		if i>0:notes.area(box,"地标",i)
 		if done:draw_label(p,b.world.names[i] if i else "起点",22,SLATE,true,FONT,Color(SHELL,.89))
 		else:
 			style_box(box,VERMILION if h else Color(SHELL,.932),Color(INK,.245),1)
@@ -1063,8 +1138,8 @@ func verdict():
 			flourish(Vector2(x-106.,y),Vector2(x+106.,y),Color(DARK_GOLD,.571),1.3)
 		stamp(x,275.,"斩　妖" if side<0 else "战斗时间",25,GRAY)
 		stamp(x,322.,str(b.kills) if side<0 else time_text(b.time),45,INK,268.)
-	stamp(800.,406.,"历次最高 %d 连斩　·　斩妖纪录 %d"%[maxi(g.best_chain,b.max_chain),maxi(g.best,b.kills)],24,GRAY,841.)
-	stamp(800.,464.,"%s · 第 %d 级　　降伏妖王 %d　　试炼 %d / %d　　反斩 %d 次　　追剑 %d 次"%[k.realm_title,k.grade,b.victories,b.optional,b.attempted,b.ripostes,b.pursuits],28,INK,1020.)
+	stamp(800.,406.,"本局%s　·　历次最高 %d 连斩　·　斩妖纪录 %d"%["天劫" if b.tempest else "常规",maxi(g.best_chain,b.max_chain),maxi(g.best,b.kills)],24,GRAY,962.)
+	stamp(800.,464.,"%s · 第 %d 级　　降伏妖王 %d　　试炼 %d / %d　　反斩 %d 次　　追剑 %d 次"%[k.realm_title,k.grade,b.kings_slain,b.optional,b.attempted,b.ripostes,b.pursuits],28,INK,1020.)
 	var r=Rect2(437.,505.,726.,86.)
 	bevel(r,Color("f1e2c6c7"),Color(DARK_GOLD,.443),13.)
 	if lead<Gear.BARE:badge(Vector2(493.,549.),lead,73.)
@@ -1101,6 +1176,7 @@ func draw_page():
 				easy_guide()
 				return
 			q=board("招式与操作",1226,752)
+			manual_link(1127.,q.y+46.)
 			bevel(Rect2(237.,q.y+116.,1125.,465.),Color(SHELL,.48),Color(DARK_GOLD,.18))
 			var entries=[
 				["移动 · 瞬步","WASD、方向键或拖动走位。Shift 瞬步，迎招闪避可反斩，回 18 气。"],
@@ -1119,10 +1195,24 @@ func draw_page():
 			row([["see" if b else "close","返回法宝" if b else "返回",true]],q.y+636.)
 		"settings":
 			q=board("设置",1056.,768.)
-			row([["controls","简易操作　开" if g.easy else "简易操作　关",true]],185.,300.,70.)
+			var hard=b.tempest if b else g.tempest
+			option(Rect2(460.,176.,326.,70.),"controls","简易操作　开" if g.easy else "简易操作　关",true)
+			var label="妖潮　"+("天劫" if hard else "常规")
+			var rules=Rect2(814.,176.,326.,70.)
+			if b:
+				bevel(rules,Color(SHELL,.76),Color(DARK_GOLD,.61),9.,1.3)
+				stamp(977.,211.,label+" · 本局",28,VERMILION if hard else SLATE,302.)
+				notes.area(rules,"难度",-1,12)
+			else:option(rules,"tempest",label,hard)
 			var controls="走位和瞬步由你掌控，绝式、回锋和追剑自动施展。" if g.easy else "手动出招。Shift 瞬步，E 单放或回锋，空格齐鸣或追剑。"
 			if not g.easy and touch:controls="手动出招。右侧分别点按瞬步、单放和齐鸣。"
-			stamp(800.,293.,controls,27,SLATE,892.)
+			stamp(800.,265.,controls,23,SLATE,881.)
+			var challenge="天劫中侧翼袭击更频繁，精英结伴，守关王暴怒后多借一招。"
+			challenge+="本局已定。" if b else "仅限新局。"
+			stamp(710.,292.,challenge,21,SLATE,694.)
+			stamp(710.,318.,"三分钟后，部分结伴精英引双重劫雷。第二道截前路，见印换向。",21,VERMILION if hard else GRAY,694.,FONT,"双重劫雷")
+			notes.area(Rect2(366.,305.,688.,27.),"双重劫雷",-1,12)
+			option(Rect2(1077.,275.,172.,53.),"manual","劫雷拆招",false,-1,true,24)
 			stroke_line(437.,335.,1163.,335.,Color(DARK_GOLD,.376))
 			var screen=g.video
 			var dims=screen.field_size
@@ -1160,13 +1250,19 @@ func draw_page():
 			stamp(800,274,"%s · 第 %d 级　　%s　　斩妖 %d　　最高连斩 %d"%[k.realm_title,k.grade,time_text(b.time),b.kills,b.max_chain],34)
 			stamp(800,348,k.worn_text(),32,VERMILION,1049.)
 			var words=k.learned_text()
-			if words.length()>41:words=words.left(40)+"…"
-			stamp(800,405,"心法　"+words,25,GRAY,1065.)
-			stamp(800,457,b.chapter_text+"　·　妖潮 %d 重　·　已降伏 %d 王　·　试炼 %d / %d"%[b.furor,b.victories,b.optional,b.attempted],25,SLATE)
+			if words.length()>36:words=words.left(36).rsplit("　",true,1)[0]+"…"
+			notes.listing=true
+			stamp(800,405,("心法与神通　" if k.boons else "心法　")+words,25,GRAY,1065.)
+			notes.listing=false
+			stamp(800,457,"%s　·　%s　·　妖潮 %d 重　·　已降伏 %d 王　·　试炼 %d / %d"%[b.chapter_text,"天劫" if b.tempest else "常规",b.furor,b.kings_slain,b.optional,b.attempted],25,SLATE,1056.)
 			row([["close","继续",true],["see","万宝录"],["attributes","属性" if touch else "属性 C"],["statistics","战绩"],["bestiary","妖谱"],["map","地图"]],504.,158.)
 			var items=[["controls","简易操作　开" if g.easy else "简易操作　关"],["settings","设置"],["quitrun","回到山门"]]
 			if g.native_exit:items.append(["exit","退出游戏" if touch else "退出游戏  Q"])
 			row(items,619.,224.,73.)
+			if touch:manual_link(699.,704.)
+			else:
+				stamp(676.,734.,"鼠标停在招式名上，可看用法",23,GRAY,351.)
+				manual_link(879.,704.)
 		"exit_game":
 			board("退出游戏",964.,478.)
 			var line="确认关闭游戏？"
@@ -1187,11 +1283,16 @@ func _draw():
 	touch=g.touch
 	page=g.page
 	actions.clear()
-	if not b:title()
+	if not b:
+		if page=="":notes.begin(g)
+		title()
 	elif page=="":
 		battlefield()
+		notes.begin(g)
 		topbar()
 		ridge_hud()
 	if page!="":
 		actions.clear()
+		notes.begin(g)
 		draw_page()
+	notes.finish(self)

@@ -975,9 +975,9 @@ func study(which:int):
 
 func repel_missiles(reflect:bool):
 	for i in range(missiles.size()-1,-1,-1):
-		# A reflected shot can kill the guardian, clearing the rest of the
-		# volley immediately. Consume the current feather before striking.
-		if missiles.is_empty():break
+		# Finishing a patrol can remove only its own feathers from the
+		# remaining volley. A crow's distant shot must stay in play.
+		if i>=missiles.size():continue
 		var shot=missiles[i]
 		if shot.p.distance_squared_to(p)>37.661:continue
 		missiles.remove_at(i)

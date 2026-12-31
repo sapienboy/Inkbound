@@ -106,7 +106,7 @@ func start(b,pattern:int,count:int)->int:
 		v.hunt=b.wave_id
 		v.champion=true
 		v.size*=1.17
-		v.max_hp=roundi(v.max_hp*(2.06+(1.21+.96*rise)*b.ferocity))
+		v.max_hp=roundi(v.max_hp*(2.06+(1.21+2.58*rise)*b.ferocity))
 		v.hp=v.max_hp
 		v.cooldown=delay+1.18
 		v.brace=b.time+delay

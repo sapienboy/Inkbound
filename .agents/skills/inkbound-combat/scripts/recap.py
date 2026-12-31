@@ -48,13 +48,17 @@ def opening(runs):
 
 
 def campaign(runs):
-    counts, pairs, differences = [], [], []
+    counts, pairs, differences, patrols = [], [], [], []
     for key, record in runs.items():
         m = record["metrics"]
         counts.append([key, stamp(m["battle_s"] + m["hitstop_s"]), m["hits"],
                        m["damage_taken"], m["items_at_600"], m["items"],
                        m.get("fifth_tier", "未记"), stamp(m["full_set_s"]),
                        m["casts_used"], m["forced"]])
+        if "patrols" in m:
+            patrols.append([key, m["species"], m["arrivals"], m["patrols"], m["patrol_wins"],
+                            m["patrol_s"], m.get("paired_elites", "未记"), m.get("royal_echoes", "未记"),
+                            m.get("twin_bolts", "未记")])
         if "counts" in m:
             pairs.append([key, sum(n > 0 for n in m["counts"]), sum(m["counts"]),
                           m.get("ice_contacts", "未记"), m.get("cleared_feathers", "未记"),
@@ -69,6 +73,9 @@ def campaign(runs):
     if pairs:
         table(["种子与走法", "相生种数", "发动次数", "冻敌次数", "震落飞羽", "拔剑", "反斩拔剑",
                "剑潮斩妖", "金匣"], pairs)
+    if patrols:
+        table(["种子与走法", "遭遇种数", "新增种数", "巡山交手", "巡山斩杀", "巡山总秒数",
+               "结伴精英", "守关借招", "双重劫雷"], patrols)
     if differences:
         print("同种子同打法与对照版的差值")
         table(["种子与走法", "战斗（秒）", "命中停顿（秒）", "十分钟持宝", "结算持宝", "受击", "所受伤害"],
@@ -100,7 +107,8 @@ def describe(report):
     if failures:
         raise ValueError("复测未通过 " + "、".join(failures))
     case = report["case"]
-    print("##", report["version"], "·", report["label"], "·", case)
+    print("##", report["version"], "·", report["label"], "·", case,
+          "· 天劫" if report.get("tempest") else "")
     if report.get("baseline"):
         print("\n对照组", report["baseline"])
     if case == "opening":

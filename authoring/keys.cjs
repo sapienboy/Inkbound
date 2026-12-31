@@ -5,7 +5,7 @@ const {launch,syncPaint,renderTimeout}=require('./qa_chrome.cjs')
 const {spawnSync}=require('node:child_process')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const version=fs.readFileSync(path.resolve(__dirname,'../kunlun/project.godot'),'utf8').match(/^config\/version="([0-9.]+)"/m)[1]
-const here=path.resolve(__dirname,'../review/position')
+const here=process.env.INKBOUND_CHECK_DIR?path.resolve(process.env.INKBOUND_CHECK_DIR,'position'):path.resolve(__dirname,'../review/position')
 fs.mkdirSync(here,{recursive:true})
 const scan=`
 from PIL import Image

@@ -1,0 +1,53 @@
+extends SceneTree
+## Run with --main-pack from a directory containing no project or raw assets.
+## Read back the imported resources, not the source PNG and WAV files.
+func _initialize():
+	call_deferred("audit")
+
+func reject(label:String):
+	printerr("FAILED packaged resource ",label)
+	quit(1)
+
+func audit():
+	var expected=OS.get_cmdline_user_args()
+	if expected.size()!=1 or ProjectSettings.get_setting("application/config/version","")!=expected[0]:
+		return reject("version")
+	var catalog=JSON.parse_string(FileAccess.get_file_as_string("res://assets/yao/manifest.json"))
+	if not catalog is Dictionary or catalog.size()!=60:return reject("catalog")
+	var poses=0
+	for id in range(1,61):
+		var icon=load("res://assets/yao/icon_%02d.png"%id)
+		if not icon is Texture2D or icon.get_size()!=Vector2(112.,96.) or not icon.get_image().get_used_rect().has_area():
+			return reject("portrait "+str(id))
+		var record=catalog[str(id)]
+		if record.sheet!="res://assets/yao/yao_%02d.png"%id:return reject("id "+str(id))
+		var atlas=load(record.sheet)
+		if not atlas is Texture2D:return reject(record.sheet)
+		var bounds=Rect2i(Vector2i.ZERO,atlas.get_image().get_size())
+		var packed=Marshalls.base64_to_raw(record.regions)
+		if not bounds.has_area() or packed.is_empty() or packed.size()%8!=0:return reject(record.sheet)
+		for p in range(0,packed.size(),8):
+			var region=Rect2i(packed[p]*256+packed[p+1],packed[p+2]*256+packed[p+3],packed[p+4],packed[p+5])
+			if not region.has_area() or not bounds.encloses(region):return reject("region "+str(id))
+			poses+=1
+	if poses!=15440:return reject("poses "+str(poses))
+	var manual=load("res://scripts/manual.gd")
+	var entries=0
+	for topics in manual.PAGES:entries+=topics.size()
+	if entries!=58 or manual.PAGES.size()!=7:return reject("manual")
+	var scene=load("res://summit.tscn")
+	if not scene is PackedScene:return reject("main scene")
+	var audio=load("res://scripts/foley.gd").new()
+	root.add_child(audio)
+	var n=audio.streams.size()
+	var missing=""
+	for key in audio.streams:
+		var clip=audio.streams[key]
+		if not clip is AudioStreamWAV or clip.get_length()<=.0:missing=key
+	audio.retire()
+	audio.queue_free()
+	await process_frame
+	await process_frame
+	if missing or n!=164:return reject("sounds "+str(n)+" "+missing)
+	print("PASS packaged ",expected[0]," creatures ",catalog.size()," poses ",poses," entries ",entries," sounds ",n)
+	quit()

@@ -7,7 +7,7 @@ const {pathToFileURL}=require('node:url')
 const root=path.resolve(__dirname,'..')
 const version=fs.readFileSync(path.join(root,'kunlun/project.godot'),'utf8').match(/^config\/version="([0-9.]+)"/m)[1]
 const build=process.env.INKBOUND_BUILD_DIR || path.join(root,'release','v'+version)
-const out=path.join(root,'review','hd','browser')
+const out=process.env.INKBOUND_CHECK_DIR?path.resolve(process.env.INKBOUND_CHECK_DIR,'hd'):path.join(root,'review','hd','browser')
 fs.mkdirSync(out,{recursive:true})
 
 async function check(br,w,h,dpr,name,mobile=false){

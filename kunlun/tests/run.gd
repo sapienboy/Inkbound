@@ -17,11 +17,24 @@ func _initialize():
 		var full=-1.
 		var freeze_frames=0
 		var sec=0
-		var act=0
+		var observed=0
+		var arrivals={}
+		var local_only=true
+		var furthest=.0
 		var before=-1.
 		for i in 129600:
 			if b.ended:break
 			nav.move(b,1./60.)
+			furthest=maxf(furthest,maxf(absf(b.p.x),absf(b.p.y)))
+			# Keep an encounter timeline without changing the director or
+			# reading the pilot's future route. IDs 1–36 keep their old order.
+			while observed<b.first_seen.size():
+				var monster=b.first_seen[observed]
+				observed+=1
+				if monster<b.Incursion.FIRST:continue
+				var district=floori((monster-b.Incursion.FIRST)/2.) if monster<b.Incursion.CAPTAIN else (monster-b.Incursion.CAPTAIN)%6
+				local_only=local_only and b.chapter==district
+				arrivals[monster]=[b.chapter,snappedf(b.time,.01)]
 			if b.freeze>0.:
 				freeze_frames+=ceili(b.freeze*60.)
 				b.freeze=0.
@@ -39,7 +52,9 @@ func _initialize():
 				return
 		print("Seed ",id," items ",k.picked," lv ",k.level," skills ",k.learned," ended ",b.won," sites ",k.visits," route ",nav.nav.reached," t ",snapped(b.time,.1)," hp ",snapped(b.hp,.1)," minHP ",snapped(minhp,.1)," hits ",b.got_hit," K ",b.kills," cap ",cap," first ",snapped(first,.1)," full ",snapped(full,.1)," ults ",b.bursts," freeze=",freeze_frames," cpu_ms ",(Time.get_ticks_usec()-started)/1000)
 		print("Damage ",b.total_damage," kills ",b.downed_by," casts ",b.counts," ref ",b.reflected)
-		if not b.won or k.visits.size()!=7 or not b.ended or b.victories!=6:
+		print("ENCOUNTERS ",id," max_axis ",snappedf(furthest,.01)," patrols ",b.patrol.count," kills ",b.patrol.wins," left ",b.patrol.expired," entries ",JSON.stringify(arrivals))
+		var all_seen=local_only and arrivals.size()==24 and b.patrol.count==6 and b.patrol.wins+b.patrol.expired==6
+		if not b.won or k.visits.size()!=7 or not b.ended or b.victories!=6 or not all_seen:
 			print("FAIL position ",b.p," target ",nav.nav.target_index," waypoints ",nav.nav.points.size())
 			failed+=1
 	print("PASS full runs" if failed==0 else "unfinished runs %d"%failed)

@@ -6,7 +6,7 @@ const Bestiary=preload("res://scripts/bestiary.gd")
 
 func _initialize():
 	var manifest=JSON.parse_string(FileAccess.get_file_as_string(Cast.MANIFEST))
-	assert(manifest.size()==Bestiary.BEAST_NAMES.size()-1+6+3)
+	assert(manifest.size()==Bestiary.Incursion.LAST)
 	var encoded=0
 	var directions=0
 	var base_texels=0
@@ -15,6 +15,10 @@ func _initialize():
 		assert(Cast.sector((i-4)*PI/8.)==i)
 	for id in range(1,manifest.size()+1):
 		var entry=manifest[str(id)]
+		var density=float(entry.get("density",20.))
+		for distance in [32.,29.3,36.]:
+			var shift=Cast.socket_delta(Vector2(density,-density),1.37,distance,density)
+			assert(shift.is_equal_approx(Vector2(1.,-1.)*1.37*640./distance))
 		var lord=id in Cast.GUARDIANS
 		var cols=int(entry.dir)
 		var rows=0
@@ -29,6 +33,7 @@ func _initialize():
 		else:base_texels+=tex.get_width()*tex.get_height()
 		var modes=["run","wind","act","hurt"]
 		if id in [13,14,15]:modes.append_array(["wind2","act2","wind3","act3"])
+		elif id>=Bestiary.Incursion.ROYAL:modes.append_array(["wind2","act2","wind3","act3","flare"])
 		elif id in [31,32,33]:modes.append_array(["wind2","act2","flare"])
 		if id==30:modes.append_array(["wind2","act2"])
 		for mode in modes:

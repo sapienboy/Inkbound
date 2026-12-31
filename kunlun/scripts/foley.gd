@@ -17,6 +17,8 @@ const COMMON=["ui","sealburst","counteredge","stamp","unfold","rebound","draw","
  "breakseal","alarm","icepath","bamboo","redmaple","stream","stomp","ripcut","rage","dispel","vanish"]
 const PAIRS=preload("res://scripts/resonance.gd").STINGS
 const SEALS=["tidecall","tidedraw","tidecut0","tidecut1","tidecut2"]
+const PATROL_STRIKE=23
+const ATTACK_GAP=.205
 const FOOT=["powder","twigs","puddle","stone","leaves","snow","gravel","wood"]
 const GAIN={"tidecall":-8.1,"tidedraw":-7.1,"tidecut0":-10.4,"tidecut1":-10.6,"tidecut2":-10.8,
  "unfold":-14.7,"stamp":-10.4,"rebound":-10.7,"sealburst":-9.4,"counteredge":-4.9,"spear":-11.1,"damage":-4.4,"finish":-9.3,"plate":-12.556,"impact":-11.2,"fall":-15.3,"alarm":-5.9,
@@ -51,10 +53,13 @@ func _ready():
 	for id in 42:
 		acquire("ult"+str(id))
 		if id>=18:acquire("charm"+str(id))
-	for i in 6:acquire("lord"+str(i))
+	for i in 6:
+		acquire("lord"+str(i))
+		acquire("patrol"+str(i))
+		acquire("patrol_hit"+str(i))
 	for key in FOOT:
 		for i in 2:acquire("foot_"+key+str(i))
-	for i in 23:
+	for i in PATROL_STRIKE+1:
 		var v=AudioStreamPlayer.new()
 		voices.append(v)
 		add_child(v)
@@ -91,6 +96,13 @@ func select_voice(key:String,now:float):
 		return 20
 	if key in ["tidecall","tidedraw"]:return 21
 	if key.begins_with("tidecut"):return 22
+	# A peacock fan is one impact, even though it paints five overlapping
+	# feathers. Staggered waves (and the spinner's .246s cuts) each sound.
+	if key.begins_with("patrol_hit"):
+		if recent.get("patrol_impact",-1.)+ATTACK_GAP>now:return -1
+		recent["patrol_impact"]=now
+		return PATROL_STRIKE
+	if key.begins_with("patrol"):return 7
 	if key=="counteredge":return 6
 	if key in ["alarm","windup"]:return 4 if key=="alarm" else 5
 	if key in ["vanish","rage","breakseal","dispel"] or key.begins_with("lord"):
@@ -128,21 +140,22 @@ func play(id:String):
 	v.stream=streams[sample]
 	var level=GAIN.get(k,-8.2 if i<2 else -20.62 if i in [8,9] else -12.1 if i>=15 else -9.88)
 	if i==20:level=-9.65
+	if i==PATROL_STRIKE:level=-8.15
 	if busy and i!=21:level-=2.74 if i>=15 or i in [8,9] else 1.4 if i>=10 and i<=12 else .0
 	if (active_weight>0. or recent.get("damage",-1.)+.32>now or recent.get("alarm",-1.)+.23>now) and i>=15:level-=2.48
-	if i==7 and k.begins_with("lord"):level=-5.9
+	if i==7 and (k.begins_with("lord") or k.begins_with("patrol")):level=-5.9
 	if k.begins_with("charm"):level+=1.51
 	if i<3 or i==6 or i==7 or i==21 or k=="alarm":
 		score.shade(.46 if key_is_major(k) else .239)
 		if i>=2:cues+=1
 	v.volume_db=level
-	v.pitch_scale=1. if i<8 else noise.randf_range(.942,1.068)
+	v.pitch_scale=1. if i<8 or i==PATROL_STRIKE else noise.randf_range(.942,1.068)
 	v.play()
 	if logging:record.append([now,sample,v.volume_db,v.pitch_scale,i])
 	rendered+=1
 
 func key_is_major(k:String)->bool:
-	return k in ["rage","breakseal","vanish","damage"] or k.begins_with("lord")
+	return k in ["rage","breakseal","vanish","damage"] or k.begins_with("lord") or (k.begins_with("patrol") and not k.begins_with("patrol_hit"))
 
 func events(b):
 	busy=b.ultimate>0. or b.kit.picked.size()>16

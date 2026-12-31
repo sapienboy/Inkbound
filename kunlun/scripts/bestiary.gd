@@ -1,6 +1,8 @@
 extends "res://scripts/encounter.gd"
 ## Creature movement and attacks share the 60 Hz simulation; telegraphs and ripostes
 ## query the very same immutable ground shapes that resolve incoming damage.
+const Incursion=preload("res://scripts/incursion.gd")
+const Patrol=preload("res://scripts/patrol.gd")
 const Pacts=preload("res://scripts/yao_pacts.gd")
 const BEAST_NAMES=["","月刃兔","岩甲龟","双刀螳","鬼灯","竹叶青","结网蛛","夔鼓蟾","雪粉蛾",
 	"破阵兕","引魂弓","老树精","白面狐","铁钳河伯","九尾明妃","衔烛苍龙",
@@ -93,7 +95,11 @@ class GroundAttack:
 	var heading:float
 	var next_tick=.0
 	var resolved=false
+	var committed=false
 	var angry=false
+
+	func cancelled()->bool:
+		return not resolved and not committed and (not owner.alive or owner.stun>0.)
 
 	func touches(pt:Vector2)->bool:
 		if start!=end and half_arc==.0:
@@ -116,9 +122,11 @@ var wild_pressure=.0
 
 func _init(land:Land,run_seed:int):
 	super(land,run_seed)
+	clan_timer.resize(Incursion.ROYAL)
 	clan_timer.fill(.0)
 
 func create_species(id:int,at:Vector2)->Creature:
+	if id>=Incursion.FIRST:return Incursion.creature(self,id,at)
 	assert(id>=1 and id<BEAST_NAMES.size() and id not in [13,14,15],"Invalid creature id")
 	var v=create(SPECIES_KINDS[id],at)
 	v.species=id
@@ -150,7 +158,7 @@ func clear_wild():
 
 func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick:float=1.):
 	if not v or not v.alive or ended or v.ward>.0:return
-	if v.species>=Pacts.STELE or pacts.offspring.has(v.id) or pacts.saved.has(v.id):
+	if (v.species>=Pacts.STELE and v.species<=Pacts.HUNTSMAN) or pacts.offspring.has(v.id) or pacts.saved.has(v.id):
 		base=pacts.hit(self,v,base,id,strong)
 		if base<=.0:return
 	if v.vigor_until>time:base*=.849
@@ -167,6 +175,12 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 	super.strike(v,base,angle,id,strong,kick)
 	if v.species==Pacts.WAX and not v.alive:pacts.split(v)
 
+func can_regroup(v:Creature)->bool:
+	if not super.can_regroup(v):return false
+	for a in wild_casts:
+		if not a.resolved and not a.committed and a.owner==v:return false
+	return true
+
 func move_one(v:Creature,dt:float):
 	if v.gone:return
 	if v.species==Pacts.MARTEN and pacts.move_digger(v,dt):return
@@ -175,6 +189,8 @@ func move_one(v:Creature,dt:float):
 func species_steering(v:Creature,distance:float)->float:
 	var flank=1. if v.id%2 else -1.
 	if pacts.offspring.has(v.id):return 1.
+	if v.species>=Incursion.FIRST:return Incursion.steering(v,distance,flank)
+	if v.kind==KING and v.aspect>=Patrol.ASPECT:return Patrol.drift(v,distance,flank)
 	if v.species>=Pacts.STELE:return pacts.steering(v,distance,flank)
 	if v.kind==KING:
 		if v.aspect==CRAB_LORD and distance<7.4:
@@ -269,7 +285,9 @@ func warn_attacks(v:Creature,d:float):
 		super.warn_attacks(v,d)
 		return
 	var id=v.species
-	if v.cooldown>0. or time<clan_timer[id] or d>CAST_RANGE[id]:return
+	if v.cooldown>0. or time<clan_timer[id]:return
+	var invading=id>=Incursion.FIRST
+	if d>(Incursion.BODY[id-Incursion.FIRST][5] if invading else CAST_RANGE[id]):return
 	if v.kind<ELITE and time<wild_pressure:return
 	if v.kind<ELITE and warnings.size()+wild_casts.size()>=(6 if boss else 8):
 		v.cooldown=.219
@@ -341,13 +359,17 @@ func warn_attacks(v:Creature,d:float):
 				_cross(v,MIRAGE,spot,dir+side*j,6.282,.978,.794+.154*j,10)
 			v.lock=1.015
 		_:
-			if not pacts.plan(self,v,d,dir,side,lead):
+			var planned=Incursion.plan(self,v,d,dir,side,lead) if invading else pacts.plan(self,v,d,dir,side,lead)
+			if not planned:
 				v.cooldown=.278
 				return
 	v.attack_count+=1
-	v.cooldown=CAST_DELAY[id]/(1.+.078*minf(5.421,ferocity))
+	v.cooldown=(Incursion.BODY[id-Incursion.FIRST][4] if invading else CAST_DELAY[id])/(1.+.078*minf(5.421,ferocity))
 	if v.kind<ELITE:wild_pressure=time+(.324 if boss else .147)
-	if id>=Pacts.STELE:clan_timer[id]=time+Pacts.GAP[id-Pacts.STELE]
+	if invading:
+		clan_timer[id]=time+Incursion.BODY[id-Incursion.FIRST][6]
+		if v.brace>time:v.brace=minf(v.brace,time+v.winding)
+	elif id>=Pacts.STELE:clan_timer[id]=time+Pacts.GAP[id-Pacts.STELE]
 	else:clan_timer[id]=time+([.0,.563,1.081,.857,.84,1.458,2.366,3.032,1.241][id] if v.kind<ELITE else .456)
 
 func custom_lord_attack(v:Creature,distance:float):
@@ -431,6 +453,10 @@ func custom_lord_attack(v:Creature,distance:float):
 
 func _can_land(a:GroundAttack)->bool:
 	if not a.touches(p):return false
+	if a.shape>=Incursion.FIRST and a.start==a.end:
+		var offset=p-a.start
+		var reach=Incursion.radial_reach(world,a.start,offset.normalized(),a.radius)
+		return reach>a.gap+.011 and offset.length()<=reach+.00001
 	if a.shape in [BREATH,PYRE,SHELL,VENOM,VOLCANO,BLAZE,Pacts.LEECH,Pacts.MARTEN,Pacts.WAX,Pacts.CIVET,Pacts.MONK,Pacts.CLAM,Pacts.HUSK]:
 		return world.cast(a.start,p,.049,world.terrain(a.start)+.887)>.999
 	return true
@@ -439,7 +465,7 @@ func wild_imminent()->bool:
 	if ridge.imminent(self):return true
 	for a:GroundAttack in wild_casts:
 		if not a.live() or a.damage<=0:continue
-		if not a.resolved and (not a.owner.alive or a.owner.stun>0.):continue
+		if a.cancelled():continue
 		var next=a.next_tick if a.resolved else a.delay
 		if next-a.age<=.21 and next<=a.delay+a.linger and _can_land(a):return true
 	return false
@@ -448,7 +474,8 @@ func _land(a:GroundAttack):
 	var v=a.owner
 	if not a.resolved:
 		a.resolved=true
-		if a.shape>=Pacts.STELE:pacts.awake(self,a)
+		if a.shape>=Incursion.FIRST:Incursion.sounded(self,a)
+		elif a.shape>=Pacts.STELE:pacts.awake(self,a)
 		elif a.shape==DRUM:
 			for other:Creature in active:
 				if not other.alive or other.kind>=ELITE or other==v:continue
@@ -470,7 +497,9 @@ func _land(a:GroundAttack):
 		var angle=a.heading if a.start!=a.end else (p-a.start).angle()
 		var health=hp
 		hit_player(a.damage,angle,a.source)
-		if hp<health and a.shape>=Pacts.STELE:pacts.landed(self,a)
+		if hp<health:
+			if a.shape>=Incursion.FIRST:Incursion.landed(self,a)
+			elif a.shape>=Pacts.STELE:pacts.landed(self,a)
 	a.next_tick=a.age+.167
 
 func advance_hostiles(dt:float):
@@ -478,7 +507,7 @@ func advance_hostiles(dt:float):
 	super.advance_hostiles(dt)
 	if maxf(absf(p.x),absf(p.y))>world.LIMIT-25.:
 		for v:Creature in active:
-			if v.species<Pacts.STELE and not pacts.offspring.has(v.id):continue
+			if v.kind<ELITE and v.species<Pacts.STELE and not pacts.offspring.has(v.id):continue
 			if maxf(absf(v.pos.x),absf(v.pos.y))+v.radius>world.LIMIT:
 				v.pos=Pacts.shore(self,v.pos,v.radius,1.31+world.terrain(v.pos) if v.kind==CROW else .0)
 	for i in range(wild_casts.size()-1,-1,-1):
@@ -488,7 +517,7 @@ func advance_hostiles(dt:float):
 		if a.shape==Pacts.LEECH and not a.resolved:
 			a.start=v.pos
 			a.end=v.pos
-		if not a.resolved and (not v.alive or v.stun>0. or (v.kind==KING and a.angry!=boss_enraged)):
+		if a.cancelled() or (not a.resolved and v.kind==KING and a.angry!=boss_enraged):
 			v.winding=.0
 			v.action_time=-10.
 			if a.shape==Pacts.MARTEN:pacts.finish_dig(v)

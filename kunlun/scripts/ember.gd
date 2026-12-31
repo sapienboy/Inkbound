@@ -35,6 +35,8 @@ var b
 var small:=false
 const Flourish=preload("res://scripts/weave_ink.gd")
 var effect_mode:=0
+# Enemy tells keep a neutral primary layer. Only optional ornament follows the style.
+var decoration_mode:=0
 var secondary:=1.
 var urgent:=false
 var simple:=false

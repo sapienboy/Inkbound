@@ -2,6 +2,12 @@
 
 项目使用 Godot 4.5.1。下文的路径都从仓库根目录起算。先读 `docs/qa.md` 对应的版本，别把旧版渲染速度当作本次结果。
 
+## 0.2.1 的巡山战与天劫
+
+对照同一难度使用 `--baseline`，跨难度的结果交给 `recap.py` 并排读。旧样本没有的统计保留为空。天劫需加 `--tempest`。六关途中各有一次限时巡山，计时和法宝仍在走，本关试炼与守关进度会等它结束。守关胜利才开下一关。巡山超时只撤走该王的威胁，仍须躲开其他敌人的箭。
+
+核对敌人覆盖时分别看遭遇数、巡山交手数和斩杀数。正常主路应见到新增的 24 种，三处山外挑战不用强求。校验直行、变向、提前打断与出招后击杀，尤其是劫雷第二道、破绽第一招、反弹击杀和追剑时的接触。触屏与鼠标都要能查到实战用语，不能用点开菜单替代悬停检查。
+
 ## 复现同一局
 
 使用已导入的工程和控制台引擎。首次使用时可先运行 `godot --headless --path kunlun --import`。按需指定 `--godot` 或环境变量 GODOT。选非负整数种子。负数会让游戏随机开局，不能拿来做同档对照。下列命令在 PowerShell 中运行。
@@ -12,6 +18,7 @@ python $probe opening --seeds 4 9 1 2 5 23 --label old
 python $probe opening --seeds 4 9 1 2 5 23 --label new --baseline review/combat/old.json
 python $probe rules
 python $probe campaign --seeds 4 --styles first collect refine mix
+python $probe campaign --seeds 4 --styles collect mix casual --tempest
 python $probe range
 python .agents/skills/inkbound-combat/scripts/recap.py review/combat/old.json review/combat/new.json
 ```

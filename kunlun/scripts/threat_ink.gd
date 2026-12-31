@@ -5,6 +5,7 @@ const Wild=preload("res://scripts/wild_marks.gd")
 var lanes=0
 var shots=0
 var grounded=0
+var patrol=preload("res://scripts/patrol_ink.gd").new()
 
 func _ready():
 	prepare_strokes()
@@ -14,7 +15,9 @@ func _ready():
 
 func set_frame(hill,game,reduced:bool=false):
 	super.set_frame(hill,game,reduced)
-	if not b:return
+	if not b:
+		patrol.reset()
+		return
 	var canvas=get_global_transform_with_canvas()
 	var lift=sin(game.ultimate/1.64*PI)*.47
 	material.set_shader_parameter("crown_px",canvas*project(game.p,2.44+lift))
@@ -24,10 +27,14 @@ func _draw():
 	lanes=0
 	shots=0
 	grounded=0
-	if not view or not b or b.ended:return
+	if not view or not b or b.ended:
+		patrol.reset()
+		return
 	amount=1.
+	patrol.underpaint(self)
 	field.danger(self)
 	Wild.draw(self)
+	patrol.draw(self)
 	RidgeArt.danger(self)
 	for w in b.warnings:
 		if not w.owner.alive or w.owner.stun>.0:continue
@@ -38,7 +45,10 @@ func _draw():
 			_:charge(w,u)
 	for m in b.missiles:missile(m)
 	for v in b.active:
-		if not v.alive or v.hunt<0 or v.leap<=.0:continue
+		if not v.alive or v.leap<=.0:continue
+		if v.hunt<0:
+			patrol.rush(self,v)
+			continue
 		var at=project(v.pos)
 		var dir=Vector2(cos(v.yaw),-sin(v.yaw)*d).normalized()
 		splinter(at-dir*23.,at+dir*6.,4.73,BERRY,.73)
@@ -112,9 +122,13 @@ func charge(w,u:float):
 	chevron(dest-dir*1.2,dir,span,tip)
 	if axis.length_squared()>1400.:chevron(start.lerp(dest,.22+.48*u),dir,span*.86,tip)
 	crest(v,u)
+	patrol.charge(self,w,u)
 	lanes+=1
 
 func feathers(w,u:float):
+	if patrol.spray(self,w,u):
+		lanes+=1
+		return
 	var v=w.owner
 	var pos=view.beasts.anchors.get(v.id,project(v.pos,1.56))
 	var spread=w.number
@@ -150,7 +164,7 @@ func missile(m):
 	if imminent:
 		ellipse(foot,.568*pp,d,INK,2.53,.0,TAU,18)
 		ellipse(foot,.568*pp,d,HOT,1.24,.0,TAU,18)
-	if Wild.missile(self,m,end,dir):return
+	if patrol.missile(self,m,end,dir) or Wild.missile(self,m,end,dir):return
 	if not small:glow(end,12.,11.,HOT,.48)
 	var tail=end-dir*24.
 	var normal=dir.orthogonal()

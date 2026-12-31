@@ -3,8 +3,8 @@ extends "res://tests/hd_reel.gd"
 ## Omitted travel is still played. This script never changes character
 ## stats, inventory, RNG state, enemy HP or position, or the campaign timer.
 const Walk=preload("res://tests/ridge_walk.gd")
-const CLIPS=[[714,797],[1976,2541],[5574,5818],[6060,6213],[8678,8928],[9084,9241],[9552,9840]]
-const STILLS=[733,761,1991,2119,2149,2171,2224,2269,2427,2453,2498,5668,5711,5768,6116,6154,8781,8824,8848,8889,8915,9142,9209,9585,9652,9732,9784]
+const CLIPS=[[780,863],[2019,2326],[3020,3200],[5982,6255],[6796,6949],[7652,7839],[9150,9470],[10174,10666]]
+const STILLS=[797,810,2029,2119,2149,2171,2224,2269,3089,3164,6058,6088,6154,6188,6213,6838,6915,7680,7766,9217,9252,9381,9398,10260,10335,10403,10542]
 func film():
 	folder=ProjectSettings.globalize_path("res://../review/hd/ridge-scenes/")
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -46,7 +46,7 @@ func film():
 			continue
 		if next==cut[0]:
 			print("CUT ",part_id," at ",written," tick ",next," gear ",b.kit.picked.size()," t ",snappedf(b.time,.01)," health ",b.hp)
-		fade=clampf((9840.-next)/23.,.0001,1.)
+		fade=clampf((float(CLIPS.back()[1])-next)/23.,.0001,1.)
 		if next in STILLS:proof="play%d"%next
 		if not rough or proof:
 			if not rough:
@@ -58,7 +58,7 @@ func film():
 			await expose(1.)
 		written+=2
 	print("RIDGE reel ",written," frames ",written/RATE,"s ",poses," torso positions, spells ",g.display.art.size," picked ",b.kit.picked," procs ",b.ridge.triggered)
-	var ok=b.ridge.relics==7 and b.ridge.triggered==[2,16,3] and walker.forge_count>0 and walker.roll_count>0 and part_id==CLIPS.size()
+	var ok=b.ridge.relics==7 and b.ridge.triggered==[3,29,1] and b.patrol.expired==1 and walker.forge_count>0 and walker.roll_count>0 and part_id==CLIPS.size()
 	if ok:print("PASS uninterrupted route capture")
 	g.sounds.retire()
 	music=null

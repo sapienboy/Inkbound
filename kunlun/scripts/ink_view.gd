@@ -95,6 +95,7 @@ func show_frame(game,menu_time:float,low:bool=false,outro:float=0.,alpha:float=1
 	if game:focus.set_shader_parameter("clear_at",stage.project(game.p,1.43+sin(game.ultimate/1.64*PI)*.472)/size)
 	fx.set_frame(stage,game,reduced)
 	alerts.precision=fx.precision
+	alerts.decoration_mode=fx.effect_mode
 	alerts.set_frame(stage,game,reduced)
 	landscape.render_target_update_mode=SubViewport.UPDATE_ONCE
 	art.render_target_update_mode=SubViewport.UPDATE_ONCE

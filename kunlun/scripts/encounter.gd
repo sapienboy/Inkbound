@@ -130,6 +130,7 @@ var seen_birds=0
 var seen_fangs=0
 var serial=0
 var fx_serial=0
+var tempest=false
 var boss:Creature
 var boss_enraged=false
 var won=false
@@ -492,7 +493,7 @@ func resolve_threats(dt:float):
 		if w.kind==FEATHER:
 			for a in w.number:
 				var angle=aim+(a-(w.number-1)*.5)*.195
-				missiles.append({"skin":(10+v.aspect if v.kind==KING and v.aspect>=3 else v.species),"p":v.pos,"vec":Vector2.from_angle(angle)*(10.986+minf(3.,ferocity*.893)),"z":1.56+world.terrain(v.pos),"angle":angle,"age":0.,"damage":w.damage,"hunt":v.hunt})
+				missiles.append({"owner_id":v.id,"skin":(55+v.aspect-6 if v.kind==KING and v.aspect>=6 else 10+v.aspect if v.kind==KING and v.aspect>=3 else v.species),"p":v.pos,"vec":Vector2.from_angle(angle)*(10.986+minf(3.,ferocity*.893)),"z":1.56+world.terrain(v.pos),"angle":angle,"age":0.,"damage":w.damage,"hunt":v.hunt})
 			v.lock=.235
 			sounds.append("feather")
 		elif w.kind==RUSH or w.kind==BITE:
@@ -529,6 +530,21 @@ func resolve_threats(dt:float):
 func species_steering(_v:Creature,_distance:float)->float:
 	return 1.
 
+func opening(start:Vector2,distance:float,angle:float,clearance:float)->Vector2:
+	for i in 24:
+		var u=angle+i*2.4
+		var dest=start+Vector2.from_angle(u)*(distance if i<12 else distance*.728)
+		if absf(dest.x)>world.LIMIT-2.:continue
+		if absf(dest.y)>world.LIMIT-2. or world.block(dest,clearance):continue
+		if world.cast(start,dest,minf(clearance,.384))>.999:return dest
+	return world.free_point((start+start.direction_to(Vector2.ZERO)*distance).clampf(-world.LIMIT+3.,world.LIMIT-3.),clearance)
+
+func can_regroup(v:Creature)->bool:
+	if v.winding>0. or v.lock>0. or v.leap>0. or v.stun>0. or v.ward>0.:return false
+	for w in warnings:
+		if w.owner==v:return false
+	return true
+
 func move_one(v:Creature,dt:float):
 	if v.gone:return
 	if v.ridge>=0 and v.alive:
@@ -552,10 +568,20 @@ func move_one(v:Creature,dt:float):
 	if d>24. and v.kind<ELITE:
 		v.gone=true
 		return
-	if d>18. and v.kind>=ELITE:
-		v.pos=world.free_point(p+Vector2.from_angle(travel+.66)*13.,v.radius)
+	if d>18. and v.kind>=ELITE and can_regroup(v):
+		# Never flip a displayed charge across the player by moving its
+		# start point while a far-off elite is preparing or following through.
+		var at=world.free_point(p+Vector2.from_angle(travel+.66)*13.,v.radius)
+		if maxf(absf(at.x),absf(at.y))+v.radius>world.LIMIT:
+			# Looking out across the boundary must not strand an elite in
+			# the fog. Reuse the entry search rather than clamping onto a hero.
+			at=opening(p,13.,travel+.66,v.radius)
+			if at.distance_squared_to(p)<49. or maxf(absf(at.x),absf(at.y))+v.radius>world.LIMIT or world.block(at,v.radius):return
+		v.pos=at
 		v.cooldown=1.628
-		v.leap=.0
+		v.velocity=Vector2.ZERO
+		v.touch_after=maxf(v.touch_after,time+.621)
+		fx("summon",v.pos,.53,.0,2.13 if v.kind==ELITE else 3.76,BARE,true)
 		return
 	v.cooldown-=dt
 	v.stun=maxf(0.,v.stun-dt)

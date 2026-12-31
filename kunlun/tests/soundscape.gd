@@ -23,7 +23,7 @@ func check():
 		assert(not seen.has(fingerprint),name_+" duplicates "+str(seen.get(fingerprint,"")))
 		seen[fingerprint]=name_
 		total+=v.get_length()
-	assert(seen.size()==152)
+	assert(seen.size()==164)
 	for v in music.beds+music.songs:
 		assert(v.stream is AudioStreamOggVorbis and v.stream.loop and v.stream.get_length()>5.)
 	music.mix(.062,null,"",true,true)

@@ -356,6 +356,7 @@ func demonstrate(t:float,position:Vector2,size:float):
 	silk.demonstrate(self,t,position,size)
 
 func showcase(t:float):
+	beasts.rest()
 	banner=true
 	for mat in hero_sheets:mat.set_shader_parameter("hero_priority",-.1)
 	district=0
@@ -414,8 +415,7 @@ func fight(b,low:bool=false,outro:float=0.,mix_weight:float=1.):
 	for v in b.mobs:
 		var q=v.pos-eye
 		if absf(q.x)>wide*.53+2.5 or q.y<-.628*wide-4.7 or q.y>.628*wide+3.1: continue
-		var id=34+v.ridge if v.ridge>=0 else v.species if v.species>0 else 28+v.kind
-		if v.kind==b.KING:id=(10 if v.aspect>=3 else 31)+v.aspect
+		var id=b.beast_id(v)
 		beasts.draw(self,b,v,id,outro)
 	if not low:
 		var n=0

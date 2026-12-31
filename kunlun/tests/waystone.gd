@@ -35,6 +35,7 @@ func _initialize():
 		assert(restored.bursts==b.bursts and restored.kit.focus==b.kit.focus)
 		assert(restored.rng.state==b.rng.state and restored.kit.roll.state==b.kit.roll.state)
 		assert(restored.p==b.p and not world.block(restored.p))
+		assert(restored.next_pair==b.next_pair and b.wing_due==restored.wing_due and b.pairs_sent==restored.pairs_sent)
 		var bad=state.duplicate(true)
 		bad.kit.picked.append(89)
 		assert(Waystone.restore(world,bad)==null)

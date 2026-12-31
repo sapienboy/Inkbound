@@ -9,7 +9,8 @@
 | 刀风、金属、布料、脚步、弓弦、木石等基础声部 | [Leonxlnx / Earshot](https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05) 1.0.0，MIT 许可。固定种子生成，底层素材署名见该版目录与 [Earshot 声明](../kunlun/assets/Earshot-notices.txt) | `authoring/earshot_bank.py` |
 | 武器音色、不同法宝的起手与收招 | 项目自制瞬态、滤波噪声、共振和音高包络，与上述声部混合 | `authoring/foley.py`、`authoring/vault_foley.py`、`authoring/pavilion_mix.py` |
 | 八种相生、剑印显现、拔剑、三种剑潮 | 以滤波噪声、短促冲击与不等距金属泛音分层合成，全部固定种子 | `authoring/accord_foley.py` |
-| 152 条短音效 | 处理后的单声道 WAV，含 42 条绝式、24 条新增法宝常规招式、16 条脚步、6 条妖王出场和其他动作声 | `kunlun/assets/sound/*.wav` |
+| 6 位巡山王的入场、落招 | 原创合成，动作分层与起音按每一位的身体和武器设计 | `authoring/patrol_foley.py` |
+| 164 条短音效 | 处理后的单声道 WAV，含 42 条绝式、24 条法宝常规招式、16 条脚步、12 条妖王出场和其他动作声 | `kunlun/assets/sound/*.wav` |
 | 6 条环境循环 | 山风、竹叶、风火、拍岸水声、檐雨和压低的高山风声 | `kunlun/assets/sound/places/d0.ogg` 至 `d5.ogg` |
 | 3 首器乐配乐 | 用 Sound 为本作生成，整理起落、响度和循环点，按独立曲目使用。参考视频中的音乐、音轨及游戏素材均未放进工程 | `kunlun/assets/sound/score/` |
 
@@ -29,9 +30,15 @@
 
 新增 13 个 WAV 均为 24 kHz、16 位单声道。独立重制后逐文件比对一致。每条约 261 至 652 毫秒，峰值在 −8.18 至 −4.88 dBFS，首尾采样均归零。用最大绝对幅度的 0.004 作门限，起音均在前 4 毫秒内。无窗口测试检查了声音导入、静音和声道抢占。未在作者的扬声器上试听。
 
+### 巡山与落招
+
+0.2.1 用第 24 个短音效播放位承接巡山王落招。入场声、落招声与警报分开，连续落招的同类音效合并，减少圈阵同时生效时的叠声。新增 12 个 24 kHz、16 位单声道音效，导入的 QOA 数据合计 75,428 字节。
+
+`patrol_foley.gd` 在每关实际触发出场和落招，带入受伤、警报、连斩、相生、剑潮等同帧声部，按各自的音量和音高解码复核。十声部重叠的六组峰值均未超过 −4.3 dBFS。此项未混入音乐，未测实物扬声器。
+
 ## 复现音效
 
-单独重制本次新增的 13 个音效只需 Python、NumPy 和下列命令中的 `accord_foley.py`。重制完整音效库还需 SciPy、SoundFile 和上表固定版本的 Earshot。按该版本的依赖清单准备本地环境，确保 `from earshot.make import make` 可导入。从仓库根目录执行下列命令，会重新写入短音效和场景循环。已有的配乐文件保持原样。
+单独重制 0.2.1 的 12 个音效可用下列命令中的 `patrol_foley.py`，也可用 `--out` 指定校样目录。0.2 的 13 个相生和剑潮音效由 `accord_foley.py` 生成。重制完整音效库还需 SciPy、SoundFile 和上表固定版本的 Earshot。按该版本的依赖清单准备本地环境，确保 `from earshot.make import make` 可导入。从仓库根目录执行下列命令，会重新写入短音效和场景循环。已有的配乐文件保持原样。
 
 ```powershell
 python authoring/earshot_bank.py
@@ -39,9 +46,11 @@ python authoring/foley.py --out review/dry
 python authoring/vault_foley.py --out review/dry
 python authoring/pavilion_mix.py
 python authoring/accord_foley.py
+python authoring/patrol_foley.py
 godot --headless --path kunlun --import
 godot --headless --path kunlun --script res://tests/soundscape.gd
 godot --headless --path kunlun --script res://tests/vault_audio.gd
+godot --headless --path kunlun --script res://tests/patrol_foley.gd
 ```
 
 第一步生成 64 个基础片段并登记映射。中间文件在 `review/foley/` 和 `review/dry/`。需要完全重新合成时使用新的工作副本，已有片段会被复用。最后的检查表在 `review/foley/check.csv`，记录时长、峰值、均方根及起音位置。

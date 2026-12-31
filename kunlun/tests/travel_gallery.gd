@@ -54,7 +54,7 @@ func run():
 			await render("hunt")
 			tap("hunt",1)
 			tap("mapback")
-		if w.tick in [2119,2149,2453,5711,6154,8808,8824,9209,9684]:
+		if w.tick in [2119,2149,2453,6088,6154,7680,9217,9398,10260]:
 			await render("live%d"%w.tick,true)
 		if w.now=="return":
 			send(KEY_C)

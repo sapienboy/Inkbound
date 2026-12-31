@@ -20,7 +20,7 @@ static func draw(e):
 		e.splinter(pt+Vector2(-1.,0.),pt+tail,1.47,e.BERRY)
 		e.splinter(pt,pt+tail,.81,e.GOLD)
 	for a:Bestiary.GroundAttack in b.wild_casts:
-		if not a.resolved and (not a.owner.alive or a.owner.stun>0.):continue
+		if a.shape>=Bestiary.Incursion.FIRST or a.cancelled():continue
 		var u=minf(1.,a.age/a.delay)
 		if a.shape==Pact.RETURN:
 			if a.age<.614:continue

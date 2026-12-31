@@ -26,7 +26,7 @@ with TemporaryDirectory(dir=D/'review') as root:
     th=threading.Thread(target=srv.serve_forever,daemon=True)
     th.start()
     try:
-        check='keys.cjs' if '--keys' in sys.argv else 'hd.cjs' if '--hd' in sys.argv else 'play.cjs'
+        check='terms.cjs' if '--terms' in sys.argv else 'keys.cjs' if '--keys' in sys.argv else 'hd.cjs' if '--hd' in sys.argv else 'play.cjs'
         subprocess.run(['node',str(D/'authoring'/check)],cwd=D,env=dict(os.environ,URL='http://127.0.0.1:%d/bilibili/toy/kunlun/index.html'%srv.server_port),check=True)
     finally:
         srv.shutdown()

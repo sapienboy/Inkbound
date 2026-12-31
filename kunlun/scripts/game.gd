@@ -5,6 +5,7 @@ const PAGESIZE=15
 const CHOICES={"upgrade":"study","treasure":"take","crossroad":"boon"}
 var video=preload("res://scripts/video.gd").new()
 var easy=true
+var tempest=false
 var helper=preload("res://scripts/easy_play.gd").new()
 var choice=0
 var show_focus=false
@@ -50,6 +51,11 @@ var pick_beast=-1
 var prev_book=""
 var sheet="inventory"
 var prev_attributes=""
+var manual_from=""
+var manual_group=0
+var manual_slot=0
+var manual_choice=0
+var manual_focus=false
 var lineage_return=""
 var lineage_choice=0
 var lineage_focus=false
@@ -90,6 +96,7 @@ func _ready():
 	touch=DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	if setting.load("user://kunlun.cfg")==OK:
 		easy=setting.get_value("input","easy",true)
+		tempest=setting.get_value("rules","tempest",false)==true
 		quiet=setting.get_value("audio","quiet",false)
 		no_music=setting.get_value("audio","no_music",quiet)
 		low=setting.get_value("display","low",false)
@@ -129,6 +136,7 @@ func _ready():
 func save():
 	if automated:return
 	setting.set_value("input","easy",easy)
+	setting.set_value("rules","tempest",tempest)
 	setting.set_value("audio","quiet",quiet)
 	setting.set_value("audio","no_music",no_music)
 	setting.set_value("display","low",low)
@@ -165,7 +173,14 @@ func resize():
 func local_point(pos:Vector2)->Vector2:
 	return frame.get_global_transform_with_canvas().affine_inverse()*pos
 
+func clear_pointer():
+	if not panel.notes.active and panel.hot==panel.notes.OFFSET:return
+	panel.notes.cancel()
+	panel.hot=panel.notes.OFFSET
+	panel.queue_redraw()
+
 func reset():
+	clear_pointer()
 	shift_pending=false
 	shift_spent=false
 	keys.clear()
@@ -176,7 +191,7 @@ func reset():
 
 func modal(s:String=""):
 	var back_to_chest=page=="inventory" and s=="treasure"
-	if s!="inventory":forging=false
+	if s not in ["inventory","manual"]:forging=false
 	page=s
 	if display and display.stage:display.stage.motion.invalidate()
 	reset()
@@ -254,11 +269,15 @@ func resume():
 	panel.streak.recall(generation,battle)
 	return true
 
-func begin(seed_id:int=-1):
+func begin(seed_id:int=-1,same_run:bool=false):
+	# A resumed run may have different rules from the next-run preference.
+	# Retrying repeats the played difficulty without changing that preference.
+	var chosen=battle.tempest if same_run and battle else tempest
 	seed_id=force_seed if force_seed>=0 and seed_id<0 else seed_id
 	germ=(randi()&0x7fffffff) if seed_id<0 else seed_id
 	forget()
 	battle=Battle.new(world,germ)
+	battle.tempest=chosen
 	seen_at_start=library.duplicate()
 	playtime=.0
 	last_snapshot=.0
@@ -316,7 +335,11 @@ func bag():
 
 func page_turn(amount:int):
 	if amount==0:return
-	if page=="inventory":
+	clear_pointer()
+	if page=="manual":
+		manual_group=posmod(manual_group+amount,UI.Manual.PAGES.size())
+		manual_slot=0
+	elif page=="inventory":
 		bag_page=posmod(bag_page+amount,ceili(Gear.BARE/float(PAGESIZE)))
 		selected=tab_order[bag_page*PAGESIZE]
 	elif page=="bestiary":
@@ -391,12 +414,47 @@ func dir()->Vector2:
 		if diff.length()>7.:v=Vector2(diff.x,-diff.y)/77.
 	return v.limit_length()
 
+func open_manual():
+	if page not in ["guide","pause","codex","inventory","treasure","upgrade","attributes","lineage","crossroad","realms","settings"]:return
+	manual_from=page
+	manual_choice=choice
+	manual_focus=show_focus
+	manual_group=0
+	manual_slot=0
+	if page in ["upgrade","realms","crossroad"]:
+		manual_group=3
+		manual_slot=2 if page=="upgrade" else 3 if page=="crossroad" else 1
+	elif page=="lineage":manual_slot=5
+	elif page=="inventory" and forging:
+		manual_group=1
+		manual_slot=5
+	elif page=="settings":
+		manual_group=5
+		manual_slot=UI.Manual.PAGES[manual_group].find("双重劫雷")
+	elif page=="attributes":manual_group=6
+	modal("manual")
+
+func leave_manual():
+	if page!="manual":return
+	modal(manual_from)
+	choice=manual_choice
+	show_focus=manual_focus
+
 func action(id:String,value:int=-1):
 	sounds.score.entered=true
 	if id in ["study","take","boon"] and delay>.0:return
 	if sounds and id not in ["burst","dash","single"] and not quiet:
 		sounds.play("stamp" if id in ["enter","study","take","boon","resume","lead"] else "unfold" if id in ["bestiary","map","turn","see","bag","box"] else "ui")
 	match id:
+		"manual":open_manual()
+		"manual_back":leave_manual()
+		"topic":
+			if page=="manual" and value>=0 and value<UI.Manual.PAGES.size():
+				manual_group=value
+				manual_slot=0
+		"term":
+			if page=="manual" and value>=0 and value<UI.Manual.PAGES[manual_group].size():
+				manual_slot=value
 		"enter":
 			if not milestone.is_empty():resume()
 			else:begin()
@@ -422,7 +480,7 @@ func action(id:String,value:int=-1):
 				modal("statistics")
 		"summaryback":modal(sheet)
 		"turn":page_turn(value)
-		"retry":begin(germ)
+		"retry":begin(germ,true)
 		"home":home()
 		"sound":
 			quiet=not quiet
@@ -432,6 +490,10 @@ func action(id:String,value:int=-1):
 			no_music=not no_music
 			if no_music:sounds.score.hush(sounds.score.songs)
 			save()
+		"tempest":
+			if not battle and page=="settings":
+				tempest=not tempest
+				save()
 		"controls":
 			easy=not easy
 			reset()
@@ -458,7 +520,8 @@ func action(id:String,value:int=-1):
 			save()
 		"settings","guide","credits","codex":modal(id)
 		"close","later":
-			if page=="inventory":modal(prev_bag)
+			if page=="manual":leave_manual()
+			elif page=="inventory":modal(prev_bag)
 			elif page=="settings" and battle:modal("pause")
 			elif page=="exit_game":modal(exit_from)
 			elif page in ["treasure","upgrade"]:modal(reward_return)
@@ -634,6 +697,16 @@ func keyboard(e:InputEventKey):
 	if suspended_keys or e.ctrl_pressed or e.alt_pressed or e.meta_pressed:return
 	if not suspended_keys and code in MOVEMENT and battle and not battle.ended and page=="":keys[code]=true
 	if e.echo:return
+	if page!="" or code not in MOVEMENT:clear_pointer()
+	if page=="manual":
+		if code in [KEY_ESCAPE,KEY_P,KEY_ENTER,KEY_KP_ENTER]:leave_manual()
+		elif code in [KEY_PAGEUP,KEY_PAGEDOWN,KEY_TAB]:
+			page_turn(-1 if code==KEY_PAGEUP or code==KEY_TAB and e.shift_pressed else 1)
+		elif code in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+			var shift=-1 if code==KEY_LEFT else 1 if code==KEY_RIGHT else -2 if code==KEY_UP else 2
+			manual_slot=posmod(manual_slot+shift,UI.Manual.PAGES[manual_group].size())
+			panel.queue_redraw()
+		return
 	if page=="exit_game":
 		if code in [KEY_ESCAPE,KEY_P]:action("cancel_exit")
 		elif code in [KEY_ENTER,KEY_KP_ENTER]:action("confirm_exit")
@@ -735,6 +808,7 @@ func keyboard(e:InputEventKey):
 	if code==KEY_E:action("single")
 
 func press(index:int,pos:Vector2,finger:bool):
+	clear_pointer()
 	var q=local_point(pos)
 	if not Rect2(Vector2.ZERO,frame.size).has_point(q):return
 	var button=panel.hit(q)
@@ -763,14 +837,17 @@ func _input(e:InputEvent):
 	if not ready_for_play:return
 	if e is InputEventKey:keyboard(e)
 	elif e is InputEventScreenTouch:
+		clear_pointer()
 		touch=true
 		if e.pressed:press(e.index,e.position,true)
 		else:release(e.index,e.position,e.canceled)
 	elif e is InputEventScreenDrag:
+		clear_pointer()
 		if e.index==held:cursor=local_point(e.position)
 	elif e is InputEventMouseButton:
+		if e.pressed:clear_pointer()
 		if e.button_index==MOUSE_BUTTON_RIGHT and e.pressed and not page:action("dash" if easy else "burst")
-		if e.pressed and page in ["inventory","bestiary"] and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:page_turn(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
+		if e.pressed and page in ["inventory","bestiary","manual"] and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:page_turn(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
 		if e.pressed and battle and not page and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			action("next",-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
 		if e.button_index==MOUSE_BUTTON_LEFT:
@@ -778,6 +855,9 @@ func _input(e:InputEvent):
 			else:release(-2,e.position,e.canceled)
 	elif e is InputEventMouseMotion:
 		panel.hot=local_point(e.position)
+		if held==-1 and taps.is_empty() and not e.button_mask and e.device!=InputEvent.DEVICE_ID_EMULATION:
+			panel.notes.move(panel.hot)
+		else:panel.notes.cancel()
 		if page in CHOICES and not touch:
 			var entry=panel.hit(panel.hot)
 			if entry and entry[1]==CHOICES[page]:
@@ -809,7 +889,10 @@ func _exit_tree():
 	if sounds:sounds.hush()
 
 func _notification(what:int):
-	if not ready_for_play or automated:return
+	if not ready_for_play:return
+	if what in [NOTIFICATION_WM_MOUSE_EXIT,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		clear_pointer()
+	if automated:return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and OS.get_name()=="Windows":
 		close_desktop()
 		return
@@ -868,6 +951,7 @@ func _physics_process(delta:float):
 	need_refresh=true
 
 func _process(delta:float):
+	if ready_for_play and panel.notes.tick(delta):panel.queue_redraw()
 	if automated:return
 	if ready_for_play:sounds.score.mix(delta,battle,page,not no_music,not quiet)
 	if not ready_for_play:return

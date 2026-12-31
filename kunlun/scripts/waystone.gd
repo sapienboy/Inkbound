@@ -24,6 +24,8 @@ static func snapshot(b)->Dictionary:
 	var data={"schema":FORMAT,"seed":b.seed_value,"rng_state":b.rng.state,"roll_state":b.kit.roll.state,
 		"study_state":b.kit.study.state,"battle":{},"kit":{}}
 	data["ridge"]=b.ridge.encode()
+	data["patrol"]=[b.patrol.count,b.patrol.wins]
+	data["tempest"]=b.tempest
 	data["hunt_counters"]=b.pack.counters
 	data["resonance"]=b.weave.snapshot()
 	data["tide"]=b.tide.snapshot()
@@ -77,7 +79,7 @@ static func restore(world,data):
 	if s.focus!=-1 and s.focus not in s.picked:return null
 	if not ids(s.learned,k.INSIGHTS.size()) or not ids(s.insight,k.INSIGHTS.size()):return null
 	if not ids(s.boons,k.BOONS.size()) or s.boons.size()!=c.chapter:return null
-	if not ids(c.first_seen,37) or not ids(c.itineraries,12) or not ids(s.visits,world.sites.size()):return null
+	if not ids(c.first_seen,b.Incursion.LAST+1) or not ids(c.itineraries,12) or not ids(s.visits,world.sites.size()):return null
 	if s.level.reduce(func(a,q):return a+q,0)!=s.taken:return null
 	if typeof(s.boxes)!=TYPE_INT or s.boxes<0 or s.boxes+s.taken>k.MAX_TIER*k.BARE:return null
 	if s.reserve.size()>3 or (s.reserve and not s.boxes):return null
@@ -110,6 +112,13 @@ static func restore(world,data):
 		if c[key].size()!=b.get(key).size():return null
 	b.transition()
 	if not b.ridge.restore(data.get("ridge")):return null
+	if not data.get("tempest",false) is bool:return null
+	b.tempest=data.get("tempest",false)
+	var hunts=data.get("patrol",[0,0])
+	if not hunts is Array or hunts.size()!=2 or not ids(hunts,c.chapter+1) or hunts[1]>hunts[0]:return null
+	b.patrol.count=hunts[0]
+	b.patrol.wins=hunts[1]
+	b.patrol.expired=hunts[0]-hunts[1]
 	# The former 19-second chest schedule would strand a late saved run
 	# without another chest for the remaining chapters. Keep earned items.
 	if not data.has("cultivation"):c.loot_index=b.Road.next_drop(c.time)
@@ -134,6 +143,7 @@ static func restore(world,data):
 	b.rng.state=data.rng_state
 	k.roll.state=data.roll_state
 	k.study.state=data.study_state
+	b.begin_flanks()
 	b.blockade.restart(b)
 	b.byway.reset(b)
 	b.clearing=.471

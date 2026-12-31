@@ -58,7 +58,9 @@ func advance()->Vector2:
 	now=""
 	fired=false
 	asked=false
-	if b.ended or b.kit.gate>=0 or b.boss:
+	# A roaming boss can arrive on the third trail. Keep walking and
+	# dodging until it dies or leaves. Only the gate ends this route.
+	if b.ended or b.kit.gate>=0 or (b.boss and not b.patrol_live):
 		phase="fail"
 		reason="deadline or defeated"
 		return Vector2.ZERO

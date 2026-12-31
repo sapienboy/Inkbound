@@ -98,7 +98,10 @@ func turn_attack(method:int):
 	stagger_until=time+(STAGGER+.392 if method<2 else STAGGER-.25)
 	breach_count+=1
 	break_by[method]+=1
-	boss.stun=STAGGER
+	boss.stun=maxf(STAGGER,stagger_until-time)
+	boss.touch_after=maxf(boss.touch_after,stagger_until)
+	boss.cast_life=.0
+	boss.action_time=-10.
 	boss.smash=.0
 	boss.leap=.0
 	boss.lock=.0
@@ -133,7 +136,7 @@ func pursue()->bool:
 		if v==boss or not v.alive or v.pos.distance_squared_to(at)>19.01:continue
 		if world.cast(at,v.pos,.056,world.terrain(at)+1.17)<.999:continue
 		strike(v,89.+kit.mastery*22.,(v.pos-at).angle(),BARE,true,2.12)
-	if not boss_enraged or staggered:notify("追剑　·　蓄气 +18",.94)
+	if boss and boss.alive and (not boss_enraged or staggered):notify("追剑　·　蓄气 +18",.94)
 	return true
 
 func deflect_dash()->bool:
@@ -170,11 +173,19 @@ func strike(v:Creature,base:float,angle:float,id:int=BARE,strong:bool=false,kick
 		elif breach_live:base*=.76
 		var rage=boss_enraged
 		super.strike(v,base,angle,id,strong,kick)
-		if rage!=boss_enraged:
+		if v==boss and v.alive and rage!=boss_enraged:
 			breach_until=.0
 			stagger_until=.0
 			breach_next=time+.32
+			v.action_time=-10.
+			v.cast_life=.0
+			v.winding=.0
 			for i in range(warnings.size()-1,-1,-1):
 				if warnings[i].owner==v:warnings.remove_at(i)
+			# Remove the interrupted tell now, before another input in this
+			# same physics step could convert a canceled swing into a parry.
+			for i in range(wild_casts.size()-1,-1,-1):
+				var mark=wild_casts[i]
+				if mark.owner==v and not mark.resolved:wild_casts.remove_at(i)
 		return
 	super.strike(v,base,angle,id,strong,kick)
