@@ -127,6 +127,12 @@ def source_pack():
         check_zip(archive)
         require(archive.comment.decode()==git('rev-parse','HEAD'), '源代码提交不一致')
         for item in ['kunlun/project.godot','kunlun/assets/sprites/atlas.json','kunlun/scripts/game.gd','art/swordplay.blend','art/icons/vault.blend','art/ancients.blend','art/wardens.blend','art/incursion.blend','art/captains.blend','art/patrol.blend',
+                     'authoring/cleave_foley.py','authoring/ascension.svg','authoring/paint_blood.gd','authoring/bake_ascension.gd',
+                     'kunlun/assets/swordplay/ascension.png','kunlun/assets/swordplay/cinnabar.png',
+                     'kunlun/scripts/impact_read.gd','kunlun/scripts/ascension.gd','kunlun/scripts/splatter.gd',
+                     'kunlun/shaders/cinnabar.gdshader','kunlun/tests/ink_response.gd','kunlun/tests/cut_mix.gd','kunlun/tests/reader.gd',
+                     *(f'kunlun/assets/sound/cleave_{n}.wav' for n in ('edge','edge2','edge3','fan','many','return','sheathe','rise','hundred','thousand')),
+                     'docs/press/v021-sweep.jpg','docs/press/v021-cinnabar.jpg','docs/press/v021-crane.jpg',
                      'authoring/ink_dragon.svg','authoring/bake_ink_dragon.gd','kunlun/assets/swordplay/ink_dragon.png',
                      'kunlun/scripts/ink_dragon.gd','kunlun/scripts/relic_flight.gd',
                      'art/icons/constellation.blend','authoring/constellation_models.py','authoring/constellation_foley.py',

@@ -30,6 +30,13 @@ func run():
 	b.next_elite=200.
 	b.event_seen=true
 	b.kit.boss_at=300.
+	# Register the first real window only after its drawing pipeline has run.
+	# A newly created window may spend the entire input test building shaders.
+	# Limit this external test only. The shipped game has no frame cap.
+	Engine.max_fps=30
+	for frame in 6:
+		g.refresh()
+		await RenderingServer.frame_post_draw
 	id=DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
 	var signal_file=FileAccess.open(folder+"/handle",FileAccess.WRITE)
 	signal_file.store_line(str(id))

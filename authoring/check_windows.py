@@ -16,15 +16,16 @@ def run():
         startup=subprocess.STARTUPINFO()
         startup.dwFlags=subprocess.STARTF_USESHOWWINDOW
         startup.wShowWindow=subprocess.SW_HIDE
-        args=[str(GAME),'--audio-driver','Dummy','--position','-4100,-3100','--resolution','960x540','--log-file',str(p/'game.log'),'--script',str(ROOT/'kunlun/tests/window_keys.gd'),'--',str(p)]
-        with subprocess.Popen(args,cwd=ROOT,creationflags=mask,startupinfo=startup) as game:
+        env=dict(os.environ,APPDATA=str(p),LOCALAPPDATA=str(p))
+        args=[str(GAME),'--audio-driver','Dummy','--windowed','--position','-4100,-3100','--resolution','960x540','--log-file',str(p/'game.log'),'--script',str(ROOT/'kunlun/tests/window_keys.gd'),'--',str(p)]
+        with subprocess.Popen(args,cwd=ROOT,creationflags=mask|subprocess.BELOW_NORMAL_PRIORITY_CLASS,startupinfo=startup,env=env) as game:
             try:
                 target=p/'handle'
-                end=time.monotonic()+31
+                end=time.monotonic()+90
                 while game.poll() is None and not (target.exists() and target.stat().st_size) and time.monotonic()<end:time.sleep(.084)
                 if not target.is_file():
                     print((p/'game.log').read_text('utf8',errors='replace')[-650:] if (p/'game.log').exists() else 'No probe log')
-                    raise RuntimeError("No window")
+                    raise RuntimeError("The test window did not finish drawing")
                 handle=int(target.read_text())
                 def send(code,state):
                     check=w.DWORD()

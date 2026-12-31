@@ -10,7 +10,7 @@ async function launch(){
  }
  const args=software
    ? ['--disable-gpu','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking','--mute-audio']
-   : ['--use-angle=d3d11','--enable-gpu']
+   : ['--use-angle=d3d11','--enable-gpu','--mute-audio','--disable-background-networking']
  const browser=await chromium.launch({channel:'chrome',headless:true,args:[...args,'--autoplay-policy=no-user-gesture-required']})
  if(software){
    try{
