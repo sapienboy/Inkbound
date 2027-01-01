@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="application-name" content="Inkbound 0.2.1"><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiB3aWR0aD0iMjU2IiBoZWlnaHQ9IjI1NiI+CjxyZWN0IHdpZHRoPSIyNDAiIGhlaWdodD0iMjQwIiB4PSI4IiB5PSI4IiByeD0iNDgiIGZpbGw9IiMxMTFkMjYiLz4KPHBhdGggZmlsbD0iI2FkMzcyOSIgZD0iTTU0IDIwIDIwMiAxOFEyMzggMjQgMjM3IDYxTDIzNCAxOTdRMjMzIDIzNSAxOTYgMjM1TDUzIDIzN1ExNyAyMzAgMjAgMTk1TDE4IDU2UTIyIDI1IDU0IDIwIi8+CjxwYXRoIGQ9Ik00MiA1OSA0NCA0MyAxMTUgMzMgOTYgMzkgMjAzIDM2IDIxOSA1NyAyMjAgMTIwIDIxNSAxMTQgMjEzIDE3MCAyMDkgMTcyIDIwMyA1MyA5NCA0NiA0OSA1NiAzOCAxMjQgMzMgODZaIiBmaWxsPSIjZWJiYzcyIi8+CjxwYXRoIGZpbGw9IiM2NjFmMjYiIGQ9Im04OSA3Ny0xIDE1LTQxIDczIDEwIDQgNTUtNjctMjUgNjktMzEgMTYgNDUtNyA0Ny04NSAyMSA5OSAzOSAxNC0yNS0zNi0yMS0xMDEtMTggMjAtMjAtNy0zNSA3NyAzOC0xMTBaIi8+CjxwYXRoIGZpbGw9IiNmYWYwZDMiIGQ9Ik0zMSAxODBRNjUgMTU1IDE1NSA3MUwyMDMgNDcgMTc2IDkwUTkxIDE2NCAzMSAxODBNNzIgMTM4IDIzIDE1MCA2MiAxNTIgMTY5IDYwWiIvPgo8cGF0aCBmaWxsPSIjZWZiZTYyIiBkPSJtMjAzIDQ3LTI3IDQzLTYwIDQ1LTQ5IDI3IDgwLTYyWiIvPgo8cGF0aCBmaWxsPSIjZjhlY2NmIiBkPSJtMTM5IDYxIDctNyAxOSAxMyAyMCAxNyA5IDMwLTEzLTctMTQtMjAtMjMtMTctMjAtMlpNMTY4IDcxbDI0LTI5IDggOC0yNCAyOVoiLz4KPHBhdGggZmlsbD0iI2Y1ZTdjZiIgZD0iTTM5IDE5N1ExMTYgMTc3IDE4MCAxMDBMMTUyIDE0OSAxNjMgMTQ0UTExMyAxODkgMzkgMTk3Ii8+CjxwYXRoIGZpbGw9IiNlZmI1NjgiIGQ9Im05OSAyMTAgNjQtMzUgMTctMTgtNCAxOS00NyAyNiA4NS0xNS00OSAyMS04MSA5WiIvPgo8cGF0aCBmaWxsPSIjMTYxZTI5IiBkPSJtNjMgMTcyIDMwLTgtMjMgMTUtMjQgNFoiLz4KPGcgZmlsbD0iI2ZlZDg5OSI+PGNpcmNsZSBjeD0iNjciIGN5PSI5MyIgcj0iNSIvPjxjaXJjbGUgY3g9IjU1IiBjeT0iMTE2IiByPSIzIi8+PGNpcmNsZSBjeD0iODciIGN5PSI2OSIgcj0iMyIvPjxjaXJjbGUgY3g9IjE3OSIgY3k9IjEyNyIgcj0iNSIvPjxjaXJjbGUgY3g9IjIwMiIgY3k9Ijk4IiByPSI0Ii8+PGNpcmNsZSBjeD0iMTA2IiBjeT0iMTg3IiByPSIyIi8+PC9nPgo8L3N2Zz4K"><title>一念斩万妖 · HD</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #111a23;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		#status{background:radial-gradient(ellipse at 49% 136%,#36555b,#122631 63%,#0f1c27);visibility:visible}
+#heading{font:clamp(29px,7vw,90px)/1.8 KaiTi,STKaiti,serif;color:#f9eed2;letter-spacing:.138em}
+.caption{color:#dfbf82;font:clamp(14px,2.1vw,22px) KaiTi,serif;letter-spacing:.34em}
+#status-progress{height:4px;width:min(55vw,460px);accent-color:#e7b56e;bottom:18%}
+#canvas{width:100vw;height:100vh;touch-action:none}
+</style>
+		
+	</head>
+	<body>
+		<canvas id="canvas">
+			请使用支持 WebGL 2 的浏览器打开。
+		</canvas>
+
+		<noscript>
+			请在浏览器中开启 JavaScript。
+		</noscript>
+
+		<div id="status">
+			<div id="heading">一念斩万妖</div><span class="caption">正 在 入 山</span>
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script>// Physical key states for embedded players. The page never receives typed text.
+(() => {
+    const canvas = document.getElementById('canvas');
+    canvas.tabIndex = 0;
+    const active = new Set();
+    const directions = {KeyW:1,ArrowUp:1,KeyA:2,ArrowLeft:2,KeyS:4,ArrowDown:4,KeyD:8,ArrowRight:8};
+    const fallback = {w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD',
+        arrowup:'ArrowUp',arrowdown:'ArrowDown',arrowleft:'ArrowLeft',arrowright:'ArrowRight'};
+    const state = window.InkboundKeys = {mask:0};
+    function clear() {
+        state.mask=0;
+        active.clear();
+    }
+    function focus() {
+        if (document.activeElement!==canvas) canvas.focus({preventScroll:true});
+    }
+    function key(e) {
+        const code=directions[e.code] ? e.code : fallback[String(e.key).toLowerCase()];
+        const press=e.type==='keydown';
+        if (press && (e.metaKey || e.ctrlKey || e.altKey)) return;
+        if (press && e.target!==canvas && e.target!==document.body && e.target!==window) return;
+        if (code) {
+            if (press) {
+                focus();
+                active.add(code);
+            } else {
+                active.delete(code);
+            }
+            state.mask=0;
+            for (const k of active) state.mask |= directions[k];
+        }
+        if (code || e.code==='Space' || e.code==='Tab') e.preventDefault();
+    }
+    canvas.addEventListener('pointerdown',focus,true);
+    canvas.addEventListener('click',focus,true);
+    window.addEventListener('keydown',key,true);
+    window.addEventListener('keyup',key,true);
+    window.addEventListener('blur',clear);
+    window.addEventListener('pagehide',clear);
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden) clear(); });
+    window.addEventListener('load',()=>{ if (document.activeElement===document.body) focus(); },{once:true});
+})();
+</script><script src="./index.bc1a5534d582d8.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.wasm":38034280,"index.90aff6d8791f4e.pck":39987956},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"mainPack":"index.90aff6d8791f4e.pck"};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('场景载入失败，请刷新后重试。');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = '当前浏览器缺少以下功能，请使用支持 WebGL 2 的浏览器。\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
